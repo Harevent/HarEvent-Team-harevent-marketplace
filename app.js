@@ -1,4 +1,4 @@
-﻿
+
 const express = require("express");
 const helmet = require("helmet");
 const cors = require("cors");
@@ -14,11 +14,15 @@ const enquiryRoutes = require("./routes/enquiries");
 const vendorEnquiryRoutes = require("./routes/vendorEnquiries");
 const vendorDashboardRoutes = require("./routes/vendorDashboard");
 const adminVendorRoutes = require("./routes/adminVendors");
+const subscriptionPlanRoutes = require("./routes/subscriptionPlans");
+const adminSubscriptionRoutes = require("./routes/adminSubscriptions");
 
 const app = express();
 
+// Security middleware
 app.use(helmet());
 
+// CORS configuration
 app.use(
   cors({
     origin: (origin, callback) => {
@@ -47,17 +51,20 @@ app.use(
   }),
 );
 
+// Request body parser
 app.use(express.json({ limit: "1mb" }));
 
+// Health check
 app.get("/health", (req, res) => {
-  res.status(200).json({
+  return res.status(200).json({
     success: true,
     status: "healthy",
   });
 });
 
+// Root route
 app.get("/", (req, res) => {
-  res.status(200).json({
+  return res.status(200).json({
     success: true,
     message: "Welcome to Harevent Backend API!",
   });
@@ -75,15 +82,18 @@ app.use("/api/enquiries", enquiryRoutes);
 app.use("/api/vendor/enquiries", vendorEnquiryRoutes);
 app.use("/api/vendor/dashboard", vendorDashboardRoutes);
 app.use("/api/admin/vendors", adminVendorRoutes);
-// Handle unknown routes.
+app.use("/api/subscription-plans", subscriptionPlanRoutes);
+app.use("/api/admin/subscriptions", adminSubscriptionRoutes);
+
+// Handle unknown routes
 app.use((req, res) => {
-  res.status(404).json({
+  return res.status(404).json({
     success: false,
     message: "Route not found",
   });
 });
 
-// Centralized error handler.
+// Centralized error handler
 function errorHandler(err, req, res, next) {
   console.error("Unhandled error:", err.message);
 

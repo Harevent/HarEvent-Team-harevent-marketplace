@@ -8,6 +8,7 @@ process.env.CLIENT_URL = "http://localhost:5173";
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const mongoose = require("mongoose");
 
 const { firebaseAuth } = require("../config/firebase");
 
@@ -15,12 +16,17 @@ const User = require("../models/User");
 const Admin = require("../models/Admin");
 const Customer = require("../models/Customer");
 const Vendor = require("../models/Vendor");
+const SubscriptionPlan = require("../models/SubscriptionPlan");
+const VendorSubscription = require("../models/VendorSubscription");
 
 const app = require("../app");
 
 const adminUserId = "507f1f77bcf86cd799439012";
 const adminId = "507f1f77bcf86cd799439013";
 const vendorId = "507f1f77bcf86cd799439021";
+const categoryId = "507f1f77bcf86cd799439031";
+const basicPlanId = "507f1f77bcf86cd799439041";
+const subscriptionId = "507f1f77bcf86cd799439051";
 
 async function startServer() {
   const server = app.listen(0);
@@ -103,6 +109,27 @@ function createQuery(result) {
     },
     lean: async () => result,
   };
+}
+
+// Supports the Mongoose query .session() call used by approveVendor.
+function createSessionQuery(result) {
+  return {
+    session() {
+      return Promise.resolve(result);
+    },
+  };
+}
+
+// Mock MongoDB transaction for controller-level tests.
+function mockApprovalSession(t) {
+  const session = {
+    withTransaction: async (callback) => callback(),
+    endSession: async () => {},
+  };
+
+  t.mock.method(mongoose, "startSession", async () => session);
+
+  return session;
 }
 
 // 1. Unauthenticated users cannot list vendor applications.
@@ -256,29 +283,68 @@ test("GET /api/admin/vendors/:id returns 400 for an invalid ID", async (t) => {
   }
 });
 
-// 7. Admin can approve a pending vendor.
-test("PATCH /api/admin/vendors/:id/approve approves a pending vendor", async (t) => {
+// 7. Admin approves a pending vendor and creates Basic subscription.
+test("PATCH /api/admin/vendors/:id/approve approves vendor and activates Basic subscription", async (t) => {
   mockAuthentication(t);
+  mockApprovalSession(t);
 
-  const approvedVendor = {
+  const pendingVendor = {
     _id: vendorId,
-    approvalStatus: "approved",
-    isActive: true,
-    reviewedBy: adminUserId,
+    categoryIds: [categoryId],
+    approvalStatus: "pending",
+    isActive: false,
+    save: async function () {
+      return this;
+    },
   };
 
-  let capturedFilter;
-  let capturedUpdate;
-  let capturedOptions;
+  const basicPlan = {
+    _id: basicPlanId,
+    name: "BASIC",
+    currency: "INR",
+    isActive: true,
+  };
 
   t.mock.method(
     Vendor,
+    "findOne",
+    () => createSessionQuery(pendingVendor),
+  );
+
+  t.mock.method(
+    SubscriptionPlan,
+    "findOne",
+    () => createSessionQuery(basicPlan),
+  );
+
+  t.mock.method(
+    VendorSubscription,
+    "findOne",
+    () => createSessionQuery(null),
+  );
+
+  t.mock.method(
+    VendorSubscription,
     "findOneAndUpdate",
-    async (filter, update, options) => {
-      capturedFilter = filter;
-      capturedUpdate = update;
+    async () => null,
+  );
+
+  let capturedSubscription;
+  let capturedOptions;
+
+  t.mock.method(
+    VendorSubscription,
+    "create",
+    async (documents, options) => {
+      capturedSubscription = documents[0];
       capturedOptions = options;
-      return approvedVendor;
+
+      return [
+        {
+          ...documents[0],
+          _id: subscriptionId,
+        },
+      ];
     },
   );
 
@@ -299,19 +365,162 @@ test("PATCH /api/admin/vendors/:id/approve approves a pending vendor", async (t)
 
     assert.equal(response.status, 200);
     assert.equal(body.success, true);
-    assert.equal(body.data.approvalStatus, "approved");
-    assert.equal(body.data.isActive, true);
 
-    assert.equal(capturedFilter.approvalStatus, "pending");
-    assert.equal(capturedUpdate.$set.reviewedBy, adminUserId);
-    assert.ok(capturedUpdate.$set.reviewedAt instanceof Date);
-    assert.equal(capturedOptions.new, true);
+    assert.equal(body.data.vendor.approvalStatus, "approved");
+    assert.equal(body.data.vendor.isActive, true);
+    assert.equal(body.data.vendor.reviewedBy, adminUserId);
+
+    assert.equal(body.data.subscription.status, "active");
+    assert.equal(body.data.subscription.finalAmount, 0);
+
+    assert.equal(capturedSubscription.vendorId, pendingVendor._id);
+    assert.equal(capturedSubscription.planId, basicPlanId);
+    assert.deepEqual(capturedSubscription.selectedCategoryIds, [categoryId]);
+
+    assert.equal(capturedSubscription.status, "active");
+    assert.equal(capturedSubscription.finalAmount, 0);
+
+    assert.equal(capturedSubscription.priceBreakdown.length, 1);
+    assert.equal(capturedSubscription.priceBreakdown[0].amount, 0);
+    assert.equal(capturedSubscription.priceBreakdown[0].currency, "INR");
+
+    assert.ok(capturedSubscription.startsAt instanceof Date);
+    assert.ok(capturedSubscription.expiresAt instanceof Date);
+
+    assert.equal(
+      capturedSubscription.expiresAt.getUTCFullYear(),
+      capturedSubscription.startsAt.getUTCFullYear() + 1,
+    );
+
+    assert.ok(capturedOptions.session);
+    assert.equal(pendingVendor.approvalStatus, "approved");
+    assert.equal(pendingVendor.isActive, true);
+    assert.equal(pendingVendor.reviewedBy, adminUserId);
+    assert.ok(pendingVendor.reviewedAt instanceof Date);
   } finally {
     await closeServer(server);
   }
 });
 
-// 8. Admin cannot reject without a reason.
+// 8. Admin approval activates an existing pending Basic subscription.
+test("PATCH /api/admin/vendors/:id/approve activates existing pending Basic subscription without creating another", async (t) => {
+  mockAuthentication(t);
+  mockApprovalSession(t);
+
+  const pendingVendor = {
+    _id: vendorId,
+    categoryIds: [categoryId],
+    approvalStatus: "pending",
+    isActive: false,
+    save: async function () {
+      return this;
+    },
+  };
+
+  const basicPlan = {
+    _id: basicPlanId,
+    name: "BASIC",
+    currency: "INR",
+    isActive: true,
+  };
+
+  t.mock.method(
+    Vendor,
+    "findOne",
+    () => createSessionQuery(pendingVendor),
+  );
+
+  t.mock.method(
+    SubscriptionPlan,
+    "findOne",
+    () => createSessionQuery(basicPlan),
+  );
+
+  t.mock.method(
+    VendorSubscription,
+    "findOne",
+    () => createSessionQuery(null),
+  );
+
+  const existingPendingSubscription = {
+    _id: subscriptionId,
+    vendorId,
+    planId: basicPlanId,
+    status: "active",
+    finalAmount: 0,
+    startsAt: new Date(),
+    expiresAt: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
+  };
+
+  let capturedFilter;
+  let capturedUpdate;
+  let capturedOptions;
+  let createCalled = false;
+
+  t.mock.method(
+    VendorSubscription,
+    "findOneAndUpdate",
+    async (filter, update, options) => {
+      capturedFilter = filter;
+      capturedUpdate = update;
+      capturedOptions = options;
+      return existingPendingSubscription;
+    },
+  );
+
+  t.mock.method(
+    VendorSubscription,
+    "create",
+    async () => {
+      createCalled = true;
+      throw new Error("Should not create a duplicate subscription.");
+    },
+  );
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/admin/vendors/${vendorId}/approve`,
+      {
+        method: "PATCH",
+        headers: {
+          Authorization: "Bearer valid-test-token",
+        },
+      },
+    );
+
+    const body = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.equal(body.success, true);
+
+    assert.equal(body.data.vendor.approvalStatus, "approved");
+    assert.equal(body.data.vendor.isActive, true);
+
+    assert.equal(body.data.subscription._id, subscriptionId);
+    assert.equal(body.data.subscription.status, "active");
+
+    assert.deepEqual(capturedFilter, {
+      vendorId,
+      planId: basicPlanId,
+      status: "pending",
+    });
+
+    assert.equal(capturedUpdate.$set.status, "active");
+    assert.ok(capturedUpdate.$set.startsAt instanceof Date);
+    assert.ok(capturedUpdate.$set.expiresAt instanceof Date);
+
+    assert.equal(capturedOptions.new, true);
+    assert.equal(capturedOptions.runValidators, true);
+
+    assert.equal(createCalled, false);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+// 9. Admin cannot reject without a reason.
 test("PATCH /api/admin/vendors/:id/reject requires a rejection reason", async (t) => {
   mockAuthentication(t);
 
@@ -339,7 +548,7 @@ test("PATCH /api/admin/vendors/:id/reject requires a rejection reason", async (t
   }
 });
 
-// 9. Admin can reject a pending vendor with a reason.
+// 10. Admin can reject a pending vendor with a reason.
 test("PATCH /api/admin/vendors/:id/reject rejects a pending vendor", async (t) => {
   mockAuthentication(t);
 
@@ -395,6 +604,200 @@ test("PATCH /api/admin/vendors/:id/reject rejects a pending vendor", async (t) =
     );
     assert.equal(capturedUpdate.$set.reviewedBy, adminUserId);
     assert.ok(capturedUpdate.$set.reviewedAt instanceof Date);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+// 11. Admin can view a vendor application by ID.
+test("GET /api/admin/vendors/:id returns vendor details", async (t) => {
+  mockAuthentication(t);
+
+  const vendor = {
+    _id: vendorId,
+    approvalStatus: "pending",
+    isActive: false,
+  };
+
+  t.mock.method(Vendor, "findOne", () => createQuery(vendor));
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/admin/vendors/${vendorId}`,
+      {
+        headers: { Authorization: "Bearer valid-test-token" },
+      },
+    );
+
+    const body = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.equal(body.success, true);
+    assert.equal(body.data._id, vendorId);
+    assert.equal(body.data.approvalStatus, "pending");
+  } finally {
+    await closeServer(server);
+  }
+});
+
+// 12. Return 404 when the vendor application does not exist.
+test("GET /api/admin/vendors/:id returns 404 when vendor is missing", async (t) => {
+  mockAuthentication(t);
+
+  t.mock.method(Vendor, "findOne", () => createQuery(null));
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/admin/vendors/${vendorId}`,
+      {
+        headers: { Authorization: "Bearer valid-test-token" },
+      },
+    );
+
+    const body = await response.json();
+
+    assert.equal(response.status, 404);
+    assert.equal(body.success, false);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+// 13. Return 409 when attempting to approve an already reviewed vendor.
+test("PATCH /api/admin/vendors/:id/approve returns 409 when already reviewed", async (t) => {
+  mockAuthentication(t);
+  mockApprovalSession(t);
+
+  t.mock.method(
+    Vendor,
+    "findOne",
+    () => createSessionQuery(null),
+  );
+
+  t.mock.method(Vendor, "exists", async () => ({
+    _id: vendorId,
+  }));
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/admin/vendors/${vendorId}/approve`,
+      {
+        method: "PATCH",
+        headers: { Authorization: "Bearer valid-test-token" },
+      },
+    );
+
+    const body = await response.json();
+
+    assert.equal(response.status, 409);
+    assert.equal(body.success, false);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+// 14. Return 404 when approving a missing vendor.
+test("PATCH /api/admin/vendors/:id/approve returns 404 when vendor is missing", async (t) => {
+  mockAuthentication(t);
+  mockApprovalSession(t);
+
+  t.mock.method(
+    Vendor,
+    "findOne",
+    () => createSessionQuery(null),
+  );
+
+  t.mock.method(Vendor, "exists", async () => null);
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/admin/vendors/${vendorId}/approve`,
+      {
+        method: "PATCH",
+        headers: { Authorization: "Bearer valid-test-token" },
+      },
+    );
+
+    const body = await response.json();
+
+    assert.equal(response.status, 404);
+    assert.equal(body.success, false);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+// 15. Return 409 when attempting to reject an already reviewed vendor.
+test("PATCH /api/admin/vendors/:id/reject returns 409 when already reviewed", async (t) => {
+  mockAuthentication(t);
+
+  t.mock.method(Vendor, "findOneAndUpdate", async () => null);
+  t.mock.method(Vendor, "exists", async () => ({
+    _id: vendorId,
+  }));
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/admin/vendors/${vendorId}/reject`,
+      {
+        method: "PATCH",
+        headers: {
+          Authorization: "Bearer valid-test-token",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          rejectionReason: "Incomplete business details",
+        }),
+      },
+    );
+
+    const body = await response.json();
+
+    assert.equal(response.status, 409);
+    assert.equal(body.success, false);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+// 16. Return 404 when rejecting a missing vendor.
+test("PATCH /api/admin/vendors/:id/reject returns 404 when vendor is missing", async (t) => {
+  mockAuthentication(t);
+
+  t.mock.method(Vendor, "findOneAndUpdate", async () => null);
+  t.mock.method(Vendor, "exists", async () => null);
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/admin/vendors/${vendorId}/reject`,
+      {
+        method: "PATCH",
+        headers: {
+          Authorization: "Bearer valid-test-token",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          rejectionReason: "Incomplete business details",
+        }),
+      },
+    );
+
+    const body = await response.json();
+
+    assert.equal(response.status, 404);
+    assert.equal(body.success, false);
   } finally {
     await closeServer(server);
   }
