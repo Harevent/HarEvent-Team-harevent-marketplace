@@ -6,12 +6,24 @@ const Vendor = require("../models/Vendor");
 const { verifyFirebaseToken } = require("../middleware/firebaseAuth");
 const { requireAuth } = require("../middleware/requireAuth");
 const { requireRole } = require("../middleware/requireRole");
-const { registerVendor,getMyVendorProfile,updateMyVendorProfile,} = require("../controllers/vendorController");
+
+const {
+  registerVendor,
+  getMyVendorProfile,
+  updateMyVendorProfile,
+} = require("../controllers/vendorController");
+
+const {
+  getMySubscription,
+  createMySubscription,
+} = require("../controllers/vendorSubscriptionController");
+
 const router = express.Router();
 
 // VENDOR REGISTRATION
 // Firebase authentication is required.
 router.post("/register", verifyFirebaseToken, registerVendor);
+
 // VENDOR: Get own profile.
 router.get(
   "/me",
@@ -28,6 +40,24 @@ router.put(
   requireAuth,
   requireRole("vendor"),
   updateMyVendorProfile,
+);
+
+// VENDOR: Create a subscription purchase request.
+router.post(
+  "/me/subscription",
+  verifyFirebaseToken,
+  requireAuth,
+  requireRole("vendor"),
+  createMySubscription,
+);
+
+// VENDOR: Get own active subscription.
+router.get(
+  "/me/subscription",
+  verifyFirebaseToken,
+  requireAuth,
+  requireRole("vendor"),
+  getMySubscription,
 );
 
 // PUBLIC: Get approved and active vendors for the homepage.
