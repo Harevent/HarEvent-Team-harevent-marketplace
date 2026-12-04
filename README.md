@@ -2,10 +2,6 @@
 
 HarEvent is an event and vendor discovery web app built with React and Vite. The home page introduces the service and helps visitors start searching for event professionals.
 
-## Preview
-
-![HarEvent website preview](./frontend/public/preview.png)
-
 ## Features
 
 - Home page with event, vendor category, and location search fields
