@@ -1,6 +1,6 @@
 const API_URL = import.meta.env.DEV
   ? import.meta.env.VITE_CHATBOT_API_URL || "http://localhost:5000/api/chat"
-  : "https://harevent-india-s-events-realated-vendor.onrender.com/api/chat";
+  : "https://harevent-team-harevent-marketplace.onrender.com/api/chat";
 
 export async function sendChatbotChoice(choice) {
   const response = await fetch(API_URL, {
