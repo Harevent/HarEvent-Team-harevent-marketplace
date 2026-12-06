@@ -55,6 +55,3 @@ npm-debug.log*
 .DS_Store
 Thumbs.db
 
-# Package lock file
-**/package-lock.json
-
