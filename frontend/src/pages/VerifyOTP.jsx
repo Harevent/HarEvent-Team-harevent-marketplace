@@ -10,6 +10,7 @@ import {
 import {
   verifyLoginPhoneOtp,
   sendLoginPhoneOtp,
+  verifyPasswordResetPhoneOtp,
 } from "../services/authService";
 
 function VerifyOTP() {
@@ -85,12 +86,7 @@ function VerifyOTP() {
 
     if (error) return;
 
-    if (purpose === "reset") {
-      navigate("/reset-password");
-      return;
-    }
-
-    if (!challengeId || !verificationId) {
+    if (purpose !== "reset" && (!challengeId || !verificationId)) {
       const message = "Your login session has expired. Please log in again.";
       setOtpError(message);
       toast.error(message);
@@ -101,6 +97,26 @@ function VerifyOTP() {
       setIsVerifying(true);
       setOtpError("");
 
+      // Password reset: verify Firebase phone OTP directly.
+      if (purpose === "reset") {
+        await verifyPasswordResetPhoneOtp({
+          otp: otp.join(""),
+        });
+
+        toast.success("Phone verified successfully!");
+
+        navigate("/reset-password", {
+          replace: true,
+          state: {
+            purpose: "reset",
+            role,
+          },
+        });
+
+        return;
+      }
+
+      // Normal login: keep the existing login verification flow.
       const { idToken } = await verifyLoginPhoneOtp({
         verificationId,
         otp: otp.join(""),
@@ -139,7 +155,6 @@ function VerifyOTP() {
         "Login successful! Welcome to HarEvent. Redirecting...",
       );
 
-      setOtpError("");
       toast.success("Login successful! Welcome to HarEvent!");
 
       window.setTimeout(() => {

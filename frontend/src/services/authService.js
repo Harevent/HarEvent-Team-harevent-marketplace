@@ -9,6 +9,9 @@ import {
   PhoneAuthProvider,
   RecaptchaVerifier,
   signInWithCustomToken,
+  signInWithPhoneNumber,
+  sendSignInLinkToEmail,
+  signInWithEmailLink,
 } from "firebase/auth";
 
 import { auth } from "../firebase";
@@ -148,6 +151,25 @@ export const resendEmailVerification = async () => {
 };
 
 /**
+ * Send a Firebase email sign-in link for password recovery.
+ */
+export const sendPasswordResetEmailLink = async ({ email }) => {
+  const normalizedEmail = email.trim().toLowerCase();
+
+  const actionCodeSettings = {
+    url: import.meta.env.VITE_FRONTEND_URL + "/verify-email-reset",
+    handleCodeInApp: true,
+  };
+
+  await sendSignInLinkToEmail(auth, normalizedEmail, actionCodeSettings);
+
+  // Save the email so the app can complete verification after the link opens.
+  window.localStorage.setItem("passwordResetEmail", normalizedEmail);
+
+  return true;
+};
+
+/**
  * LOGIN WITH EMAIL AND PASSWORD.
  */
 export const loginWithEmail = async ({ email, password }) => {
@@ -255,6 +277,9 @@ export const sendLoginPhoneOtp = async () => {
  */
 export const verifyLoginPhoneOtp = async ({ verificationId, otp }) => {
   try {
+    // Wait until Firebase finishes restoring the authentication session.
+    await auth.authStateReady();
+
     const currentUser = auth.currentUser;
 
     if (!currentUser) {
@@ -285,6 +310,65 @@ export const verifyLoginPhoneOtp = async ({ verificationId, otp }) => {
       error.code === "auth/session-expired"
     ) {
       throw new Error("Your OTP has expired. Please request a new one.");
+    }
+
+    throw error;
+  }
+};
+
+// Store the temporary Firebase phone verification session.
+let passwordResetConfirmation = null;
+
+/**
+ * Send an OTP for password recovery.
+ * Phone number must be in E.164 format, e.g. +919876543210.
+ */
+export const sendPasswordResetPhoneOtp = async ({ phoneNumber }) => {
+  const normalizedPhone = phoneNumber.trim();
+
+  if (!/^\+[1-9]\d{7,14}$/.test(normalizedPhone)) {
+    throw new Error("Please provide a valid phone number with country code.");
+  }
+
+  const verifier = await getPhoneRecaptchaVerifier();
+
+  try {
+    passwordResetConfirmation = await signInWithPhoneNumber(
+      auth,
+      normalizedPhone,
+      verifier,
+    );
+
+    return true;
+  } catch (error) {
+    passwordResetConfirmation = null;
+    clearPhoneRecaptcha();
+    throw error;
+  }
+};
+
+/**
+ * Verify the password recovery OTP.
+ * Returns the Firebase user after successful phone authentication.
+ */
+export const verifyPasswordResetPhoneOtp = async ({ otp }) => {
+  if (!passwordResetConfirmation) {
+    throw new Error("Please request a new OTP first.");
+  }
+
+  try {
+    const result = await passwordResetConfirmation.confirm(otp.trim());
+
+    passwordResetConfirmation = null;
+    clearPhoneRecaptcha();
+
+    return result.user;
+  } catch (error) {
+    if (
+      error.code === "auth/invalid-verification-code" ||
+      error.code === "auth/code-expired"
+    ) {
+      throw new Error("Invalid or expired OTP. Please request a new one.");
     }
 
     throw error;

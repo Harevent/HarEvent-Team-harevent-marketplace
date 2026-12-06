@@ -6,7 +6,27 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
 if (!API_BASE_URL) {
   throw new Error("VITE_API_BASE_URL is not configured.");
 }
+const waitForFirebaseUser = () => {
+  if (auth.currentUser) {
+    return Promise.resolve(auth.currentUser);
+  }
 
+  return new Promise((resolve, reject) => {
+    let unsubscribe = () => {};
+
+    unsubscribe = onAuthStateChanged(
+      auth,
+      (user) => {
+        unsubscribe();
+        resolve(user);
+      },
+      (error) => {
+        unsubscribe();
+        reject(error);
+      },
+    );
+  });
+};
 /**
  * Make a public request to HarEvent backend.
  * Used before the user has authenticated with Firebase.
@@ -49,6 +69,9 @@ export const publicApiRequest = async (endpoint, options = {}) => {
  * Firebase ID token is sent as a Bearer token.
  */
 export const apiRequest = async (endpoint, options = {}) => {
+  // Wait until Firebase restores the saved login session after refresh.
+  await auth.authStateReady();
+
   const user = auth.currentUser;
 
   if (!user) {
@@ -122,6 +145,20 @@ export const verifyLoginOtpWithBackend = async ({ challengeId, idToken }) => {
     body: JSON.stringify({
       challengeId,
       idToken,
+    }),
+  });
+};
+
+/**
+ * Reset the MongoDB password after Firebase phone OTP verification.
+ *
+ * POST /api/auth/reset-password
+ */
+export const resetPasswordOnBackend = async ({ newPassword }) => {
+  return apiRequest("/auth/reset-password", {
+    method: "POST",
+    body: JSON.stringify({
+      newPassword,
     }),
   });
 };
@@ -231,6 +268,11 @@ export const registerVendorOnboarding = async ({
   fullName,
   businessName,
   city,
+  cityCode,
+  district,
+  districtCode,
+  state,
+  stateCode,
   serviceCategory,
   password,
 }) => {
@@ -240,6 +282,11 @@ export const registerVendorOnboarding = async ({
       fullName,
       businessName,
       city,
+      cityCode,
+      district,
+      districtCode,
+      state,
+      stateCode,
       serviceCategory,
       password,
     }),
@@ -253,5 +300,64 @@ export const registerVendorOnboarding = async ({
 export const getCurrentAccount = async () => {
   return apiRequest("/auth/me", {
     method: "GET",
+  });
+};
+/**
+ * Get the logged-in vendor's dashboard data.
+ *
+ * GET /api/vendor/dashboard
+ */
+export const getVendorDashboard = async () => {
+  return apiRequest("/vendor/dashboard", {
+    method: "GET",
+  });
+};
+
+/**
+ * Submit vendor profile changes for admin approval.
+ *
+ * POST /api/vendor/profile-change
+ */
+export const submitVendorProfileChange = async (changes) => {
+  return apiRequest("/vendor/profile-change", {
+    method: "POST",
+    body: JSON.stringify(changes),
+  });
+};
+
+/**
+ * Get the vendor's pending profile change request.
+ *
+ * GET /api/vendor/profile-change
+ */
+export const getVendorProfileChangeStatus = async () => {
+  return apiRequest("/vendor/profile-change", {
+    method: "GET",
+  });
+};
+
+export const uploadVendorProfilePhoto = async (file) => {
+  const formData = new FormData();
+  formData.append("file", file);
+
+  return apiRequest("/vendor/me/profile-photo", {
+    method: "POST",
+    body: formData,
+  });
+};
+
+export const uploadVendorDocument = async (documentType, file) => {
+  const allowedTypes = ["pan", "gst", "businessLicense"];
+
+  if (!allowedTypes.includes(documentType)) {
+    throw new Error("Invalid document type.");
+  }
+
+  const formData = new FormData();
+  formData.append("file", file);
+
+  return apiRequest(`/vendor/me/documents/${documentType}`, {
+    method: "POST",
+    body: formData,
   });
 };

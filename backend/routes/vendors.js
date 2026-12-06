@@ -15,6 +15,15 @@ const {
   registerVendorOnboarding,
 } = require("../controllers/vendorOnboardingController");
 
+const {
+  uploadVendorProfilePhoto,
+  uploadVendorDocument,
+} = require("../controllers/vendorUploadController");
+
+const {
+  profilePhotoUpload,
+  vendorDocumentUpload,
+} = require("../config/upload");
 const router = express.Router();
 
 //vendor registration onboarding
@@ -38,6 +47,25 @@ router.put(
   requireAuth,
   requireRole("vendor"),
   updateMyVendorProfile,
+);
+// VENDOR: Upload or replace business profile photo.
+router.post(
+  "/me/profile-photo",
+  verifyFirebaseToken,
+  requireAuth,
+  requireRole("vendor"),
+  profilePhotoUpload.single("file"),
+  uploadVendorProfilePhoto,
+);
+
+// VENDOR: Upload or replace PAN, GST, or business license.
+router.post(
+  "/me/documents/:documentType",
+  verifyFirebaseToken,
+  requireAuth,
+  requireRole("vendor"),
+  vendorDocumentUpload.single("file"),
+  uploadVendorDocument,
 );
 
 // PUBLIC: Get approved and active vendors for the homepage.

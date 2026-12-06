@@ -285,6 +285,25 @@
   border: 1px solid #e0e1dd;
   border-radius: 14px;
 }
+.profile-change-pending {
+  padding: 16px 18px;
+  border: 1px solid #f0d58c;
+  border-radius: 12px;
+  background: #fff9e8;
+  color: #765b16;
+}
+
+.profile-change-pending strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.profile-change-pending p {
+  margin-top: 5px;
+  font-size: 13px;
+  line-height: 1.5;
+}
 
 .vd-card-soft {
   min-width: 0;
@@ -606,4 +625,15 @@
 
 .vd-toggle.is-on .vd-toggle-thumb {
   transform: translateX(22px);
+}
+.vd-loading,
+.vd-error {
+  min-height: 60vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 12px;
+  padding: 24px;
+  text-align: center;
 }

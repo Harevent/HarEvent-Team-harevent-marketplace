@@ -38,10 +38,20 @@ async function verifyFirebaseToken(req, res, next) {
       });
     }
 
-    if (!decodedToken.phone_number) {
+    const hasVerifiedPhone =
+      typeof decodedToken.phone_number === "string" &&
+      decodedToken.phone_number.length > 0;
+
+    const hasVerifiedEmail =
+      decodedToken.email_verified === true &&
+      typeof decodedToken.email === "string" &&
+      decodedToken.email.length > 0;
+
+    if (!hasVerifiedPhone && !hasVerifiedEmail) {
       return res.status(401).json({
         success: false,
-        message: "Firebase token does not contain a verified phone identity.",
+        message:
+          "Firebase token does not contain a verified phone or email identity.",
       });
     }
 
@@ -61,10 +71,12 @@ async function verifyFirebaseToken(req, res, next) {
         });
       }
     }
-
     req.firebaseUser = {
       firebaseUid: decodedToken.uid,
-      phoneNumber: decodedToken.phone_number,
+      ...(decodedToken.phone_number
+        ? { phoneNumber: decodedToken.phone_number }
+        : {}),
+      authTime: decodedToken.auth_time,
       ...(decodedToken.email
         ? { email: decodedToken.email.toLowerCase() }
         : {}),

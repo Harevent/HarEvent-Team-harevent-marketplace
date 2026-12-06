@@ -30,7 +30,7 @@ import MyProfile from "./pages/MyProfile";
 import VendorDashboard from "./pages/VendorDashboard";
 import { readSessionUser, useSessionUser } from "./auth/session";
 import { Toaster } from "react-hot-toast";
-
+import VerifyEmailReset from "./pages/VerifyEmailReset";
 const eventPageModules = import.meta.glob("./pages/events/*.jsx", {
   eager: true,
 });
@@ -86,6 +86,11 @@ const guestPaths = new Set([
   "/login",
   "/vendor-login",
   "/join-as-vendor",
+  "/verify-email-reset",
+
+  // Public legal pages
+  "/terms-and-conditions",
+  "/privacy-policy",
 ]);
 function isPublicVendorProfile(pathname) {
   return (
@@ -274,6 +279,10 @@ function App() {
                 element={<Navigate to="/vendor-dashboard" replace />}
               />
               <Route path="/search" element={<Search />} />
+              <Route
+                path="/verify-email-reset"
+                element={<VerifyEmailReset />}
+              />
               <Route path="*" element={<NotFound />} />
             </Routes>
           </PageTransition>
@@ -323,13 +332,22 @@ function AccessGuard({ children }) {
   const { pathname, search } = location;
 
   if (user?.role === "vendor") {
-    if (isVendorApp(pathname) || accountRecoveryPaths.has(pathname)) {
+    // If the user is a vendor and they are on the home page, redirect them to their dashboard
+    // if (pathname === "/") {
+    //  return <Navigate to="/vendor-dashboard" replace />;
+    // }
+
+    if (
+      isVendorApp(pathname) ||
+      accountRecoveryPaths.has(pathname) ||
+      guestPaths.has(pathname) ||
+      isPublicVendorProfile(pathname)
+    ) {
       return children;
     }
 
     return <Navigate to="/vendor-dashboard" replace />;
   }
-
   if (user?.role === "customer") {
     if (isVendorApp(pathname)) {
       return <Navigate to="/" replace />;

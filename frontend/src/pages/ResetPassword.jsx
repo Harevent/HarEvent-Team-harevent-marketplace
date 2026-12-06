@@ -2,7 +2,8 @@ import { useState } from "react";
 import { ArrowLeft, Eye, EyeOff, LockKeyhole, ShieldCheck } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { hasErrors, validateResetPasswordForm } from "../utils/validation";
-
+import toast from "react-hot-toast";
+import { resetPasswordOnBackend } from "../services/api";
 function ResetPassword() {
   const navigate = useNavigate();
   const [showPassword, setShowPassword] = useState(false);
@@ -10,6 +11,7 @@ function ResetPassword() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [errors, setErrors] = useState({});
+  const [isSaving, setIsSaving] = useState(false);
 
   const inputClass =
     "w-full min-w-0 bg-transparent text-sm outline-none placeholder:text-[#B3A3AA]";
@@ -22,14 +24,43 @@ function ResetPassword() {
     }`;
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
 
-    const nextErrors = validateResetPasswordForm({ password, confirmPassword });
+    const nextErrors = validateResetPasswordForm({
+      password,
+      confirmPassword,
+    });
+
     setErrors(nextErrors);
+
     if (hasErrors(nextErrors)) return;
 
-    navigate("/?form=customer");
+    try {
+      setIsSaving(true);
+
+      await resetPasswordOnBackend({
+        newPassword: password,
+      });
+
+      toast.success("Your password has been updated successfully!");
+
+      navigate("/?form=customer", {
+        replace: true,
+      });
+    } catch (error) {
+      console.error("Password reset error:", error);
+
+      const errorMessage =
+        error?.response?.data?.message ||
+        error?.data?.message ||
+        error?.message ||
+        "Unable to reset your password. Please try again.";
+
+      toast.error(errorMessage);
+    } finally {
+      setIsSaving(false);
+    }
   }
 
   return (
@@ -177,10 +208,11 @@ function ResetPassword() {
 
               <button
                 type="submit"
-                className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#D4145A] to-[#FF7628] text-sm font-semibold text-white transition hover:-translate-y-0.5 hover:brightness-105"
+                disabled={isSaving}
+                className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#D4145A] to-[#FF7628] text-sm font-semibold text-white transition hover:-translate-y-0.5 hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <ShieldCheck size={17} />
-                Reset Password
+                {isSaving ? "Saving Password..." : "Reset Password"}
               </button>
             </form>
 

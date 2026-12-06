@@ -5,12 +5,18 @@ const User = require("../models/User");
 const VendorOnboarding = require("../models/VendorOnboarding");
 
 async function registerVendorOnboarding(req, res, next) {
-  const { fullName, businessName, serviceCategory, city, password } = req.body;
-  console.log("Vendor onboarding request:", {
-    hasPassword: typeof password === "string",
-    passwordLength: typeof password === "string" ? password.length : 0,
-    bodyFields: Object.keys(req.body || {}),
-  });
+  const {
+    fullName,
+    businessName,
+    serviceCategory,
+    city,
+    cityCode,
+    district,
+    districtCode,
+    state,
+    stateCode,
+    password,
+  } = req.body;
 
   if (
     typeof fullName !== "string" ||
@@ -26,6 +32,19 @@ async function registerVendorOnboarding(req, res, next) {
       success: false,
       message:
         "Full name, business name, service category, and city are required.",
+    });
+  }
+  if (
+    !city?.trim() ||
+    !cityCode?.trim() ||
+    !district?.trim() ||
+    !districtCode?.trim() ||
+    !state?.trim() ||
+    !stateCode?.trim()
+  ) {
+    return res.status(400).json({
+      success: false,
+      message: "Please select a valid city, district and state.",
     });
   }
   if (typeof password !== "string" || password.length < 8) {
@@ -92,8 +111,20 @@ async function registerVendorOnboarding(req, res, next) {
             userId: user._id,
             businessName: businessName.trim(),
             serviceCategory: serviceCategory.trim(),
+
+            // Location selected from the suggestions
             city: city.trim(),
-            status: "pending",
+            district: district.trim(),
+            state: state.trim(),
+
+            // Optional LGD codes, if your schema supports them
+            cityCode: cityCode || "",
+            districtCode: districtCode || "",
+            stateCode: stateCode || "",
+
+            serviceCities: [city.trim()],
+            typicalResponseTime: "Within 6 hours",
+            status: "draft",
           },
         ],
         { session },
@@ -117,6 +148,11 @@ async function registerVendorOnboarding(req, res, next) {
         businessName: onboarding.businessName,
         serviceCategory: onboarding.serviceCategory,
         city: onboarding.city,
+        district: onboarding.district,
+        state: onboarding.state,
+        cityCode: onboarding.cityCode,
+        districtCode: onboarding.districtCode,
+        stateCode: onboarding.stateCode,
         onboardingStatus: onboarding.status,
       },
     });

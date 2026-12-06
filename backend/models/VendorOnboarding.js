@@ -8,7 +8,14 @@ const vendorOnboardingSchema = new mongoose.Schema(
       required: true,
       unique: true,
     },
+
     businessName: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+
+    serviceCategory: {
       type: String,
       required: true,
       trim: true,
@@ -18,15 +25,83 @@ const vendorOnboardingSchema = new mongoose.Schema(
       required: true,
       trim: true,
     },
-    serviceCategory: {
+    cityCode: {
       type: String,
       required: true,
       trim: true,
     },
+    district: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    districtCode: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    state: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    stateCode: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+
+    serviceCities: {
+      type: [String],
+      default: function () {
+        return this.city ? [this.city] : [];
+      },
+    },
+
+    typicalResponseTime: {
+      type: String,
+      default: "Within 6 hours",
+    },
+    documents: {
+      pan: {
+        publicId: { type: String, default: "" },
+        originalName: { type: String, default: "" },
+        uploadedAt: { type: Date, default: null },
+      },
+      gst: {
+        publicId: { type: String, default: "" },
+        originalName: { type: String, default: "" },
+        uploadedAt: { type: Date, default: null },
+      },
+      businessLicense: {
+        publicId: { type: String, default: "" },
+        originalName: { type: String, default: "" },
+        uploadedAt: { type: Date, default: null },
+      },
+    },
+
+    profilePhoto: {
+      publicId: { type: String, default: "" },
+      secureUrl: { type: String, default: "" },
+      uploadedAt: { type: Date, default: null },
+    },
+    portfolioMedia: [
+      {
+        publicId: { type: String, required: true },
+        secureUrl: { type: String, required: true },
+        resourceType: {
+          type: String,
+          enum: ["image", "video"],
+          required: true,
+        },
+        originalName: { type: String, default: "" },
+        uploadedAt: { type: Date, default: Date.now },
+      },
+    ],
     status: {
       type: String,
-      enum: ["pending", "completed", "rejected"],
-      default: "pending",
+      enum: ["draft", "pending", "under_review", "completed", "rejected"],
+      default: "draft",
     },
   },
   { timestamps: true },

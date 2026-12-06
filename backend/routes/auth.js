@@ -12,6 +12,7 @@ const router = express.Router();
 
 const E164_PHONE_PATTERN = /^\+[1-9]\d{1,14}$/;
 const LOGIN_CHALLENGE_DURATION_MS = 5 * 60 * 1000;
+const PASSWORD_RESET_AUTH_MAX_AGE_SECONDS = 10 * 60;
 
 // Existing registration verification endpoint — preserved.
 router.post("/verify", verifyFirebaseToken, async (req, res, next) => {
@@ -51,9 +52,92 @@ router.post("/verify", verifyFirebaseToken, async (req, res, next) => {
   }
 });
 
-// STEP 1: VALIDATE PASSWORD AND CREATE PENDING FIREBASE SESSION.
+// RESET PASSWORD: UPDATE MONGODB PASSWORD HASH ONLY.
+router.post("/reset-password", verifyFirebaseToken, async (req, res, next) => {
+  try {
+    const { newPassword } = req.body;
 
-// STEP 1: VALIDATE EMAIL/PHONE + PASSWORD AND CREATE PENDING FIREBASE SESSION.
+    // Validate the new password.
+    if (
+      typeof newPassword !== "string" ||
+      newPassword.length < 8 ||
+      newPassword.length > 128
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Password must be between 8 and 128 characters.",
+      });
+    }
+
+    // Get verified Firebase identity from middleware.
+    const { firebaseUid, phoneNumber, authTime } = req.firebaseUser;
+
+    // Require a recent Firebase phone authentication.
+    const currentTime = Math.floor(Date.now() / 1000);
+
+    if (
+      !Number.isFinite(authTime) ||
+      authTime > currentTime ||
+      currentTime - authTime > PASSWORD_RESET_AUTH_MAX_AGE_SECONDS
+    ) {
+      return res.status(401).json({
+        success: false,
+        message:
+          "Your verification session has expired. Please verify your phone again.",
+      });
+    }
+
+    // Match the authenticated Firebase account using its verified identity.
+    const identityConditions = [];
+
+    if (phoneNumber) {
+      identityConditions.push({ phoneNumber });
+    }
+
+    if (req.firebaseUser.emailVerified && req.firebaseUser.email) {
+      identityConditions.push({
+        email: req.firebaseUser.email.toLowerCase(),
+      });
+    }
+
+    if (identityConditions.length === 0) {
+      return res.status(401).json({
+        success: false,
+        message: "No verified phone or email identity was found.",
+      });
+    }
+
+    const user = await User.findOne({
+      firebaseUid,
+      role: { $in: ["customer", "vendor"] },
+      $or: identityConditions,
+    });
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "No matching Harevent account was found.",
+      });
+    }
+
+    // Hash the new password using the same algorithm as registration.
+    const passwordHash = await bcrypt.hash(newPassword, 12);
+
+    // Update MongoDB only. Firebase password is not changed.
+    user.passwordHash = passwordHash;
+
+    await user.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Your password has been updated successfully.",
+    });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+// VALIDATE EMAIL/PHONE + PASSWORD AND CREATE PENDING FIREBASE SESSION.
 router.post("/login", async (req, res, next) => {
   try {
     const { identifier, phoneNumber, password, role } = req.body;
@@ -210,7 +294,7 @@ router.post("/login", async (req, res, next) => {
   }
 });
 
-// STEP 2: VERIFY OTP ID TOKEN AND ISSUE A CLEAN SESSION TOKEN.
+// VERIFY OTP ID TOKEN AND ISSUE A CLEAN SESSION TOKEN.
 router.post("/login/verify-otp", async (req, res, next) => {
   try {
     const { challengeId, idToken } = req.body;

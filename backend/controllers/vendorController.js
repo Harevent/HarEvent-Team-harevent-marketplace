@@ -1,4 +1,3 @@
-
 const mongoose = require("mongoose");
 const { randomUUID } = require("crypto");
 
@@ -58,8 +57,7 @@ async function registerVendor(req, res, next) {
     if (hasDifferentRole) {
       return res.status(403).json({
         success: false,
-        message:
-          "This identity is already registered with a different role.",
+        message: "This identity is already registered with a different role.",
       });
     }
 
@@ -99,8 +97,7 @@ async function registerVendor(req, res, next) {
     if (eventTypes.length !== eventTypeIds.length) {
       return res.status(400).json({
         success: false,
-        message:
-          "One or more selected event types are invalid or inactive.",
+        message: "One or more selected event types are invalid or inactive.",
       });
     }
 
@@ -154,9 +151,7 @@ async function registerVendor(req, res, next) {
     );
 
     if (serviceChecks.length > 0) {
-      const serviceIds = serviceChecks.map(
-        (service) => service.serviceId,
-      );
+      const serviceIds = serviceChecks.map((service) => service.serviceId);
 
       const services = await Category.find({
         _id: { $in: serviceIds },
@@ -277,7 +272,36 @@ async function getMyVendorProfile(req, res, next) {
       deletedAt: null,
     })
       .select(
-        "publicVendorId businessName description categoryIds selectedCategories eventTypeIds contactPhone contactEmail location serviceAreas images startingPrice currency approvalStatus rejectionReason isActive createdAt updatedAt",
+        [
+          "publicVendorId",
+          "businessName",
+          "description",
+          "categoryIds",
+          "selectedCategories",
+          "eventTypeIds",
+          "contactPhone",
+          "contactEmail",
+          "location",
+          "serviceAreas",
+          "images",
+          "profilePhoto.secureUrl",
+          "documents.pan.publicId",
+          "documents.pan.originalName",
+          "documents.pan.uploadedAt",
+          "documents.gst.publicId",
+          "documents.gst.originalName",
+          "documents.gst.uploadedAt",
+          "documents.businessLicense.publicId",
+          "documents.businessLicense.originalName",
+          "documents.businessLicense.uploadedAt",
+          "startingPrice",
+          "currency",
+          "approvalStatus",
+          "rejectionReason",
+          "isActive",
+          "createdAt",
+          "updatedAt",
+        ].join(" "),
       )
       .populate("categoryIds", "name slug")
       .populate("selectedCategories.categoryId", "name slug")
@@ -292,9 +316,24 @@ async function getMyVendorProfile(req, res, next) {
       });
     }
 
+    const documentMetadata = (document) => ({
+      isUploaded: Boolean(document?.publicId),
+      originalName: document?.originalName || "",
+      uploadedAt: document?.uploadedAt || null,
+    });
+
+    const safeVendor = {
+      ...vendor,
+      documents: {
+        pan: documentMetadata(vendor.documents?.pan),
+        gst: documentMetadata(vendor.documents?.gst),
+        businessLicense: documentMetadata(vendor.documents?.businessLicense),
+      },
+    };
+
     return res.status(200).json({
       success: true,
-      data: vendor,
+      data: safeVendor,
     });
   } catch (error) {
     return next(error);
@@ -332,13 +371,13 @@ async function updateMyVendorProfile(req, res, next) {
 
     // 3. Build the final profile values.
     // Unchanged fields retain their existing values.
-    const finalCategoryIds = (
-      updates.categoryIds ?? vendor.categoryIds
-    ).map((id) => id.toString());
+    const finalCategoryIds = (updates.categoryIds ?? vendor.categoryIds).map(
+      (id) => id.toString(),
+    );
 
-    const finalEventTypeIds = (
-      updates.eventTypeIds ?? vendor.eventTypeIds
-    ).map((id) => id.toString());
+    const finalEventTypeIds = (updates.eventTypeIds ?? vendor.eventTypeIds).map(
+      (id) => id.toString(),
+    );
 
     const finalSelectedCategories = (
       updates.selectedCategories ?? vendor.selectedCategories
@@ -351,11 +390,9 @@ async function updateMyVendorProfile(req, res, next) {
       updates.categoryIds !== undefined ||
       updates.selectedCategories !== undefined;
 
-    const serviceSelectionChanged =
-      updates.selectedCategories !== undefined;
+    const serviceSelectionChanged = updates.selectedCategories !== undefined;
 
-    const eventTypeSelectionChanged =
-      updates.eventTypeIds !== undefined;
+    const eventTypeSelectionChanged = updates.eventTypeIds !== undefined;
 
     // 4. Validate active main vendor categories only when
     // the vendor submits new or changed category selections.
@@ -446,9 +483,7 @@ async function updateMyVendorProfile(req, res, next) {
     );
 
     if (serviceChecks.length > 0 && serviceSelectionChanged) {
-      const serviceIds = serviceChecks.map(
-        (service) => service.serviceId,
-      );
+      const serviceIds = serviceChecks.map((service) => service.serviceId);
 
       const services = await Category.find({
         _id: { $in: serviceIds },

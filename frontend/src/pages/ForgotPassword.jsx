@@ -6,6 +6,11 @@ import {
   hasErrors,
   validateForgotPasswordForm,
 } from "../utils/validation";
+import toast from "react-hot-toast";
+import {
+  sendPasswordResetPhoneOtp,
+  sendPasswordResetEmailLink,
+} from "../services/authService";
 
 function getFallbackValidationError(method, rawValue) {
   const trimmed = rawValue.trim();
@@ -47,6 +52,7 @@ function ForgotPassword() {
   );
   const [value, setValue] = useState("");
   const [errors, setErrors] = useState({});
+  const [isSending, setIsSending] = useState(false);
 
   useEffect(() => {
     if (
@@ -62,7 +68,7 @@ function ForgotPassword() {
   const inputClass =
     "w-full bg-transparent text-sm outline-none placeholder:text-[#B3A3AA]";
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
 
     const cleanedValue =
@@ -71,30 +77,68 @@ function ForgotPassword() {
     const nextErrors =
       typeof validateForgotPasswordForm === "function"
         ? {
-            ...(validateForgotPasswordForm({ method, value: cleanedValue }) ||
-              {}),
+            ...(validateForgotPasswordForm({
+              method,
+              value: cleanedValue,
+            }) || {}),
           }
         : {};
 
     const fallbackError = getFallbackValidationError(method, cleanedValue);
+
     if (!nextErrors.value && fallbackError) {
       nextErrors.value = fallbackError;
     }
 
     setErrors(nextErrors);
+
     if (hasErrors(nextErrors) || Boolean(nextErrors.value)) return;
 
-    navigate("/verify-otp", {
-      state: {
-        purpose: "reset",
-        role: initialRole,
-        method,
-        value: cleanedValue,
-        phone: method === "phone" ? cleanedValue : "",
-        email: method === "email" ? cleanedValue : "",
-        from: loginTarget,
-      },
-    });
+    // Email recovery
+    if (method === "email") {
+      try {
+        setIsSending(true);
+
+        await sendPasswordResetEmailLink({ email: cleanedValue });
+
+        toast.success(
+          "Verification link sent! Please check your email and open the link.",
+        );
+      } catch (error) {
+        console.error("Password reset email error:", error);
+        toast.error(error.message || "Unable to send verification email.");
+      } finally {
+        setIsSending(false);
+      }
+
+      return;
+    }
+
+    const phoneNumber = `+91${cleanedValue}`;
+
+    try {
+      setIsSending(true);
+
+      await sendPasswordResetPhoneOtp({ phoneNumber });
+
+      toast.success("OTP sent successfully!");
+
+      navigate("/verify-otp", {
+        state: {
+          purpose: "reset",
+          role: initialRole,
+          method: "phone",
+          value: cleanedValue,
+          phone: phoneNumber,
+          from: loginTarget,
+        },
+      });
+    } catch (error) {
+      console.error("Password reset OTP error:", error);
+      toast.error(error.message || "Unable to send OTP. Please try again.");
+    } finally {
+      setIsSending(false);
+    }
   }
 
   return (
@@ -205,7 +249,7 @@ function ForgotPassword() {
               <div>
                 <label
                   htmlFor="forgot-password-input"
-                  className="mb-1 block text-sm font-semibold text-[#493640]"
+                  className="mb-0.5 block text-[11px] font-semibold text-[#493640]"
                 >
                   {method === "email"
                     ? "Registered Email Address"
@@ -220,35 +264,56 @@ function ForgotPassword() {
                   }`}
                 >
                   {method === "email" ? (
-                    <Mail size={17} className="shrink-0 text-[#D4145A]" />
-                  ) : (
-                    <Phone size={17} className="shrink-0 text-[#D4145A]" />
-                  )}
+                    <>
+                      <Mail size={15} className="shrink-0 text-[#D4145A]" />
 
-                  <input
-                    id="forgot-password-input"
-                    name={method === "email" ? "email" : "phone"}
-                    type={method === "email" ? "email" : "tel"}
-                    inputMode={method === "phone" ? "numeric" : "email"}
-                    autoComplete={method === "email" ? "email" : "tel"}
-                    maxLength={method === "phone" ? 10 : undefined}
-                    value={value}
-                    onChange={(event) => {
-                      const nextValue =
-                        method === "phone"
-                          ? digitsOnly(event.target.value).slice(0, 10)
-                          : event.target.value;
-                      setValue(nextValue);
-                      setErrors((current) => ({ ...current, value: "" }));
-                    }}
-                    placeholder={
-                      method === "email" ? "you@example.com" : "9876543210"
-                    }
-                    className={inputClass}
-                  />
+                      <input
+                        id="forgot-password-input"
+                        name="email"
+                        type="email"
+                        inputMode="email"
+                        autoComplete="email"
+                        value={value}
+                        onChange={(event) => {
+                          setValue(event.target.value);
+                          setErrors((current) => ({ ...current, value: "" }));
+                        }}
+                        placeholder="you@example.com"
+                        className={inputClass}
+                      />
+                    </>
+                  ) : (
+                    <>
+                      <Phone size={15} className="shrink-0 text-[#D4145A]" />
+
+                      <span className="shrink-0 text-sm font-semibold text-[#493640]">
+                        +91
+                      </span>
+
+                      <input
+                        id="forgot-password-input"
+                        name="phone"
+                        type="tel"
+                        inputMode="numeric"
+                        autoComplete="tel-national"
+                        value={value}
+                        maxLength={10}
+                        onChange={(event) => {
+                          const nextValue = digitsOnly(
+                            event.target.value,
+                          ).slice(0, 10);
+                          setValue(nextValue);
+                          setErrors((current) => ({ ...current, value: "" }));
+                        }}
+                        placeholder="Enter 10-digit number"
+                        className={inputClass}
+                      />
+                    </>
+                  )}
                 </div>
+
                 {errors.value && (
-                  <p role="alert" className="mt-1 text-xs text-red-600">
+                  <p role="alert" className="mt-0.5 text-[10px] text-red-600">
                     {errors.value}
                   </p>
                 )}
@@ -256,9 +321,14 @@ function ForgotPassword() {
 
               <button
                 type="submit"
-                className="flex h-12 w-full items-center justify-center rounded-full bg-gradient-to-r from-[#D4145A] to-[#FF7628] text-sm font-semibold text-white transition hover:-translate-y-0.5 hover:brightness-105"
+                disabled={isSending}
+                className="flex h-12 w-full items-center justify-center rounded-full bg-gradient-to-r from-[#D4145A] to-[#FF7628] text-sm font-semibold text-white transition hover:-translate-y-0.5 hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                Continue
+                {isSending
+                  ? method === "email"
+                    ? "Sending email link..."
+                    : "Sending OTP..."
+                  : "Continue"}
               </button>
             </form>
 

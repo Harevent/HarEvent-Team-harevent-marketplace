@@ -54,6 +54,12 @@ import {
   validateRequired,
 } from "../utils/validation";
 import "./VendorDashboard.css";
+import {
+  getVendorDashboard,
+  submitVendorProfileChange,
+  getVendorProfileChangeStatus,
+  uploadVendorDocument,
+} from "../services/api";
 
 /**
  * VendorDashboard
@@ -69,6 +75,36 @@ const ACCOUNT_SUB_ITEMS = [
   { id: "packages", label: "Packages", icon: Package },
   { id: "media", label: "Media", icon: ImageIcon },
   { id: "brochures", label: "Brochures", icon: FileText },
+];
+
+const INITIAL_DOCUMENTS = [
+  {
+    id: "doc-pan",
+    documentType: "pan",
+    label: "Owner PAN / Identity Proof",
+    mandatory: true,
+    requiredNote: "Mandatory for KYC verification",
+    fileName: "",
+    status: "Required",
+  },
+  {
+    id: "doc-gst",
+    documentType: "gst",
+    label: "GST / Business Registration Certificate",
+    mandatory: false,
+    requiredNote: "Optional business tax registration",
+    fileName: "",
+    status: "Optional",
+  },
+  {
+    id: "doc-trade",
+    documentType: "businessLicense",
+    label: "Trade License / MSME Udyam Certificate",
+    mandatory: false,
+    requiredNote: "Optional business credibility document",
+    fileName: "",
+    status: "Optional",
+  },
 ];
 
 const NAV_GROUPS = [
@@ -113,33 +149,6 @@ const PAGE_TITLES = {
   ads: "Ad Management",
   settings: "Settings",
 };
-
-const INDIAN_STATES = [
-  "Andhra Pradesh",
-  "Assam",
-  "Bihar",
-  "Chandigarh",
-  "Chhattisgarh",
-  "Delhi",
-  "Goa",
-  "Gujarat",
-  "Haryana",
-  "Himachal Pradesh",
-  "Jammu and Kashmir",
-  "Jharkhand",
-  "Karnataka",
-  "Kerala",
-  "Madhya Pradesh",
-  "Maharashtra",
-  "Odisha",
-  "Punjab",
-  "Rajasthan",
-  "Tamil Nadu",
-  "Telangana",
-  "Uttar Pradesh",
-  "Uttarakhand",
-  "West Bengal",
-];
 
 const STATUS_BADGE_CLASS = {
   Pending: "vd-badge-pending",
@@ -496,33 +505,6 @@ const PRO_TIPS = [
   },
 ];
 
-const INITIAL_DOCUMENTS = [
-  {
-    id: "doc-pan",
-    label: "Owner PAN / Identity Proof",
-    mandatory: true,
-    requiredNote: "Mandatory for KYC verification",
-    fileName: "Mayur-Joshi-PAN-Verified.pdf",
-    status: "Uploaded",
-  },
-  {
-    id: "doc-gst",
-    label: "GST / Business Registration Certificate",
-    mandatory: false,
-    requiredNote: "Optional business tax registration",
-    fileName: "",
-    status: "Optional",
-  },
-  {
-    id: "doc-trade",
-    label: "Trade License / MSME Udyam Certificate",
-    mandatory: false,
-    requiredNote: "Optional business credibility document",
-    fileName: "",
-    status: "Optional",
-  },
-];
-
 function validateUrl(value, label, { required = false } = {}) {
   const url = String(value ?? "").trim();
   if (!url) return required ? `${label} is required` : "";
@@ -625,29 +607,144 @@ export default function VendorDashboard() {
     return d.length === 10 && /^[6-9]/.test(d) ? d : "9823044110";
   })();
 
-  const [account, setAccount] = useState(() => ({
-    businessName: session?.businessName || "Mayur Mandap & Floral",
-    ownerName: session?.fullName || "Mayur Joshi",
-    category: session?.serviceCategory || "Wedding & Event Decor",
-    profilePhoto: "/Golden Mandap Wedding Ceremony.png",
+  // Account Manage — Details, Photo, Structured Address, Contact Channels & Documents
+
+  const [account, setAccount] = useState({
+    businessName: "",
+    ownerName: "",
+    category: "",
+    profilePhoto: "",
     typicalResponseTime: "Within 6 hours",
-    mobile: initialTenDigitPhone,
-    whatsapp: initialTenDigitPhone,
-    email: session?.email || "studio@mayurmandap.in",
-    website: "https://mayurmandap.in",
-    instagram: "https://instagram.com/mayurmandap.floral",
-    facebook: "https://facebook.com/mayurmandapfloral",
-    addressLine: "Lane 7, Koregaon Park",
-    addressCity: session?.city || "Pune",
-    district: session?.city || "Pune",
-    state: "Maharashtra",
-    pincode: "411001",
-    cities: session?.city ? [session.city] : ["Pune", "Mumbai"],
-    startingPrice: "120000",
-    experienceYears: "6",
-    description:
-      "Architectural mandap design, bespoke fresh-floral installations, and intimate courtyard styling across Pune and Mumbai.",
-  }));
+
+    mobile: "",
+    whatsapp: "",
+    email: "",
+
+    website: "",
+    instagram: "",
+    facebook: "",
+
+    addressLine: "",
+    addressCity: "",
+    district: "",
+    state: "",
+    pincode: "",
+
+    cities: [],
+
+    startingPrice: "",
+    experienceYears: "",
+    description: "",
+  });
+
+  // Profile loading states
+  const [profileLoading, setProfileLoading] = useState(true);
+  const [profileError, setProfileError] = useState("");
+  const [profileChangeStatus, setProfileChangeStatus] = useState(null);
+  //upload state
+  const [uploadingDocument, setUploadingDocument] = useState(null);
+
+  // Load vendor profile from backend
+  useEffect(() => {
+    let isMounted = true;
+
+    const loadVendorDashboard = async () => {
+      try {
+        setProfileLoading(true);
+        setProfileError("");
+
+        const response = await getVendorDashboard();
+
+        if (!response?.success || !response?.data?.profile) {
+          throw new Error(
+            response?.message || "Unable to load vendor profile.",
+          );
+        }
+
+        const profile = response.data.profile;
+        const backendDocuments = profile.documents || {};
+
+        setDocuments(
+          INITIAL_DOCUMENTS.map((doc) => {
+            const uploadedDoc = backendDocuments[doc.documentType];
+
+            return {
+              ...doc,
+              fileName: uploadedDoc?.isUploaded
+                ? uploadedDoc.originalName || ""
+                : "",
+              status: uploadedDoc?.isUploaded
+                ? "Uploaded"
+                : doc.mandatory
+                  ? "Required"
+                  : "Optional",
+            };
+          }),
+        );
+
+        if (!isMounted) return;
+
+        setAccount((prev) => ({
+          ...prev,
+          businessName: profile.businessName || "",
+          ownerName: profile.ownerName || "",
+          category: profile.category || "",
+          mobile: profile.contactNumber || "",
+          whatsapp: profile.whatsapp || profile.contactNumber || "",
+          email: profile.contactEmail || "",
+          addressCity: profile.city || "",
+          district: profile.district || "",
+          state: profile.state || "",
+          cities: profile.serviceCities?.length
+            ? profile.serviceCities
+            : profile.city
+              ? [profile.city]
+              : [],
+          startingPrice: profile.startingPrice ?? "",
+          experienceYears: profile.experienceYears ?? "",
+          description: profile.description || "",
+        }));
+      } catch (error) {
+        if (isMounted) {
+          setProfileError(error.message || "Failed to load vendor profile.");
+        }
+      } finally {
+        if (isMounted) {
+          setProfileLoading(false);
+        }
+      }
+    };
+
+    loadVendorDashboard();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  // Load pending profile change request
+  useEffect(() => {
+    let isMounted = true;
+
+    const loadProfileChangeStatus = async () => {
+      try {
+        const response = await getVendorProfileChangeStatus();
+
+        if (isMounted && response?.success) {
+          setProfileChangeStatus(response.data || null);
+        }
+      } catch (error) {
+        console.error("Unable to load profile change status:", error);
+      }
+    };
+
+    loadProfileChangeStatus();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
   const [accountErrors, setAccountErrors] = useState({});
   const [cityDraft, setCityDraft] = useState("");
   const [cityError, setCityError] = useState("");
@@ -931,8 +1028,8 @@ export default function VendorDashboard() {
     setMobileMenuOpen(false);
   }
 
-  // Validate ALL Account Details fields
-  function handleSaveAccountDetails() {
+  // Validate ALL Account Details fields and submit changes for admin approval
+  async function handleSaveAccountDetails() {
     const nextErrors = {
       businessName: validateBusinessName(account.businessName),
       ownerName: validateName(account.ownerName, "Owner name"),
@@ -941,12 +1038,10 @@ export default function VendorDashboard() {
         Number(account.startingPrice) <= 0
           ? "Enter a valid starting price"
           : "",
-      experienceYears:
-        String(account.experienceYears).trim() === "" ||
-        Number(account.experienceYears) < 0 ||
-        Number(account.experienceYears) > 80
-          ? "Enter valid years (0–80)"
-          : "",
+      experienceYears: validateRequired(
+        account.experienceYears,
+        "Years of Experience",
+      ),
       addressLine: validateRequired(account.addressLine, "Street / Locality"),
       addressCity: validateRequired(account.addressCity, "City / Town"),
       district: validateRequired(account.district, "District"),
@@ -965,6 +1060,7 @@ export default function VendorDashboard() {
     };
 
     setAccountErrors(nextErrors);
+
     if (hasErrors(nextErrors)) {
       setToast("Please fix the highlighted fields in Account Details.");
       return;
@@ -977,28 +1073,68 @@ export default function VendorDashboard() {
       return;
     }
 
-    setToast("All account details & contact channels validated and saved.");
+    try {
+      const response = await submitVendorProfileChange({
+        businessName: account.businessName,
+        ownerName: account.ownerName,
+        category: account.category,
+        mobile: account.mobile,
+        whatsapp: account.whatsapp,
+        email: account.email,
+        addressLine: account.addressLine,
+        addressCity: account.addressCity,
+        district: account.district,
+        state: account.state,
+        pincode: account.pincode,
+        cities: account.cities,
+        startingPrice: Number(account.startingPrice),
+        experienceYears: account.experienceYears,
+        description: account.description,
+        website: account.website,
+        instagram: account.instagram,
+        facebook: account.facebook,
+        typicalResponseTime: account.typicalResponseTime,
+      });
+
+      setProfileChangeStatus(response?.data || null);
+
+      setToast(
+        response?.message ||
+          "Your profile changes have been submitted for admin approval.",
+      );
+    } catch (error) {
+      setToast(
+        error.message ||
+          "Unable to submit your profile changes. Please try again.",
+      );
+    }
   }
 
   function handleAddCity(event) {
     event.preventDefault();
+
     const trimmed = cityDraft.trim();
+
     if (!trimmed) {
       setCityError("Enter a city name");
       return;
     }
+
     if (!/^[a-zA-Z\s.-]{2,40}$/.test(trimmed)) {
       setCityError("City name can only contain letters");
       return;
     }
+
     if (account.cities.includes(trimmed)) {
       setCityError("City already added");
       return;
     }
+
     setAccount((prev) => ({
       ...prev,
       cities: [...prev.cities, trimmed],
     }));
+
     setCityDraft("");
     setCityError("");
   }
@@ -1435,6 +1571,18 @@ export default function VendorDashboard() {
     return list;
   }, [nextThreeMonths, calendarMap]);
 
+  if (profileLoading) {
+    return <div className="vd-loading">Loading your vendor dashboard...</div>;
+  }
+
+  if (profileError) {
+    return (
+      <div className="vd-error">
+        <p>{profileError}</p>
+        <button onClick={() => window.location.reload()}>Try Again</button>
+      </div>
+    );
+  }
   return (
     <div className="vd-shell">
       {/* Mobile Overlay */}
@@ -1616,10 +1764,10 @@ export default function VendorDashboard() {
                   </h3>
                   <div className="mt-2 space-y-1.5 text-[14px] text-[#415A77]">
                     {privacy.showPhone && (
-                      <p>Contact Number: +91 {account.mobile}</p>
+                      <p>Contact Number: {account.mobile}</p>
                     )}
                     {privacy.showWhatsapp && (
-                      <p>WhatsApp: +91 {account.whatsapp}</p>
+                      <p>WhatsApp: {account.whatsapp}</p>
                     )}
                     {privacy.showEmail && <p>Email: {account.email}</p>}
                     {privacy.showWebsite && account.website && (
@@ -2513,6 +2661,17 @@ export default function VendorDashboard() {
                           {completionPercent}% Complete
                         </h2>
                       </div>
+                      {profileChangeStatus?.status === "pending" && (
+                        <div className="profile-change-pending">
+                          <strong>Profile changes pending approval</strong>
+                          <p>
+                            Your submitted changes are awaiting admin review.
+                            Your current approved profile remains unchanged
+                            until approval.
+                          </p>
+                        </div>
+                      )}
+                      {/* Next Account Details section continues here */}
                       <span className="rounded-full border border-[#E0E1DD] bg-[#F4F5F3] px-3 py-1 text-[13px] font-semibold text-[#1B263B]">
                         {kycVerified
                           ? "KYC PAN Verified"
@@ -2751,25 +2910,27 @@ export default function VendorDashboard() {
                         <span className="text-[13px] font-semibold text-[#415A77]">
                           Years of Experience *
                         </span>
+
                         <input
                           type="text"
-                          inputMode="numeric"
-                          maxLength={2}
                           value={account.experienceYears}
+                          placeholder="e.g. 1 month, 2 years, 2 years 4 months"
                           onChange={(e) => {
                             setAccount({
                               ...account,
-                              experienceYears: digitsOnly(e.target.value),
+                              experienceYears: e.target.value,
                             });
+
                             setAccountErrors((err) => ({
                               ...err,
                               experienceYears: "",
                             }));
                           }}
-                          className={`vd-input mt-1.5 h-10 px-3 tabular-nums ${
+                          className={`vd-input mt-1.5 h-10 px-3 ${
                             accountErrors.experienceYears ? "is-error" : ""
                           }`}
                         />
+
                         {accountErrors.experienceYears && (
                           <p className="vd-error-text">
                             {accountErrors.experienceYears}
@@ -2884,13 +3045,7 @@ export default function VendorDashboard() {
                             className={`vd-input mt-1.5 h-10 px-3 ${
                               accountErrors.state ? "is-error" : ""
                             }`}
-                          >
-                            {INDIAN_STATES.map((st) => (
-                              <option key={st} value={st}>
-                                {st}
-                              </option>
-                            ))}
-                          </select>
+                          ></select>
                           {accountErrors.state && (
                             <p className="vd-error-text">
                               {accountErrors.state}
@@ -3066,7 +3221,7 @@ export default function VendorDashboard() {
 
                       <label className="block">
                         <span className="text-[13px] font-semibold text-[#415A77]">
-                          Contact Number (10 digits) *
+                          Contact Number *
                         </span>
                         <div
                           className={`vd-input-group mt-1.5 ${
@@ -3077,9 +3232,7 @@ export default function VendorDashboard() {
                             size={15}
                             className="shrink-0 text-[#778DA9]"
                           />
-                          <span className="shrink-0 border-r border-[#E0E1DD] pr-2.5 text-[13px] font-semibold text-[#415A77]">
-                            +91
-                          </span>
+
                           <input
                             type="tel"
                             inputMode="numeric"
@@ -3107,7 +3260,7 @@ export default function VendorDashboard() {
 
                       <label className="block">
                         <span className="text-[13px] font-semibold text-[#415A77]">
-                          WhatsApp Number (10 digits) *
+                          WhatsApp Number *
                         </span>
                         <div
                           className={`vd-input-group mt-1.5 ${
@@ -3118,9 +3271,7 @@ export default function VendorDashboard() {
                             size={15}
                             className="shrink-0 text-[#778DA9]"
                           />
-                          <span className="shrink-0 border-r border-[#E0E1DD] pr-2.5 text-[13px] font-semibold text-[#415A77]">
-                            +91
-                          </span>
+
                           <input
                             type="tel"
                             inputMode="numeric"
@@ -3304,29 +3455,84 @@ export default function VendorDashboard() {
                             <label className="vd-btn-secondary h-9 cursor-pointer px-3.5">
                               <Upload size={14} />
                               <span>
-                                {doc.status === "Uploaded"
-                                  ? "Replace"
-                                  : "Upload"}
+                                {uploadingDocument === doc.documentType
+                                  ? "Uploading..."
+                                  : doc.status === "Uploaded"
+                                    ? "Replace"
+                                    : "Upload"}
                               </span>
                               <input
                                 type="file"
-                                accept=".pdf,image/*"
+                                accept=".pdf,.jpg,.jpeg,.png"
                                 className="hidden"
-                                onChange={(e) => {
+                                disabled={
+                                  uploadingDocument === doc.documentType
+                                }
+                                onChange={async (e) => {
                                   const file = e.target.files?.[0];
                                   if (!file) return;
-                                  setDocuments((prev) =>
-                                    prev.map((item) =>
-                                      item.id === doc.id
-                                        ? {
-                                            ...item,
-                                            fileName: file.name,
-                                            status: "Uploaded",
-                                          }
-                                        : item,
-                                    ),
-                                  );
-                                  setToast(`Uploaded ${file.name}`);
+
+                                  const allowedTypes = [
+                                    "application/pdf",
+                                    "image/jpeg",
+                                    "image/png",
+                                  ];
+
+                                  if (!allowedTypes.includes(file.type)) {
+                                    setToast(
+                                      "Please select a PDF, JPG, or PNG file.",
+                                    );
+                                    e.target.value = "";
+                                    return;
+                                  }
+
+                                  if (file.size > 10 * 1024 * 1024) {
+                                    setToast(
+                                      "File size must not exceed 10 MB.",
+                                    );
+                                    e.target.value = "";
+                                    return;
+                                  }
+
+                                  try {
+                                    setUploadingDocument(doc.documentType);
+
+                                    const response = await uploadVendorDocument(
+                                      doc.documentType,
+                                      file,
+                                    );
+
+                                    if (!response?.success) {
+                                      throw new Error(
+                                        response?.message ||
+                                          "Document upload failed.",
+                                      );
+                                    }
+
+                                    setDocuments((prev) =>
+                                      prev.map((item) =>
+                                        item.id === doc.id
+                                          ? {
+                                              ...item,
+                                              fileName:
+                                                response.data?.originalName ||
+                                                file.name,
+                                              status: "Uploaded",
+                                            }
+                                          : item,
+                                      ),
+                                    );
+
+                                    setToast(`Uploaded ${file.name}`);
+                                  } catch (error) {
+                                    setToast(
+                                      error.message ||
+                                        "Document upload failed.",
+                                    );
+                                  } finally {
+                                    setUploadingDocument(null);
+                                    e.target.value = "";
+                                  }
                                 }}
                               />
                             </label>
@@ -4931,13 +5137,13 @@ export default function VendorDashboard() {
                       {
                         key: "showWhatsapp",
                         title: "WhatsApp Number",
-                        value: `+91 ${account.whatsapp}`,
+                        value: account.whatsapp,
                         desc: "Allow customers to see your WhatsApp number and start direct chats.",
                       },
                       {
                         key: "showPhone",
                         title: "Phone / Contact Number",
-                        value: `+91 ${account.mobile}`,
+                        value: account.mobile,
                         desc: "Show your 10-digit contact number on your public vendor page.",
                       },
                       {

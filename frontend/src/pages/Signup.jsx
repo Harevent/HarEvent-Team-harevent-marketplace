@@ -28,7 +28,10 @@ import {
 
 import { registerCustomer, registerVendorOnboarding } from "../services/api";
 import toast from "react-hot-toast";
-import { searchIndianCities } from "../data/cities";
+import {
+  searchIndianSubdistricts,
+  resolveIndianSubdistrict,
+} from "../data/cities";
 
 const serviceOptions = [
   "Venues",
@@ -78,12 +81,15 @@ function Signup({ vendorMode: initialVendorMode = false }) {
 
   const [signupData, setSignupData] = useState(null);
   const navigate = useNavigate();
+
+  const formType = searchParams.get("form") || "customer";
   const registrationInProgress = useRef(false);
   const registrationCompleted = useRef(false);
   const emailToastShown = useRef(false);
   const [citySuggestions, setCitySuggestions] = useState([]);
   const [citySuggestionsOpen, setCitySuggestionsOpen] = useState(false);
   const [cityLoading, setCityLoading] = useState(false);
+  const [selectedLocation, setSelectedLocation] = useState(null);
 
   // AUTOMATIC EMAIL VERIFICATION CHECK
   useEffect(() => {
@@ -244,34 +250,38 @@ function Signup({ vendorMode: initialVendorMode = false }) {
       nextErrors.city = "City is required.";
     }
 
+    // Validate vendor location selection
+    if (vendorMode && !selectedLocation) {
+      nextErrors.city = "Please select a city from the suggestions.";
+    }
+
     setErrors(nextErrors);
 
     if (hasErrors(nextErrors)) {
       return;
     }
 
+    // Create signup data only once
     const data = {
       fullName: fullName.trim(),
       email: email.trim().toLowerCase(),
-      phoneNumber: phone.trim(),
+      phoneNumber: `+91${phone.trim()}`,
       password,
       acceptTerms,
       role: vendorMode ? "vendor" : "customer",
       ...(vendorMode
         ? {
             businessName: businessName.trim(),
-            city: city.trim(),
+            city: selectedLocation?.city || "",
+            cityCode: selectedLocation?.cityCode || "",
+            district: selectedLocation?.district || "",
+            districtCode: selectedLocation?.districtCode || "",
+            state: selectedLocation?.state || "",
+            stateCode: selectedLocation?.stateCode || "",
             serviceCategory,
           }
         : {}),
     };
-
-    if (!/^\+[1-9]\d{7,14}$/.test(data.phoneNumber)) {
-      toast.error(
-        "Enter your phone number with country code, e.g. +919812345678.",
-      );
-      return;
-    }
 
     try {
       setLoading(true);
@@ -290,6 +300,7 @@ function Signup({ vendorMode: initialVendorMode = false }) {
 
       setVerificationId(id);
       setMessage("Verification email and phone OTP have been sent.");
+
       toast.success("Verification email and phone OTP sent successfully!");
     } catch (err) {
       toast.error(getFirebaseError(err));
@@ -396,6 +407,11 @@ function Signup({ vendorMode: initialVendorMode = false }) {
           fullName: signupData.fullName,
           businessName: signupData.businessName,
           city: signupData.city,
+          cityCode: signupData.cityCode,
+          district: signupData.district,
+          districtCode: signupData.districtCode,
+          state: signupData.state,
+          stateCode: signupData.stateCode,
           serviceCategory: signupData.serviceCategory,
           password: signupData.password,
         });
@@ -407,7 +423,6 @@ function Signup({ vendorMode: initialVendorMode = false }) {
           phoneNumber: signupData.phoneNumber,
         });
       }
-
       registrationCompleted.current = true;
       toast.success("Your HarEvent account has been registered successfully!");
       // Sign out after registration so the user can sign in normally.
@@ -540,7 +555,7 @@ function Signup({ vendorMode: initialVendorMode = false }) {
             <div className="relative mb-2.5 flex min-h-[48px] items-center justify-center">
               <button
                 type="button"
-                onClick={() => navigate("/")}
+                onClick={() => navigate(`/?form=${formType}`)}
                 className="absolute left-0 top-1/2 inline-flex -translate-y-1/2 items-center gap-1.5 text-xs font-medium text-[#78646E] transition hover:text-[#D4145A]"
               >
                 <ArrowLeft size={15} />
@@ -678,34 +693,42 @@ function Signup({ vendorMode: initialVendorMode = false }) {
                       className={`${fieldClass} ${fieldBorder(errors.phone)}`}
                     >
                       <Phone size={15} className="shrink-0 text-[#D4145A]" />
+
+                      {/* Fixed Country Code */}
+                      <span className="shrink-0 text-sm font-semibold text-[#493640]">
+                        +91
+                      </span>
+
                       <input
                         name="phone"
                         type="tel"
                         inputMode="numeric"
-                        autoComplete="tel"
+                        autoComplete="tel-national"
                         value={phone}
+                        maxLength={10}
                         onChange={(event) => {
-                          const value = event.target.value.replace(
-                            /[^\d+]/g,
-                            "",
-                          );
+                          const value = event.target.value
+                            .replace(/\D/g, "")
+                            .slice(0, 10);
+
                           setPhone(value);
-                          setErrors((current) => ({ ...current, phone: "" }));
+
+                          setErrors((current) => ({
+                            ...current,
+                            phone: "",
+                          }));
                         }}
-                        placeholder="+919812345678"
+                        placeholder="Enter 10-digit number"
                         className={inputClass}
                       />
                     </div>
-                    <p className="mt-1 text-[9px] text-[#8A7580]">
-                      Include country code, e.g. +91.
-                    </p>
+
                     {errors.phone && (
                       <p className="mt-0.5 text-[10px] text-red-600">
                         {errors.phone}
                       </p>
                     )}
                   </div>
-
                   {/* Password */}
                   <div>
                     <label className="mb-0.5 block text-[11px] font-semibold text-[#493640]">
@@ -813,7 +836,7 @@ function Signup({ vendorMode: initialVendorMode = false }) {
                               value={city}
                               onChange={(event) => {
                                 setCity(event.target.value);
-
+                                setSelectedLocation(null);
                                 setCitySuggestionsOpen(true);
 
                                 setErrors((current) => ({
@@ -861,30 +884,51 @@ function Signup({ vendorMode: initialVendorMode = false }) {
                               {citySuggestions.length > 0
                                 ? citySuggestions.map((suggestion) => (
                                     <button
-                                      key={suggestion}
+                                      key={`${suggestion.code}-${suggestion.districtCode}`}
                                       type="button"
                                       role="option"
-                                      aria-selected={city === suggestion}
+                                      aria-selected={
+                                        selectedLocation?.cityCode ===
+                                        suggestion.code
+                                      }
                                       onMouseDown={(event) =>
                                         event.preventDefault()
                                       }
-                                      onClick={() => {
-                                        setCity(suggestion);
-                                        setCitySuggestionsOpen(false);
-                                        setCitySuggestions([]);
-                                        setErrors((current) => ({
-                                          ...current,
-                                          city: "",
-                                        }));
+                                      onClick={async () => {
+                                        try {
+                                          setCityLoading(true);
+
+                                          const location =
+                                            await resolveIndianSubdistrict(
+                                              suggestion,
+                                            );
+
+                                          setSelectedLocation(location);
+                                          setCity(location.city);
+                                          setCitySuggestionsOpen(false);
+                                          setCitySuggestions([]);
+
+                                          setErrors((current) => ({
+                                            ...current,
+                                            city: "",
+                                          }));
+                                        } catch (error) {
+                                          toast.error(
+                                            error.message ||
+                                              "Unable to resolve location.",
+                                          );
+                                        } finally {
+                                          setCityLoading(false);
+                                        }
                                       }}
                                       className="flex min-h-8 w-full items-center px-3 py-1.5 text-left text-xs text-[#493640] transition-colors hover:bg-gradient-to-r hover:from-[#D4145A] hover:to-[#FF7628] hover:text-white"
                                     >
-                                      {suggestion}
+                                      {suggestion.name}
                                     </button>
                                   ))
                                 : !cityLoading && (
                                     <p className="px-3 py-2 text-xs text-[#8A7580]">
-                                      No matching cities found.
+                                      No matching sub-districts found.
                                     </p>
                                   )}
                             </div>
@@ -1015,7 +1059,7 @@ function Signup({ vendorMode: initialVendorMode = false }) {
 
                     <span>
                       I agree to the{" "}
-                      <Link to="/terms" className="underline">
+                      <Link to="/terms-and-conditions" className="underline">
                         Terms
                       </Link>{" "}
                       &amp;{" "}

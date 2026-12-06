@@ -244,6 +244,68 @@ export async function searchIndianCities(query, { limit = 50 } = {}) {
 }
 
 /**
+ * Search ONLY sub-districts across India.
+ * Each result retains its LGD code and parent codes.
+ */
+export async function searchIndianSubdistricts(query, { limit = 8 } = {}) {
+  const searchTerm = String(query ?? "").trim();
+
+  if (searchTerm.length < 2) return [];
+
+  const locations = await searchIndianLocations(searchTerm);
+
+  return (locations.subdistricts || [])
+    .filter(
+      (item) =>
+        item?.code && item?.name && item?.district_code && item?.state_code,
+    )
+    .slice(0, limit)
+    .map((item) => ({
+      code: String(item.code),
+      name: item.name.trim(),
+      districtCode: String(item.district_code),
+      stateCode: String(item.state_code),
+    }));
+}
+
+/**
+ * Resolve a selected sub-district into its full hierarchy.
+ */
+export async function resolveIndianSubdistrict(subdistrict) {
+  if (
+    !subdistrict?.code ||
+    !subdistrict?.districtCode ||
+    !subdistrict?.stateCode
+  ) {
+    throw new Error("Invalid sub-district selection.");
+  }
+
+  const [states, districts] = await Promise.all([
+    getAllIndianStates(),
+    getDistrictsByState(subdistrict.stateCode),
+  ]);
+
+  const state = states.find((item) => item.code === subdistrict.stateCode);
+
+  const district = districts.find(
+    (item) => item.code === subdistrict.districtCode,
+  );
+
+  if (!state || !district) {
+    throw new Error("Unable to resolve district and state.");
+  }
+
+  return {
+    city: subdistrict.name,
+    cityCode: subdistrict.code,
+    district: district.name,
+    districtCode: district.code,
+    state: state.name,
+    stateCode: state.code,
+  };
+}
+
+/**
  * Clear cached location data.
  */
 export function clearLocationCache() {

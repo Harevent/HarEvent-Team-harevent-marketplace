@@ -1,4 +1,6 @@
+const User = require("../models/User");
 const Vendor = require("../models/Vendor");
+const VendorOnboarding = require("../models/VendorOnboarding");
 const Enquiry = require("../models/Enquiry");
 const VendorSubscription = require("../models/VendorSubscription");
 
@@ -14,73 +16,90 @@ async function getVendorDashboard(req, res, next) {
   try {
     const { userId, vendorId } = req.user;
 
-    // A vendor account may exist before its vendor profile is created.
-    if (!vendorId) {
+    const [user, onboarding, vendor] = await Promise.all([
+      User.findById(userId).select("fullName email phoneNumber role"),
+
+      VendorOnboarding.findOne({ userId }).lean(),
+
+      vendorId
+        ? Vendor.findOne({
+            _id: vendorId,
+            userId,
+            deletedAt: null,
+          }).lean()
+        : Promise.resolve(null),
+    ]);
+
+    if (!user || !onboarding) {
       return res.status(404).json({
         success: false,
-        message: "Vendor profile not found.",
+        message: "Vendor onboarding profile not found.",
       });
     }
 
-    // Retrieve only the authenticated vendor's profile.
-    const vendor = await Vendor.findOne({
-      _id: vendorId,
-      userId,
-      deletedAt: null,
-    })
-      .select(
-        "publicVendorId businessName description categoryIds eventTypeIds contactPhone contactEmail location serviceAreas images startingPrice currency approvalStatus rejectionReason isActive createdAt updatedAt",
-      )
-      .populate("categoryIds", "name slug")
-      .populate("eventTypeIds", "name slug")
-      .lean();
+    // Basic account details are available even before
+    // the complete Vendor profile has been created.
+    const profile = {
+      businessName: onboarding.businessName || "",
+      ownerName: user.fullName || "",
+      category: onboarding.serviceCategory || "",
 
-    if (!vendor) {
-      return res.status(404).json({
-        success: false,
-        message: "Vendor profile not found.",
-      });
-    }
+      contactNumber: user.phoneNumber || "",
+      contactEmail: user.email || "",
 
-    // Retrieve counts belonging exclusively to this vendor.
+      city: onboarding.city || "",
+      serviceCities:
+        onboarding.serviceCities?.length > 0
+          ? onboarding.serviceCities
+          : onboarding.city
+            ? [onboarding.city]
+            : [],
+      cityCode: onboarding.cityCode || "",
+
+      district: onboarding.district || "",
+      districtCode: onboarding.districtCode || "",
+
+      state: onboarding.state || "",
+      stateCode: onboarding.stateCode || "",
+
+      onboardingStatus: onboarding.status || "pending",
+      approvalStatus: vendor?.approvalStatus || "pending",
+    };
+
     const enquiryCounts = await Promise.all(
       ENQUIRY_STATUSES.map((status) =>
-        Enquiry.countDocuments({
-          vendorId,
-          status,
-        }),
+        vendorId
+          ? Enquiry.countDocuments({ vendorId, status })
+          : Promise.resolve(0),
       ),
     );
 
     const enquiries = Object.fromEntries(
-      ENQUIRY_STATUSES.map((status, index) => [
-        status,
-        enquiryCounts[index],
-      ]),
+      ENQUIRY_STATUSES.map((status, index) => [status, enquiryCounts[index]]),
     );
 
-    enquiries.total = enquiryCounts.reduce(
-      (total, count) => total + count,
-      0,
-    );
+    enquiries.total = enquiryCounts.reduce((total, count) => total + count, 0);
 
-    // Retrieve the vendor's active subscription, if one exists.
-    const subscription = await VendorSubscription.findOne({
-      vendorId,
-      status: "active",
-    })
-      .select(
-        "planId selectedCategoryIds finalAmount status startsAt expiresAt createdAt",
-      )
-      .populate({
-        path: "planId",
-        select: "name slug priceAmount currency billingPeriod features",
-      })
-      .lean();
+    const subscription = vendorId
+      ? await VendorSubscription.findOne({
+          vendorId,
+          status: "active",
+        })
+          .select(
+            "planId selectedCategoryIds finalAmount status startsAt expiresAt createdAt",
+          )
+          .populate({
+            path: "planId",
+            select: "name slug priceAmount currency billingPeriod features",
+          })
+          .lean()
+      : null;
 
     return res.status(200).json({
       success: true,
       data: {
+        profile,
+        onboarding,
         vendor,
         enquiries,
         subscription: subscription || null,

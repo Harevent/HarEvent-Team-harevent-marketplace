@@ -180,6 +180,43 @@ const vendorSchema = new mongoose.Schema(
       },
       match: [EMAIL_PATTERN, "Contact email address is invalid"],
     },
+
+    whatsapp: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    website: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    instagram: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    facebook: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    district: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    pincode: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    experienceYears: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+
     location: {
       type: locationSchema,
       required: true,
@@ -216,6 +253,31 @@ const vendorSchema = new mongoose.Schema(
         message: "Images must not contain blank values",
       },
     },
+    profilePhoto: {
+      publicId: { type: String, default: "" },
+      secureUrl: { type: String, default: "" },
+    },
+    documents: {
+      pan: {
+        publicId: { type: String, default: "" },
+        secureUrl: { type: String, default: "" },
+        originalName: { type: String, default: "" },
+        uploadedAt: { type: Date, default: null },
+      },
+      gst: {
+        publicId: { type: String, default: "" },
+        secureUrl: { type: String, default: "" },
+        originalName: { type: String, default: "" },
+        uploadedAt: { type: Date, default: null },
+      },
+      businessLicense: {
+        publicId: { type: String, default: "" },
+        secureUrl: { type: String, default: "" },
+        originalName: { type: String, default: "" },
+        uploadedAt: { type: Date, default: null },
+      },
+    },
+
     startingPrice: {
       type: Number,
       min: [0, "Starting price cannot be negative"],
