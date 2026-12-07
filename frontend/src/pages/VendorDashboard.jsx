@@ -60,6 +60,12 @@ import {
   getVendorProfileChangeStatus,
   uploadVendorDocument,
 } from "../services/api";
+import {
+  getAllIndianStates,
+  getDistrictsByState,
+  searchIndianSubdistricts,
+  resolveIndianSubdistrict,
+} from "../data/cities";
 
 /**
  * VendorDashboard
@@ -692,7 +698,7 @@ export default function VendorDashboard() {
           mobile: profile.contactNumber || "",
           whatsapp: profile.whatsapp || profile.contactNumber || "",
           email: profile.contactEmail || "",
-          addressCity: profile.city || "",
+          addressCity: profile.city || profile.district || "",
           district: profile.district || "",
           state: profile.state || "",
           cities: profile.serviceCities?.length
@@ -746,6 +752,113 @@ export default function VendorDashboard() {
   }, []);
 
   const [accountErrors, setAccountErrors] = useState({});
+  const [locationLoading, setLocationLoading] = useState(false);
+  const [availableStates, setAvailableStates] = useState([]);
+  const [availableDistricts, setAvailableDistricts] = useState([]);
+  const [availableSubdistricts, setAvailableSubdistricts] = useState([]);
+
+  useEffect(() => {
+    const loadStates = async () => {
+      try {
+        setLocationLoading(true);
+
+        const states = await getAllIndianStates();
+        setAvailableStates(states || []);
+      } catch (error) {
+        console.error("Failed to load states:", error);
+        toast.error("Unable to load states.");
+      } finally {
+        setLocationLoading(false);
+      }
+    };
+
+    loadStates();
+  }, []);
+
+  useEffect(() => {
+    const loadDistricts = async () => {
+      if (!account.state) {
+        setAvailableDistricts([]);
+        return;
+      }
+
+      try {
+        setLocationLoading(true);
+
+        const selectedState = availableStates.find(
+          (item) => item.name === account.state,
+        );
+
+        if (!selectedState) {
+          setAvailableDistricts([]);
+          return;
+        }
+
+        const districts = await getDistrictsByState(selectedState.code);
+        setAvailableDistricts(districts || []);
+      } catch (error) {
+        console.error("Failed to load districts:", error);
+        toast.error("Unable to load districts.");
+      } finally {
+        setLocationLoading(false);
+      }
+    };
+
+    if (availableStates.length > 0) {
+      loadDistricts();
+    }
+  }, [account.state, availableStates]);
+  useEffect(() => {
+    const searchSubdistricts = async () => {
+      if (!account.addressCity?.trim() || !account.state || !account.district) {
+        setAvailableSubdistricts([]);
+        return;
+      }
+
+      try {
+        const selectedState = availableStates.find(
+          (item) => item.name === account.state,
+        );
+
+        const selectedDistrict = availableDistricts.find(
+          (item) => item.name === account.district,
+        );
+
+        if (!selectedState || !selectedDistrict) {
+          setAvailableSubdistricts([]);
+          return;
+        }
+
+        const results = await searchIndianSubdistricts(account.addressCity, {
+          limit: 100,
+        });
+
+        const filteredResults = results.filter(
+          (item) =>
+            item.type === "subdistrict" &&
+            item.stateCode === selectedState.code &&
+            item.districtCode === selectedDistrict.code,
+        );
+
+        setAvailableSubdistricts(filteredResults);
+      } catch (error) {
+        console.error("Failed to search sub-districts:", error);
+        setAvailableSubdistricts([]);
+      }
+    };
+
+    searchSubdistricts();
+  }, [
+    account.addressCity,
+    account.state,
+    account.district,
+    availableStates,
+    availableDistricts,
+  ]);
+
+  const [showStateSuggestions, setShowStateSuggestions] = useState(false);
+  const [showDistrictSuggestions, setShowDistrictSuggestions] = useState(false);
+
   const [cityDraft, setCityDraft] = useState("");
   const [cityError, setCityError] = useState("");
   const [documents, setDocuments] = useState(INITIAL_DOCUMENTS);
@@ -2977,23 +3090,76 @@ export default function VendorDashboard() {
                           <span className="text-[13px] font-semibold text-[#415A77]">
                             City / Town *
                           </span>
-                          <input
-                            type="text"
-                            value={account.addressCity}
-                            onChange={(e) => {
-                              setAccount({
-                                ...account,
-                                addressCity: e.target.value,
-                              });
-                              setAccountErrors((err) => ({
-                                ...err,
-                                addressCity: "",
-                              }));
-                            }}
-                            className={`vd-input mt-1.5 h-10 px-3 ${
-                              accountErrors.addressCity ? "is-error" : ""
-                            }`}
-                          />
+
+                          <div className="relative">
+                            <input
+                              type="text"
+                              value={account.addressCity}
+                              disabled={!account.district}
+                              placeholder="Enter City / Town"
+                              onChange={(e) => {
+                                setAccount((prev) => ({
+                                  ...prev,
+                                  addressCity: e.target.value,
+                                }));
+
+                                setAccountErrors((err) => ({
+                                  ...err,
+                                  addressCity: "",
+                                }));
+                              }}
+                              className={`vd-input mt-1.5 h-10 px-3 ${
+                                accountErrors.addressCity ? "is-error" : ""
+                              }`}
+                            />
+
+                            {availableSubdistricts.length > 0 && (
+                              <div className="absolute left-0 right-0 top-full z-30 mt-1 max-h-52 overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-lg">
+                                {availableSubdistricts.map((item) => (
+                                  <button
+                                    key={item.code}
+                                    type="button"
+                                    onClick={async () => {
+                                      try {
+                                        const location =
+                                          await resolveIndianSubdistrict(item);
+
+                                        setAccount((prev) => ({
+                                          ...prev,
+                                          addressCity: location.city,
+                                          district: location.district,
+                                          state: location.state,
+                                        }));
+
+                                        setAvailableSubdistricts([]);
+                                        setAccountErrors((err) => ({
+                                          ...err,
+                                          addressCity: "",
+                                        }));
+                                      } catch (error) {
+                                        console.error(
+                                          "Unable to resolve location:",
+                                          error,
+                                        );
+                                        toast.error(
+                                          "Unable to select this location.",
+                                        );
+                                      }
+                                    }}
+                                    className="block w-full px-3 py-2 text-left hover:bg-gray-50"
+                                  >
+                                    <span className="block text-sm font-medium text-[#415A77]">
+                                      {item.name}
+                                    </span>
+                                    <span className="text-xs text-gray-500">
+                                      Sub-district · {item.district}
+                                    </span>
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+
                           {accountErrors.addressCity && (
                             <p className="vd-error-text">
                               {accountErrors.addressCity}
@@ -3001,27 +3167,70 @@ export default function VendorDashboard() {
                           )}
                         </label>
 
+                        {/* District */}
                         <label className="block">
-                          <span className="text-[13px] font-semibold text-[#415A77]">
-                            District *
-                          </span>
-                          <input
-                            type="text"
-                            value={account.district}
-                            onChange={(e) => {
-                              setAccount({
-                                ...account,
-                                district: e.target.value,
-                              });
-                              setAccountErrors((err) => ({
-                                ...err,
-                                district: "",
-                              }));
-                            }}
-                            className={`vd-input mt-1.5 h-10 px-3 ${
-                              accountErrors.district ? "is-error" : ""
-                            }`}
-                          />
+                          <span>District *</span>
+                          <div className="relative">
+                            <input
+                              type="text"
+                              value={account.district}
+                              placeholder="Select District"
+                              disabled={
+                                !account.state ||
+                                Boolean(account.addressCity?.trim())
+                              }
+                              onFocus={() => setShowDistrictSuggestions(true)}
+                              onChange={(e) => {
+                                setAccount((prev) => ({
+                                  ...prev,
+                                  district: e.target.value,
+                                  addressCity: "",
+                                }));
+                                setAvailableSubdistricts([]);
+                                setAccountErrors((err) => ({
+                                  ...err,
+                                  district: "",
+                                }));
+                                setShowDistrictSuggestions(true);
+                              }}
+                              className={`vd-input mt-1.5 h-10 px-3 ${
+                                accountErrors.district ? "is-error" : ""
+                              }`}
+                            />
+
+                            {showDistrictSuggestions &&
+                              account.state &&
+                              !account.addressCity?.trim() && (
+                                <div className="absolute z-20 mt-1 max-h-52 w-full overflow-y-auto rounded-lg border bg-white shadow-lg">
+                                  {availableDistricts
+                                    .filter((item) =>
+                                      item.name
+                                        .toLowerCase()
+                                        .includes(
+                                          account.district.toLowerCase(),
+                                        ),
+                                    )
+                                    .map((item) => (
+                                      <button
+                                        key={item.code}
+                                        type="button"
+                                        className="block w-full px-3 py-2 text-left hover:bg-gray-100"
+                                        onClick={() => {
+                                          setAccount((prev) => ({
+                                            ...prev,
+                                            district: item.name,
+                                            addressCity: "",
+                                          }));
+                                          setAvailableSubdistricts([]);
+                                          setShowDistrictSuggestions(false);
+                                        }}
+                                      >
+                                        {item.name}
+                                      </button>
+                                    ))}
+                                </div>
+                              )}
+                          </div>
                           {accountErrors.district && (
                             <p className="vd-error-text">
                               {accountErrors.district}
@@ -3029,23 +3238,68 @@ export default function VendorDashboard() {
                           )}
                         </label>
 
+                        {/* State */}
                         <label className="block">
-                          <span className="text-[13px] font-semibold text-[#415A77]">
-                            State *
-                          </span>
-                          <select
-                            value={account.state}
-                            onChange={(e) => {
-                              setAccount({ ...account, state: e.target.value });
-                              setAccountErrors((err) => ({
-                                ...err,
-                                state: "",
-                              }));
-                            }}
-                            className={`vd-input mt-1.5 h-10 px-3 ${
-                              accountErrors.state ? "is-error" : ""
-                            }`}
-                          ></select>
+                          <span>State *</span>
+                          <div className="relative">
+                            <input
+                              type="text"
+                              value={account.state}
+                              placeholder="Select State"
+                              disabled={Boolean(account.addressCity?.trim())}
+                              onFocus={() => setShowStateSuggestions(true)}
+                              onChange={(e) => {
+                                setAccount((prev) => ({
+                                  ...prev,
+                                  state: e.target.value,
+                                  district: "",
+                                  addressCity: "",
+                                }));
+                                setAvailableDistricts([]);
+                                setAvailableSubdistricts([]);
+                                setAccountErrors((err) => ({
+                                  ...err,
+                                  state: "",
+                                }));
+                                setShowStateSuggestions(true);
+                              }}
+                              className={`vd-input mt-1.5 h-10 px-3 ${
+                                accountErrors.state ? "is-error" : ""
+                              }`}
+                            />
+
+                            {showStateSuggestions &&
+                              !account.addressCity?.trim() && (
+                                <div className="absolute z-20 mt-1 max-h-52 w-full overflow-y-auto rounded-lg border bg-white shadow-lg">
+                                  {availableStates
+                                    .filter((item) =>
+                                      item.name
+                                        .toLowerCase()
+                                        .includes(account.state.toLowerCase()),
+                                    )
+                                    .map((item) => (
+                                      <button
+                                        key={item.code}
+                                        type="button"
+                                        className="block w-full px-3 py-2 text-left hover:bg-gray-100"
+                                        onClick={() => {
+                                          setAccount((prev) => ({
+                                            ...prev,
+                                            state: item.name,
+                                            district: "",
+                                            addressCity: "",
+                                          }));
+                                          setAvailableDistricts([]);
+                                          setAvailableSubdistricts([]);
+                                          setShowStateSuggestions(false);
+                                        }}
+                                      >
+                                        {item.name}
+                                      </button>
+                                    ))}
+                                </div>
+                              )}
+                          </div>
                           {accountErrors.state && (
                             <p className="vd-error-text">
                               {accountErrors.state}

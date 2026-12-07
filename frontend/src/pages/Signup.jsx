@@ -149,7 +149,7 @@ function Signup({ vendorMode: initialVendorMode = false }) {
       try {
         setCityLoading(true);
 
-        const results = await searchIndianCities(query, {
+        const results = await searchIndianSubdistricts(query, {
           limit: 8,
         });
 
@@ -923,12 +923,22 @@ function Signup({ vendorMode: initialVendorMode = false }) {
                                       }}
                                       className="flex min-h-8 w-full items-center px-3 py-1.5 text-left text-xs text-[#493640] transition-colors hover:bg-gradient-to-r hover:from-[#D4145A] hover:to-[#FF7628] hover:text-white"
                                     >
-                                      {suggestion.name}
+                                      <div className="flex flex-col items-start">
+                                        <span className="font-medium">
+                                          {suggestion.name}
+                                        </span>
+
+                                        <span className="text-[10px] text-[#8A7580] group-hover:text-white">
+                                          {suggestion.type === "district"
+                                            ? "District"
+                                            : `City • ${suggestion.district || ""}`}
+                                        </span>
+                                      </div>
                                     </button>
                                   ))
                                 : !cityLoading && (
                                     <p className="px-3 py-2 text-xs text-[#8A7580]">
-                                      No matching sub-districts found.
+                                      No matching cities found.
                                     </p>
                                   )}
                             </div>

@@ -254,20 +254,52 @@ export async function searchIndianSubdistricts(query, { limit = 8 } = {}) {
 
   const locations = await searchIndianLocations(searchTerm);
 
-  return (locations.subdistricts || [])
+  const subdistricts = (locations.subdistricts || [])
     .filter(
       (item) =>
         item?.code && item?.name && item?.district_code && item?.state_code,
     )
-    .slice(0, limit)
     .map((item) => ({
       code: String(item.code),
       name: item.name.trim(),
       districtCode: String(item.district_code),
       stateCode: String(item.state_code),
+      type: "subdistrict",
     }));
-}
 
+  const districts = (locations.districts || [])
+    .filter((item) => item?.code && item?.name && item?.state_code)
+    .map((item) => ({
+      code: String(item.code),
+      name: item.name.trim(),
+      districtCode: String(item.code),
+      stateCode: String(item.state_code),
+      district: item.name.trim(),
+      type: "district",
+    }));
+
+  const districtCache = new Map();
+
+  const resolvedSubdistricts = await Promise.all(
+    subdistricts.map(async (item) => {
+      if (!districtCache.has(item.stateCode)) {
+        districtCache.set(item.stateCode, getDistrictsByState(item.stateCode));
+      }
+
+      const stateDistricts = await districtCache.get(item.stateCode);
+      const district = stateDistricts.find(
+        (entry) => entry.code === item.districtCode,
+      );
+
+      return {
+        ...item,
+        district: district?.name || "",
+      };
+    }),
+  );
+
+  return [...districts, ...resolvedSubdistricts].slice(0, limit);
+}
 /**
  * Resolve a selected sub-district into its full hierarchy.
  */
@@ -277,7 +309,7 @@ export async function resolveIndianSubdistrict(subdistrict) {
     !subdistrict?.districtCode ||
     !subdistrict?.stateCode
   ) {
-    throw new Error("Invalid sub-district selection.");
+    throw new Error("Invalid location selection.");
   }
 
   const [states, districts] = await Promise.all([
@@ -295,16 +327,18 @@ export async function resolveIndianSubdistrict(subdistrict) {
     throw new Error("Unable to resolve district and state.");
   }
 
+  const isDistrict = subdistrict.type === "district";
+
   return {
-    city: subdistrict.name,
-    cityCode: subdistrict.code,
+    city: isDistrict ? district.name : subdistrict.name,
+    cityCode: isDistrict ? district.code : subdistrict.code,
     district: district.name,
     districtCode: district.code,
     state: state.name,
     stateCode: state.code,
+    locationType: isDistrict ? "district" : "subdistrict",
   };
 }
-
 /**
  * Clear cached location data.
  */
