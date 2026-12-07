@@ -623,7 +623,7 @@ function Signup({ vendorMode: initialVendorMode = false }) {
                   {/* Full Name */}
                   <div>
                     <label className="mb-0.5 block text-[11px] font-semibold text-[#493640]">
-                      Full Name
+                      Full Name*
                     </label>
                     <div
                       className={`${fieldClass} ${fieldBorder(errors.fullName)}`}
@@ -636,6 +636,7 @@ function Signup({ vendorMode: initialVendorMode = false }) {
                         name="fullName"
                         autoComplete="name"
                         value={fullName}
+                        maxLength={18}
                         onChange={(event) => {
                           setFullName(event.target.value);
                           setErrors((current) => ({
@@ -657,7 +658,7 @@ function Signup({ vendorMode: initialVendorMode = false }) {
                   {/* Email */}
                   <div>
                     <label className="mb-0.5 block text-[11px] font-semibold text-[#493640]">
-                      Email Address
+                      Email Address*
                     </label>
                     <div
                       className={`${fieldClass} ${fieldBorder(errors.email)}`}
@@ -686,7 +687,7 @@ function Signup({ vendorMode: initialVendorMode = false }) {
                   {/* Phone */}
                   <div>
                     <label className="mb-0.5 block text-[11px] font-semibold text-[#493640]">
-                      Phone Number
+                      Phone Number*
                     </label>
 
                     <div
@@ -732,7 +733,7 @@ function Signup({ vendorMode: initialVendorMode = false }) {
                   {/* Password */}
                   <div>
                     <label className="mb-0.5 block text-[11px] font-semibold text-[#493640]">
-                      Password
+                      Password*
                     </label>
                     <div
                       className={`${fieldClass} ${fieldBorder(errors.password)}`}
@@ -784,7 +785,7 @@ function Signup({ vendorMode: initialVendorMode = false }) {
                       <div className="grid grid-cols-1 gap-3 sm:col-span-2 sm:grid-cols-2">
                         <div>
                           <label className="mb-0.5 block text-[11px] font-semibold text-[#493640]">
-                            Business Name
+                            Business Name*
                           </label>
                           <div
                             className={`${fieldClass} ${fieldBorder(errors.businessName)}`}
@@ -819,7 +820,7 @@ function Signup({ vendorMode: initialVendorMode = false }) {
                         {/* City */}
                         <div className="relative">
                           <label className="mb-0.5 block text-[11px] font-semibold text-[#493640]">
-                            City
+                            City*
                           </label>
 
                           <div
@@ -954,7 +955,7 @@ function Signup({ vendorMode: initialVendorMode = false }) {
 
                       <div className="relative sm:col-span-2">
                         <label className="mb-0.5 block text-[11px] font-semibold text-[#493640]">
-                          Service Category
+                          Service Category*
                         </label>
 
                         <button
