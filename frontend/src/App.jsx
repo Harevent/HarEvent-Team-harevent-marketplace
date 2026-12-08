@@ -28,6 +28,8 @@ import ForgotPassword from "./pages/ForgotPassword";
 import ResetPassword from "./pages/ResetPassword";
 import MyProfile from "./pages/MyProfile";
 import VendorDashboard from "./pages/VendorDashboard";
+import TermsAndConditions from "./pages/TermsAndConditions";
+import PrivacyPolicy from "./pages/PrivacyPolicy";
 import { readSessionUser, useSessionUser } from "./auth/session";
 import { Toaster } from "react-hot-toast";
 import VerifyEmailReset from "./pages/VerifyEmailReset";
@@ -113,12 +115,15 @@ function isVendorApp(pathname) {
 }
 
 function App() {
-  const [isChatbotOpen, setIsChatbotOpen] = useState(false);
   const [isChecklistOpen, setIsChecklistOpen] = useState(false);
+  const [isIntroFinished, setIsIntroFinished] = useState(false);
 
   const handleChecklistVisibilityChange = useCallback((isOpen) => {
     setIsChecklistOpen(isOpen);
     if (isOpen) setIsChatbotOpen(false);
+  }, []);
+  const handleIntroFinished = useCallback(() => {
+    setIsIntroFinished(true);
   }, []);
 
   return (
@@ -160,7 +165,7 @@ function App() {
         />
         <ScrollToTop />
         {/* Brand intro: first thing rendered on every load / reload */}
-        <MainAnimation />
+        <MainAnimation onFinish={handleIntroFinished} />
         <AccessGuard>
           <PageTransition>
             <Routes>
@@ -283,40 +288,20 @@ function App() {
                 path="/verify-email-reset"
                 element={<VerifyEmailReset />}
               />
+              <Route
+                path="/terms-and-conditions"
+                element={<TermsAndConditions />}
+              />
+              <Route path="/privacy-policy" element={<PrivacyPolicy />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
           </PageTransition>
         </AccessGuard>
 
-        {!isChecklistOpen && (
-          <button
-            type="button"
-            onClick={() => setIsChatbotOpen((isOpen) => !isOpen)}
-            aria-label={
-              isChatbotOpen ? "Close HarEvent chatbot" : "Open HarEvent chatbot"
-            }
-            aria-expanded={isChatbotOpen}
-            aria-controls="harevent-chatbot"
-            title="Chat with NiDi"
-            className="fixed bottom-0 right-0 z-60 flex h-40 w-40 items-center justify-center bg-transparent transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#12B886] max-sm:bottom-4 max-sm:right-4 motion-reduce:transition-none"
-          >
-            <img
-              src="/nidiBot.gif"
-              alt=""
-              aria-hidden="true"
-              className="h-30 w-40 object-contain"
-            />
-          </button>
-        )}
-        {isChatbotOpen && !isChecklistOpen && (
-          <div id="harevent-chatbot">
-            <NiDiChatbot onClose={() => setIsChatbotOpen(false)} />
-          </div>
-        )}
-        <ChatbotLauncher
+        <AppFloatingActions
+          key={isChecklistOpen ? "checklist-open" : "checklist-closed"}
           isChecklistOpen={isChecklistOpen}
-          isChatbotOpen={isChatbotOpen}
-          setIsChatbotOpen={setIsChatbotOpen}
+          isIntroFinished={isIntroFinished}
         />
       </>
     </BrowserRouter>
@@ -366,33 +351,32 @@ function AccessGuard({ children }) {
 
   return <Navigate to="/?form=customer" replace />;
 }
-function ChatbotLauncher({ isChecklistOpen, isChatbotOpen, setIsChatbotOpen }) {
-  const { pathname } = useLocation();
-  const isVendorStudio = pathname.startsWith("/vendor-dashboard");
-
-  if (isVendorStudio || isChecklistOpen) return null;
+function AppFloatingActions({ isChecklistOpen, isIntroFinished }) {
+  const [isChatbotOpen, setIsChatbotOpen] = useState(false);
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setIsChatbotOpen((isOpen) => !isOpen)}
-        aria-label={
-          isChatbotOpen ? "Close HarEvent chatbot" : "Open HarEvent chatbot"
-        }
-        aria-expanded={isChatbotOpen}
-        aria-controls="harevent-chatbot"
-        title="Chat with NiDi"
-        className="fixed bottom-0 right-0 z-60 flex h-40 w-40 items-center justify-center bg-transparent transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#12B886] max-sm:bottom-4 max-sm:right-4 motion-reduce:transition-none"
-      >
-        <img
-          src="/nidiBot.gif"
-          alt=""
-          aria-hidden="true"
-          className="h-30 w-40 object-contain"
-        />
-      </button>
-      {isChatbotOpen && (
+      {isIntroFinished && !isChecklistOpen && !isChatbotOpen && (
+        <button
+          type="button"
+          onClick={() => setIsChatbotOpen((isOpen) => !isOpen)}
+          aria-label={
+            isChatbotOpen ? "Close HarEvent chatbot" : "Open HarEvent chatbot"
+          }
+          aria-expanded={isChatbotOpen}
+          aria-controls="harevent-chatbot"
+          title="Chat with NiDi"
+          className="fixed bottom-5 right-5 z-[1100] flex h-20 w-20 items-center justify-center bg-transparent transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#D4145A] motion-reduce:transition-none"
+        >
+          <img
+            src="/nidiBot.gif"
+            alt=""
+            aria-hidden="true"
+            className="h-20 w-20 object-contain"
+          />
+        </button>
+      )}
+      {isIntroFinished && isChatbotOpen && !isChecklistOpen && (
         <div id="harevent-chatbot">
           <NiDiChatbot onClose={() => setIsChatbotOpen(false)} />
         </div>

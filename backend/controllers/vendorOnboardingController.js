@@ -171,5 +171,54 @@ async function registerVendorOnboarding(req, res, next) {
     }
   }
 }
+async function submitVendorOnboarding(req, res, next) {
+  try {
+    const onboarding = await VendorOnboarding.findOne({
+      userId: req.user.userId,
+    });
 
-module.exports = { registerVendorOnboarding };
+    if (!onboarding) {
+      return res.status(404).json({
+        success: false,
+        message: "Vendor onboarding profile not found.",
+      });
+    }
+
+    if (!["draft", "rejected"].includes(onboarding.status)) {
+      return res.status(400).json({
+        success: false,
+        message: "This application cannot be submitted in its current status.",
+      });
+    }
+
+    if (!onboarding.profilePhoto?.publicId) {
+      return res.status(400).json({
+        success: false,
+        message: "Please upload your business profile photo.",
+      });
+    }
+
+    if (!onboarding.documents?.pan?.publicId) {
+      return res.status(400).json({
+        success: false,
+        message: "Please upload your PAN document.",
+      });
+    }
+
+    onboarding.status = "pending";
+    await onboarding.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Your vendor application has been submitted for review.",
+      data: {
+        onboardingId: onboarding._id,
+        status: onboarding.status,
+      },
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+module.exports = { registerVendorOnboarding, submitVendorOnboarding };

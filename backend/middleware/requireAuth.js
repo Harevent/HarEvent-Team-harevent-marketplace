@@ -107,6 +107,10 @@ async function requireAuth(req, res, next) {
       vendorId: vendor?._id?.toString() ?? null,
       vendorStatus: vendor?.approvalStatus ?? null,
     };
+    console.log("[requireAuth] Authorized identity:", {
+      role: req.user.role,
+      userId: req.user.userId,
+    });
 
     // 8. Continue to the next middleware or controller.
     return next();

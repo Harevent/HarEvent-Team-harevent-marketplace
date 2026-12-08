@@ -10,24 +10,42 @@ const {
   getMyVendorProfile,
   updateMyVendorProfile,
 } = require("../controllers/vendorController");
-
+const {
+  getVendorDashboard,
+} = require("../controllers/vendorDashboardController");
 const {
   registerVendorOnboarding,
+  submitVendorOnboarding,
 } = require("../controllers/vendorOnboardingController");
 
 const {
   uploadVendorProfilePhoto,
   uploadVendorDocument,
+  uploadVendorPortfolioMedia,
 } = require("../controllers/vendorUploadController");
-
+// Multer configuration for file uploads.
 const {
   profilePhotoUpload,
   vendorDocumentUpload,
+  vendorPortfolioUpload,
 } = require("../config/upload");
+// Vendor profile change routes.
+const {
+  submitVendorProfileChange,
+  getVendorProfileChangeStatus,
+} = require("../controllers/vendorProfileChangeController");
 const router = express.Router();
 
 //vendor registration onboarding
 router.post("/onboarding", verifyFirebaseToken, registerVendorOnboarding);
+// VENDOR: Submit onboarding application for admin approval.
+router.post(
+  "/me/onboarding/submit",
+  verifyFirebaseToken,
+  requireAuth,
+  requireRole("vendor"),
+  submitVendorOnboarding,
+);
 // VENDOR REGISTRATION after onboarding is completed. This endpoint is protected and requires a verified Firebase ID token.
 // Firebase authentication is required.
 router.post("/register", verifyFirebaseToken, registerVendor);
@@ -66,6 +84,41 @@ router.post(
   requireRole("vendor"),
   vendorDocumentUpload.single("file"),
   uploadVendorDocument,
+);
+// VENDOR: Get own dashboard data.
+router.get(
+  "/dashboard",
+  verifyFirebaseToken,
+  requireAuth,
+  requireRole("vendor"),
+  getVendorDashboard,
+);
+
+// VENDOR: Submit profile changes for admin approval.
+router.post(
+  "/profile-change",
+  verifyFirebaseToken,
+  requireAuth,
+  requireRole("vendor"),
+  submitVendorProfileChange,
+);
+
+// VENDOR: Get own profile-change request status.
+router.get(
+  "/profile-change",
+  verifyFirebaseToken,
+  requireAuth,
+  requireRole("vendor"),
+  getVendorProfileChangeStatus,
+);
+// VENDOR: Upload portfolio photos and videos.
+router.post(
+  "/me/portfolio",
+  verifyFirebaseToken,
+  requireAuth,
+  requireRole("vendor"),
+  vendorPortfolioUpload.single("file"),
+  uploadVendorPortfolioMedia,
 );
 
 // PUBLIC: Get approved and active vendors for the homepage.

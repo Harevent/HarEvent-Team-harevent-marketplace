@@ -12,10 +12,12 @@ import {
   ChevronDown,
   Check,
   MapPin,
+  Plus,
 } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { hasErrors, validateSignupForm } from "../utils/validation";
-
+import { vendorCategoryNames } from "../data/vendorCategories";
+import { vendorSubcategories } from "../data/vendorSubcategories";
 import {
   registerWithEmail,
   sendSignupPhoneOtp,
@@ -33,25 +35,6 @@ import {
   resolveIndianSubdistrict,
 } from "../data/cities";
 
-const serviceOptions = [
-  "Venues",
-  "Decorators",
-  "Caterers",
-  "Makeup Artist",
-  "Photographers",
-  "DJ'S",
-  "Mehndi Artist",
-  "Jwellery on Rent",
-  "Invitation Cards/Designers",
-  "Choreographers",
-  "Groom Wear",
-  "Bridal Wear",
-  "Honeymoon",
-  "Gifts",
-  "Entertainment",
-  "Pandits",
-];
-
 function Signup({ vendorMode: initialVendorMode = false }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedForm = searchParams.get("form");
@@ -65,8 +48,13 @@ function Signup({ vendorMode: initialVendorMode = false }) {
   const [businessName, setBusinessName] = useState("");
   const [city, setCity] = useState("");
   const [serviceCategory, setServiceCategory] = useState("");
+  const [vendorCategories, setVendorCategories] = useState([]);
   const [categoryOpen, setCategoryOpen] = useState(false);
   const [categoryError, setCategoryError] = useState(false);
+  const [categorySearch, setCategorySearch] = useState("");
+  const [serviceModalOpen, setServiceModalOpen] = useState(false);
+
+  const categoryRef = useRef(null);
   const [acceptTerms, setAcceptTerms] = useState(false);
   const [errors, setErrors] = useState({});
   const [stage, setStage] = useState("form");
@@ -90,6 +78,29 @@ function Signup({ vendorMode: initialVendorMode = false }) {
   const [citySuggestionsOpen, setCitySuggestionsOpen] = useState(false);
   const [cityLoading, setCityLoading] = useState(false);
   const [selectedLocation, setSelectedLocation] = useState(null);
+
+  const vendorCategoryOptions = serviceCategory
+    ? vendorSubcategories[serviceCategory] || []
+    : [];
+  const filteredCategoryNames = categorySearch.trim()
+    ? vendorCategoryNames.filter((name) =>
+        name.toLowerCase().includes(categorySearch.trim().toLowerCase()),
+      )
+    : vendorCategoryNames;
+  const eventCategory = serviceCategory;
+
+  useEffect(() => {
+    if (!categoryOpen) return undefined;
+
+    function handleClickOutside(event) {
+      if (categoryRef.current && !categoryRef.current.contains(event.target)) {
+        setCategoryOpen(false);
+      }
+    }
+
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [categoryOpen]);
 
   // AUTOMATIC EMAIL VERIFICATION CHECK
   useEffect(() => {
@@ -178,8 +189,8 @@ function Signup({ vendorMode: initialVendorMode = false }) {
   }, [city]);
 
   const fieldClass = vendorMode
-    ? "flex h-9 w-full min-w-0 items-center gap-2 rounded-lg border bg-[#FFFAFC] px-3 focus-within:border-2"
-    : "flex h-10 w-full min-w-0 items-center gap-2 rounded-lg border bg-[#FFFAFC] px-3 focus-within:border-2";
+    ? "flex h-9 w-full min-w-0 items-center gap-2.5 rounded-lg border bg-[#FFFAFC] px-3.5 focus-within:border-2"
+    : "flex h-10 w-full min-w-0 items-center gap-2.5 rounded-lg border bg-[#FFFAFC] px-3.5 focus-within:border-2";
   const inputClass =
     "w-full min-w-0 bg-transparent text-xs outline-none placeholder:text-[#B3A3AA]";
 
@@ -187,6 +198,13 @@ function Signup({ vendorMode: initialVendorMode = false }) {
     return hasError
       ? "border-red-500 focus-within:border-red-500"
       : "border-[#EED5DF] focus-within:border-[#D4145A]";
+  }
+  function handleBack() {
+    if (window.history.state?.idx > 0) {
+      navigate(-1);
+    } else {
+      navigate("/");
+    }
   }
 
   function switchMode(value) {
@@ -200,6 +218,13 @@ function Signup({ vendorMode: initialVendorMode = false }) {
     setServiceCategory("");
     setError("");
     setMessage("");
+  }
+  function toggleVendorCategory(category) {
+    setVendorCategories((current) =>
+      current.includes(category)
+        ? current.filter((item) => item !== category)
+        : [...current, category],
+    );
   }
 
   function getFirebaseError(err) {
@@ -241,6 +266,9 @@ function Signup({ vendorMode: initialVendorMode = false }) {
       serviceCategory,
       acceptTerms,
     });
+    if (fullName.trim().length > 18) {
+      nextErrors.fullName = "Full name must not exceed 18 characters";
+    }
 
     if (vendorMode && !serviceCategory) {
       nextErrors.serviceCategory = "Please select a service category.";
@@ -278,7 +306,7 @@ function Signup({ vendorMode: initialVendorMode = false }) {
             districtCode: selectedLocation?.districtCode || "",
             state: selectedLocation?.state || "",
             stateCode: selectedLocation?.stateCode || "",
-            serviceCategory,
+            serviceCategory: serviceCategory,
           }
         : {}),
     };
@@ -424,7 +452,9 @@ function Signup({ vendorMode: initialVendorMode = false }) {
         });
       }
       registrationCompleted.current = true;
+      setStage("complete");
       toast.success("Your HarEvent account has been registered successfully!");
+
       // Sign out after registration so the user can sign in normally.
       try {
         await logoutUser();
@@ -517,15 +547,23 @@ function Signup({ vendorMode: initialVendorMode = false }) {
   }
   return (
     <main className="flex min-h-screen w-full items-center justify-center bg-[#FFFAFC] p-3 font-poppins sm:p-4">
-      <div className="flex w-full max-w-[760px] overflow-hidden rounded-[22px] bg-white shadow-[0_24px_60px_rgba(55,25,40,0.16)]">
+      <div className="flex w-full max-w-[760px] rounded-[22px] bg-white shadow-[0_24px_60px_rgba(55,25,40,0.16)]">
         <div
-          className={`relative hidden overflow-hidden transition-colors duration-500 lg:block lg:w-[34%] ${
+          className={`relative hidden overflow-hidden transition-colors duration-500 lg:block lg:w-[34%] lg:rounded-l-[22px] ${
             vendorMode
               ? "bg-gradient-to-br from-[#A80F46] to-[#FF7628]"
               : "bg-gradient-to-br from-[#D4145A] to-[#FF7628]"
           }`}
         >
           <div className="absolute inset-0 bg-black/5" />
+          <button
+            type="button"
+            onClick={handleBack}
+            className="absolute left-5 top-5 z-10 inline-flex items-center gap-1.5 text-xs font-medium text-white/90 transition hover:text-white"
+          >
+            <ArrowLeft size={15} />
+            Back
+          </button>
 
           <div className="absolute inset-0 flex flex-col items-center justify-center px-5 text-center text-white">
             <img
@@ -550,25 +588,17 @@ function Signup({ vendorMode: initialVendorMode = false }) {
           </div>
         </div>
 
-        <div className="flex w-full flex-col justify-center px-4 py-4 sm:px-7 lg:w-[66%] lg:px-8">
-          <div className="mx-auto w-full max-w-[440px]">
-            <div className="relative mb-2.5 flex min-h-[48px] items-center justify-center">
+        <div className="flex w-full flex-col justify-center px-5 py-4 sm:px-8 lg:w-[66%] lg:px-10">
+          <div className="mx-auto w-full max-w-[460px]">
+            <div className="mb-2 flex items-center lg:hidden">
               <button
                 type="button"
                 onClick={() => navigate(`/?form=${formType}`)}
-                className="absolute left-0 top-1/2 inline-flex -translate-y-1/2 items-center gap-1.5 text-xs font-medium text-[#78646E] transition hover:text-[#D4145A]"
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#78646E] transition hover:text-[#D4145A] lg:hidden"
               >
                 <ArrowLeft size={15} />
                 Back
               </button>
-
-              <Link to="/" aria-label="HarEvent Home">
-                <img
-                  src="/logoForm.jpeg"
-                  alt="HarEvent"
-                  className="h-12 w-12 object-contain"
-                />
-              </Link>
             </div>
 
             {/* Signup Heading */}
@@ -584,7 +614,7 @@ function Signup({ vendorMode: initialVendorMode = false }) {
 
             {/* Customer / Vendor Toggle */}
             {stage === "form" && (
-              <div className="mb-2.5 grid grid-cols-2 rounded-xl bg-[#F3F5F9] p-1">
+              <div className="mb-2 grid grid-cols-2 rounded-xl bg-[#F3F5F9] p-1">
                 {[
                   { value: "customer", label: "Customer", icon: UserRound },
                   { value: "vendor", label: "Vendor", icon: Store },
@@ -618,13 +648,14 @@ function Signup({ vendorMode: initialVendorMode = false }) {
                 <form
                   onSubmit={handleSubmit}
                   noValidate
-                  className="grid w-full grid-cols-1 gap-x-3 sm:grid-cols-2"
+                  className="grid w-full grid-cols-1 gap-x-4 gap-y-2.5 sm:grid-cols-2"
                 >
                   {/* Full Name */}
                   <div>
-                    <label className="mb-0.5 block text-[11px] font-semibold text-[#493640]">
-                      Full Name*
+                    <label className="mb-1 block text-[11px] font-semibold text-[#493640]">
+                      Full Name <span className="text-red-500">*</span>
                     </label>
+
                     <div
                       className={`${fieldClass} ${fieldBorder(errors.fullName)}`}
                     >
@@ -632,22 +663,74 @@ function Signup({ vendorMode: initialVendorMode = false }) {
                         size={15}
                         className="shrink-0 text-[#D4145A]"
                       />
+
                       <input
                         name="fullName"
                         autoComplete="name"
                         value={fullName}
                         maxLength={18}
                         onChange={(event) => {
-                          setFullName(event.target.value);
-                          setErrors((current) => ({
-                            ...current,
-                            fullName: "",
-                          }));
+                          const value = event.target.value;
+
+                          if (value.length > 18) {
+                            setFullName(value.slice(0, 18));
+                            setErrors((current) => ({
+                              ...current,
+                              fullName:
+                                "Full name must not exceed 18 characters",
+                            }));
+                          } else {
+                            setFullName(value);
+                            setErrors((current) => ({
+                              ...current,
+                              fullName: "",
+                            }));
+                          }
+                        }}
+                        onKeyDown={(event) => {
+                          const selectionLength =
+                            (event.currentTarget.selectionEnd ?? 0) -
+                            (event.currentTarget.selectionStart ?? 0);
+
+                          if (
+                            fullName.length >= 18 &&
+                            selectionLength === 0 &&
+                            event.key.length === 1 &&
+                            !event.ctrlKey &&
+                            !event.metaKey &&
+                            !event.altKey
+                          ) {
+                            setErrors((current) => ({
+                              ...current,
+                              fullName:
+                                "Full name must not exceed 18 characters",
+                            }));
+                          }
+                        }}
+                        onPaste={(event) => {
+                          const pasted =
+                            event.clipboardData?.getData("text") ?? "";
+
+                          const selectionLength =
+                            (event.currentTarget.selectionEnd ?? 0) -
+                            (event.currentTarget.selectionStart ?? 0);
+
+                          const projectedLength =
+                            fullName.length - selectionLength + pasted.length;
+
+                          if (projectedLength > 18) {
+                            setErrors((current) => ({
+                              ...current,
+                              fullName:
+                                "Full name must not exceed 18 characters",
+                            }));
+                          }
                         }}
                         placeholder="e.g. Priya Sharma"
                         className={inputClass}
                       />
                     </div>
+
                     {errors.fullName && (
                       <p className="mt-0.5 text-[10px] text-red-600">
                         {errors.fullName}
@@ -657,8 +740,8 @@ function Signup({ vendorMode: initialVendorMode = false }) {
 
                   {/* Email */}
                   <div>
-                    <label className="mb-0.5 block text-[11px] font-semibold text-[#493640]">
-                      Email Address*
+                    <label className="mb-1 block text-[11px] font-semibold text-[#493640]">
+                      Email Address<span className="text-red-500">*</span>
                     </label>
                     <div
                       className={`${fieldClass} ${fieldBorder(errors.email)}`}
@@ -686,8 +769,8 @@ function Signup({ vendorMode: initialVendorMode = false }) {
 
                   {/* Phone */}
                   <div>
-                    <label className="mb-0.5 block text-[11px] font-semibold text-[#493640]">
-                      Phone Number*
+                    <label className="mb-1 block text-[11px] font-semibold text-[#493640]">
+                      Phone Number<span className="text-red-500">*</span>
                     </label>
 
                     <div
@@ -696,7 +779,7 @@ function Signup({ vendorMode: initialVendorMode = false }) {
                       <Phone size={15} className="shrink-0 text-[#D4145A]" />
 
                       {/* Fixed Country Code */}
-                      <span className="shrink-0 text-sm font-semibold text-[#493640]">
+                      <span className="shrink-0 border-r border-[#EED5DF] pr-1.5 text-xs font-semibold text-[#493640]">
                         +91
                       </span>
 
@@ -708,16 +791,9 @@ function Signup({ vendorMode: initialVendorMode = false }) {
                         value={phone}
                         maxLength={10}
                         onChange={(event) => {
-                          const value = event.target.value
-                            .replace(/\D/g, "")
-                            .slice(0, 10);
-
-                          setPhone(value);
-
-                          setErrors((current) => ({
-                            ...current,
-                            phone: "",
-                          }));
+                          const value = event.target.value;
+                          setPhone(digitsOnly(event.target.value).slice(0, 10));
+                          setErrors((current) => ({ ...current, phone: "" }));
                         }}
                         placeholder="Enter 10-digit number"
                         className={inputClass}
@@ -732,8 +808,8 @@ function Signup({ vendorMode: initialVendorMode = false }) {
                   </div>
                   {/* Password */}
                   <div>
-                    <label className="mb-0.5 block text-[11px] font-semibold text-[#493640]">
-                      Password*
+                    <label className="mb-1 block text-[11px] font-semibold text-[#493640]">
+                      Password<span className="text-red-500">*</span>
                     </label>
                     <div
                       className={`${fieldClass} ${fieldBorder(errors.password)}`}
@@ -782,10 +858,10 @@ function Signup({ vendorMode: initialVendorMode = false }) {
                   {/* Vendor-only Fields */}
                   {vendorMode && (
                     <>
-                      <div className="grid grid-cols-1 gap-3 sm:col-span-2 sm:grid-cols-2">
+                      <div className="grid grid-cols-1 gap-4 sm:col-span-2 sm:grid-cols-2">
                         <div>
-                          <label className="mb-0.5 block text-[11px] font-semibold text-[#493640]">
-                            Business Name*
+                          <label className="mb-1 block text-[11px] font-semibold text-[#493640]">
+                            Business Name<span className="text-red-500">*</span>
                           </label>
                           <div
                             className={`${fieldClass} ${fieldBorder(errors.businessName)}`}
@@ -818,9 +894,9 @@ function Signup({ vendorMode: initialVendorMode = false }) {
 
                         {/* Service Category */}
                         {/* City */}
-                        <div className="relative">
-                          <label className="mb-0.5 block text-[11px] font-semibold text-[#493640]">
-                            City*
+                        <div>
+                          <label className="mb-1 block text-[11px] font-semibold text-[#493640]">
+                            City <span className="text-red-500">*</span>
                           </label>
 
                           <div
@@ -953,68 +1029,82 @@ function Signup({ vendorMode: initialVendorMode = false }) {
                         </div>
                       </div>
 
-                      <div className="relative sm:col-span-2">
-                        <label className="mb-0.5 block text-[11px] font-semibold text-[#493640]">
-                          Service Category*
+                      <div
+                        ref={categoryRef}
+                        className="relative z-50 sm:col-span-2"
+                      >
+                        <label className="mb-1 block text-[11px] font-semibold text-[#493640]">
+                          Service Category{" "}
+                          <span className="text-red-500">*</span>
                         </label>
-
-                        <button
-                          type="button"
-                          aria-haspopup="listbox"
-                          aria-expanded={categoryOpen}
-                          onClick={() => {
-                            setCategoryOpen((open) => !open);
-                            setErrors((current) => ({
-                              ...current,
-                              serviceCategory: "",
-                            }));
-                          }}
-                          className={`flex h-9 w-full items-center justify-between rounded-lg border-2 bg-[#FFFAFC] px-3 text-left text-xs outline-none transition ${
+                        <div
+                          className={`flex h-9 w-full items-center justify-between gap-2 rounded-lg border-2 bg-[#FFFAFC] px-3.5 transition ${
                             errors.serviceCategory
                               ? "border-red-500"
-                              : "border-[#D4145A] hover:bg-[#FFF1F5] focus:ring-2 focus:ring-[#D4145A]/20"
+                              : "border-[#D4145A] focus-within:ring-2 focus-within:ring-[#D4145A]/20"
                           }`}
                         >
-                          <span
-                            className={
-                              serviceCategory
-                                ? "text-[#493640]"
-                                : "text-[#8A7580]"
+                          <input
+                            type="text"
+                            role="combobox"
+                            aria-expanded={categoryOpen}
+                            aria-controls="service-category-listbox"
+                            aria-label="Search service category"
+                            autoComplete="off"
+                            value={
+                              categoryOpen ? categorySearch : eventCategory
                             }
-                          >
-                            {serviceCategory || "Select category"}
-                          </span>
-
-                          <ChevronDown
-                            size={16}
-                            className={`text-[#D4145A] transition-transform ${
-                              categoryOpen ? "rotate-180" : ""
-                            }`}
+                            placeholder="Search service category"
+                            onChange={(event) => {
+                              setCategorySearch(event.target.value);
+                              if (!categoryOpen) setCategoryOpen(true);
+                              setErrors((current) => ({
+                                ...current,
+                                serviceCategory: "",
+                              }));
+                            }}
+                            onFocus={() => {
+                              setCategorySearch("");
+                              setCategoryOpen(true);
+                              setErrors((current) => ({
+                                ...current,
+                                serviceCategory: "",
+                              }));
+                            }}
+                            className="w-full min-w-0 bg-transparent text-xs text-[#493640] outline-none placeholder:text-[#B3A3AA]"
                           />
-                        </button>
+
+                          <button
+                            type="button"
+                            aria-label="Toggle service category list"
+                            onClick={() => setCategoryOpen((open) => !open)}
+                            className="shrink-0 text-[#D4145A]"
+                          >
+                            <ChevronDown
+                              size={16}
+                              className={`transition-transform ${
+                                categoryOpen ? "rotate-180" : ""
+                              }`}
+                            />
+                          </button>
+                        </div>
 
                         {errors.serviceCategory && (
-                          <p className="mt-0.5 text-[10px] text-red-600">
+                          <p className="mt-0.5 text-[10px] leading-3 text-red-600">
                             {errors.serviceCategory}
                           </p>
                         )}
 
                         {categoryOpen && (
-                          <>
-                            <button
-                              type="button"
-                              aria-label="Close service category menu"
-                              className="fixed inset-0 z-20 cursor-default"
-                              onClick={() => setCategoryOpen(false)}
-                            />
-
-                            <div
-                              role="listbox"
-                              aria-label="Service Category"
-                              className="absolute bottom-full left-0 right-0 z-30 mb-1 max-h-44 overflow-y-auto rounded-lg border border-[#F1DDE5] bg-white py-1 shadow-[0_12px_30px_rgba(55,25,40,0.18)]"
-                            >
-                              {serviceOptions.map((option) => {
-                                const selected = serviceCategory === option;
+                          <div
+                            id="service-category-listbox"
+                            role="listbox"
+                            aria-label="Service Category"
+                            className="dropdown-menu absolute left-0 right-0 top-full z-50 mt-1 max-h-40 overflow-y-auto rounded-lg border border-[#F1DDE5] bg-white py-1 shadow-[0_12px_30px_rgba(55,25,40,0.18)]"
+                          >
+                            {filteredCategoryNames.length > 0 ? (
+                              filteredCategoryNames.map((option) => {
+                                const selected = eventCategory === option;
 
                                 return (
                                   <button
@@ -1029,6 +1119,12 @@ function Signup({ vendorMode: initialVendorMode = false }) {
                                         ...current,
                                         serviceCategory: "",
                                       }));
+                                      if (
+                                        (vendorSubcategories[option] || [])
+                                          .length > 0
+                                      ) {
+                                        setServiceModalOpen(true);
+                                      }
                                     }}
                                     className={`flex min-h-8 w-full items-center justify-between px-3 py-1.5 text-left text-xs transition-colors ${
                                       selected
@@ -1040,51 +1136,100 @@ function Signup({ vendorMode: initialVendorMode = false }) {
                                     {selected && <Check size={14} />}
                                   </button>
                                 );
-                              })}
-                            </div>
-                          </>
+                              })
+                            ) : (
+                              <p className="px-3 py-2 text-xs text-[#8A7580]">
+                                No categories found.
+                              </p>
+                            )}
+                          </div>
                         )}
                       </div>
+
+                      {eventCategory && vendorCategoryOptions.length > 0 && (
+                        <div className="sm:col-span-2">
+                          <div className="mb-1 flex items-center justify-between">
+                            <label className="block text-[11px] font-semibold text-[#493640]">
+                              Your Services
+                            </label>
+
+                            <button
+                              type="button"
+                              aria-label="Add or edit services"
+                              onClick={() => setServiceModalOpen(true)}
+                              className="flex h-6 w-6 items-center justify-center rounded-full border border-[#D4145A] text-[#D4145A] transition hover:bg-[#D4145A] hover:text-white"
+                            >
+                              <Plus size={14} />
+                            </button>
+                          </div>
+
+                          {vendorCategories.length > 0 ? (
+                            <ul className="flex flex-wrap gap-1.5 rounded-lg border border-[#EED5DF] bg-[#FFFAFC] px-3 py-2">
+                              {vendorCategories.map((item) => (
+                                <li
+                                  key={item}
+                                  className="rounded-full bg-[#FFF1F5] px-2.5 py-0.5 text-[10px] font-medium text-[#D4145A]"
+                                >
+                                  {item}
+                                </li>
+                              ))}
+                            </ul>
+                          ) : (
+                            <p className="text-[10px] text-[#8A7580]">
+                              Tap + to choose your services.
+                            </p>
+                          )}
+                        </div>
+                      )}
                     </>
                   )}
 
                   {/* Terms */}
-                  <label
-                    className={`flex cursor-pointer items-start gap-2 text-[10px] leading-4 text-[#78646E] sm:col-span-2 ${
-                      vendorMode ? "pt-0.5" : "pt-1"
-                    }`}
-                  >
-                    <input
-                      name="acceptTerms"
-                      type="checkbox"
-                      checked={acceptTerms}
-                      onChange={(event) => {
-                        setAcceptTerms(event.target.checked);
-                        setErrors((current) => ({
-                          ...current,
-                          acceptTerms: "",
-                        }));
-                      }}
-                      className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-[#D4145A]"
-                    />
+                  <div className="sm:col-span-2">
+                    <div className="flex items-start gap-2.5 text-[11px] leading-4 text-[#78646E]">
+                      <input
+                        id="acceptTerms"
+                        name="acceptTerms"
+                        type="checkbox"
+                        checked={acceptTerms}
+                        onChange={(event) => {
+                          setAcceptTerms(event.target.checked);
+                          setErrors((current) => ({
+                            ...current,
+                            acceptTerms: "",
+                          }));
+                        }}
+                        className="mt-0.5 h-3.5 w-3.5 shrink-0 cursor-pointer accent-[#D4145A]"
+                      />
 
-                    <span>
-                      I agree to the{" "}
-                      <Link to="/terms-and-conditions" className="underline">
-                        Terms
-                      </Link>{" "}
-                      &amp;{" "}
-                      <Link to="/privacy-policy" className="underline">
-                        Privacy Policy
-                      </Link>
-                      .
-                      {errors.acceptTerms && (
-                        <span className="mt-0.5 block text-[10px] text-red-600">
-                          {errors.acceptTerms}
-                        </span>
-                      )}
-                    </span>
-                  </label>
+                      <span>
+                        <label htmlFor="acceptTerms" className="cursor-pointer">
+                          I agree to the{" "}
+                        </label>
+                        <Link
+                          to="/terms-and-conditions"
+                          className="font-medium text-[#D4145A] underline hover:text-[#A80F46]"
+                        >
+                          Terms
+                        </Link>{" "}
+                        &amp;{" "}
+                        <Link
+                          to="/privacy-policy"
+                          className="font-medium text-[#D4145A] underline hover:text-[#A80F46]"
+                        >
+                          Privacy Policy
+                        </Link>
+                        <label htmlFor="acceptTerms" className="cursor-pointer">
+                          . <span className="text-red-500">*</span>
+                        </label>
+                      </span>
+                    </div>
+                    {errors.acceptTerms && (
+                      <p className="mt-0.5 text-[10px] leading-3 text-red-600">
+                        {errors.acceptTerms}
+                      </p>
+                    )}
+                  </div>
 
                   <button
                     type="submit"
@@ -1099,7 +1244,7 @@ function Signup({ vendorMode: initialVendorMode = false }) {
                         }));
                       }
                     }}
-                    className="flex h-10 w-full items-center justify-center rounded-full bg-gradient-to-r from-[#D4145A] to-[#FF7628] text-xs font-semibold text-white transition hover:-translate-y-0.5 hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-60 sm:col-span-2"
+                    className="flex h-10 w-full items-center justify-center rounded-full bg-gradient-to-r from-[#D4145A] to-[#FF7628] text-xs font-semibold text-white transition hover:-translate-y-0.5 hover:brightness-105 sm:col-span-2"
                   >
                     {loading
                       ? "Please wait..."
@@ -1109,11 +1254,7 @@ function Signup({ vendorMode: initialVendorMode = false }) {
                   </button>
                 </form>
 
-                <p
-                  className={`text-center text-xs text-[#78646E] ${
-                    vendorMode ? "mt-2.5" : "mt-4"
-                  }`}
-                >
+                <p className="mt-3 text-center text-xs text-[#78646E]">
                   Already have an account?{" "}
                   <Link
                     to={vendorMode ? "/?form=vendor" : "/?form=customer"}
@@ -1123,6 +1264,46 @@ function Signup({ vendorMode: initialVendorMode = false }) {
                   </Link>
                 </p>
               </>
+            )}
+
+            {serviceModalOpen && (
+              <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#2B1B22]/45 p-4">
+                <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-[0_24px_60px_rgba(55,25,40,0.28)]">
+                  <h3 className="font-playfair text-base font-bold text-[#30232B]">
+                    Select Your Services
+                  </h3>
+                  <p className="mt-0.5 text-[11px] text-[#8A7580]">
+                    {eventCategory}
+                  </p>
+
+                  <div className="dropdown-menu mt-3 max-h-64 overflow-y-auto rounded-lg border border-[#EED5DF] bg-[#FFFAFC] px-3 py-2.5">
+                    <div className="grid grid-cols-2 gap-x-3 gap-y-2">
+                      {vendorCategoryOptions.map((option) => (
+                        <label
+                          key={option}
+                          className="flex cursor-pointer items-center gap-2 text-[11px] text-[#493640]"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={vendorCategories.includes(option)}
+                            onChange={() => toggleVendorCategory(option)}
+                            className="h-3.5 w-3.5 shrink-0 cursor-pointer accent-[#D4145A]"
+                          />
+                          <span className="truncate">{option}</span>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setServiceModalOpen(false)}
+                    className="mt-4 flex h-9 w-full items-center justify-center rounded-full bg-gradient-to-r from-[#D4145A] to-[#FF7628] text-xs font-semibold text-white transition hover:brightness-105"
+                  >
+                    Done
+                  </button>
+                </div>
+              </div>
             )}
 
             {/* Verification Screen */}

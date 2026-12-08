@@ -1,0 +1,274 @@
+/* =========================================
+   HAREVENT TERMS & CONDITIONS PAGE
+   Card style layout, full width.
+   Fonts and colours follow the HarEvent site.
+   Headings = 18px, description text = 14px
+========================================= */
+
+.terms-page {
+  --tc-pink: #e91e63;
+  --tc-orange: #ff7138;
+  --tc-ink: #291b32;
+  --tc-muted: #67566a;
+  --tc-line: #f3e1e8;
+  --tc-gradient: linear-gradient(100deg, #e91e63, #ff7138);
+  --tc-side: 12%;
+
+  /* Change these values to resize the whole page */
+  --tc-heading-size: 18px;
+  --tc-text-size: 14px;
+
+  width: 100%;
+  color: var(--tc-ink);
+  background: #fff;
+  font-family: Poppins, sans-serif;
+}
+
+.terms-page *,
+.terms-page *::before,
+.terms-page *::after {
+  box-sizing: border-box;
+}
+
+.terms-main {
+  width: 100%;
+  margin: 0;
+  padding: 48px var(--tc-side) 70px;
+  background: linear-gradient(
+    180deg,
+    #fff3eb 0%,
+    #fff8f5 220px,
+    #fffafb 100%
+  );
+}
+
+/* =========================================
+   HEADING
+========================================= */
+
+.terms-title {
+  width: fit-content;
+  margin: 0 auto 8px;
+  text-align: center;
+  font-family: "Playfair Display", Georgia, "Times New Roman", serif;
+  font-size: clamp(32px, 3.2vw, 48px);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.8px;
+  background: var(--tc-gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+}
+
+.terms-title-line {
+  display: block;
+  width: 64px;
+  height: 4px;
+  margin: 0 auto;
+  border-radius: 4px;
+  background: var(--tc-gradient);
+}
+
+/* =========================================
+   POLICY CARDS
+========================================= */
+
+.terms-layout {
+  display: block;
+  width: 100%;
+  padding: 36px 0 0;
+}
+
+.terms-content {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.terms-block {
+  position: relative;
+  overflow: hidden;
+  padding: 24px 28px 24px 32px;
+  border: 1px solid var(--tc-line);
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 8px 28px rgba(233, 30, 99, 0.06);
+  scroll-margin-top: 100px;
+  transition: box-shadow 0.25s, transform 0.25s;
+}
+
+/* Gradient accent on the left edge */
+.terms-block::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 5px;
+  background: var(--tc-gradient);
+  content: "";
+}
+
+.terms-block:hover {
+  box-shadow: 0 14px 36px rgba(233, 30, 99, 0.12);
+  transform: translateY(-2px);
+}
+
+.terms-block h2 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 12px;
+  color: var(--tc-ink);
+  font-family: "Playfair Display", Georgia, "Times New Roman", serif;
+  font-size: var(--tc-heading-size);
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.terms-block-number {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--tc-gradient);
+  color: #fff;
+  font: 600 13px Poppins, sans-serif;
+}
+
+.terms-block p {
+  margin: 0 0 10px;
+  color: var(--tc-muted);
+  font-size: var(--tc-text-size);
+  line-height: 1.9;
+}
+
+.terms-block p:last-child {
+  margin-bottom: 0;
+}
+
+.terms-block ul {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+}
+
+.terms-block ul:last-child {
+  margin-bottom: 0;
+}
+
+.terms-block li {
+  position: relative;
+  padding-left: 24px;
+  color: var(--tc-muted);
+  font-size: var(--tc-text-size);
+  line-height: 1.8;
+}
+
+.terms-block li::before {
+  position: absolute;
+  top: 10px;
+  left: 6px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--tc-gradient);
+  content: "";
+}
+
+.terms-block strong {
+  color: var(--tc-ink);
+  font-weight: 600;
+}
+
+/* Justified text on mobile, tablet and desktop */
+.terms-page .terms-block p,
+.terms-page .terms-block li {
+  text-align: justify !important;
+  text-justify: inter-word;
+  hyphens: auto;
+  -webkit-hyphens: auto;
+  overflow-wrap: break-word;
+}
+
+/* Clickable email and phone links */
+.terms-block a {
+  color: var(--tc-pink);
+  font-weight: 500;
+  text-decoration: none;
+  word-break: break-word;
+}
+
+.terms-block a:hover {
+  color: var(--tc-orange);
+  text-decoration: underline;
+}
+
+.terms-page a:focus-visible {
+  outline: 2px solid var(--tc-pink);
+  outline-offset: 3px;
+}
+
+/* Placeholders you still need to fill in */
+.terms-confirm {
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: #fff1c9;
+  color: #7a5200;
+  font-weight: 500;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .terms-block {
+    transition: none;
+  }
+
+  .terms-block:hover {
+    transform: none;
+  }
+}
+
+/* =========================================
+   RESPONSIVE
+========================================= */
+
+@media (max-width: 1000px) {
+  .terms-page {
+    --tc-side: 40px;
+  }
+
+  .terms-main {
+    padding-top: 40px;
+  }
+}
+
+@media (max-width: 680px) {
+
+  .terms-page {
+    --tc-side: 16px;
+  }
+
+  .terms-main {
+    padding-top: 32px;
+  }
+
+  .terms-layout {
+    padding-top: 26px;
+  }
+
+  .terms-block {
+    padding: 20px 18px 20px 22px;
+    border-radius: 14px;
+  }
+
+  .terms-block h2 {
+    gap: 10px;
+  }
+}

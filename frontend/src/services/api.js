@@ -1,5 +1,5 @@
 import { auth } from "../firebase";
-import { signInWithCustomToken } from "firebase/auth";
+import { signInWithCustomToken, onAuthStateChanged } from "firebase/auth";
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
 
@@ -37,7 +37,9 @@ export const publicApiRequest = async (endpoint, options = {}) => {
     {
       ...options,
       headers: {
-        "Content-Type": "application/json",
+        ...(options.body instanceof FormData
+          ? {}
+          : { "Content-Type": "application/json" }),
         ...options.headers,
       },
     },
@@ -85,7 +87,9 @@ export const apiRequest = async (endpoint, options = {}) => {
     {
       ...options,
       headers: {
-        "Content-Type": "application/json",
+        ...(options.body instanceof FormData
+          ? {}
+          : { "Content-Type": "application/json" }),
         Authorization: `Bearer ${token}`,
         ...options.headers,
       },
@@ -308,7 +312,7 @@ export const getCurrentAccount = async () => {
  * GET /api/vendor/dashboard
  */
 export const getVendorDashboard = async () => {
-  return apiRequest("/vendor/dashboard", {
+  return apiRequest("/vendors/dashboard", {
     method: "GET",
   });
 };
@@ -319,7 +323,7 @@ export const getVendorDashboard = async () => {
  * POST /api/vendor/profile-change
  */
 export const submitVendorProfileChange = async (changes) => {
-  return apiRequest("/vendor/profile-change", {
+  return apiRequest("/vendors/profile-change", {
     method: "POST",
     body: JSON.stringify(changes),
   });
@@ -331,7 +335,7 @@ export const submitVendorProfileChange = async (changes) => {
  * GET /api/vendor/profile-change
  */
 export const getVendorProfileChangeStatus = async () => {
-  return apiRequest("/vendor/profile-change", {
+  return apiRequest("/vendors/profile-change", {
     method: "GET",
   });
 };
@@ -340,7 +344,7 @@ export const uploadVendorProfilePhoto = async (file) => {
   const formData = new FormData();
   formData.append("file", file);
 
-  return apiRequest("/vendor/me/profile-photo", {
+  return apiRequest("/vendors/me/profile-photo", {
     method: "POST",
     body: formData,
   });
@@ -356,8 +360,23 @@ export const uploadVendorDocument = async (documentType, file) => {
   const formData = new FormData();
   formData.append("file", file);
 
-  return apiRequest(`/vendor/me/documents/${documentType}`, {
+  return apiRequest(`/vendors/me/documents/${documentType}`, {
     method: "POST",
     body: formData,
+  });
+};
+
+export const uploadVendorPortfolioMedia = async (file) => {
+  const formData = new FormData();
+  formData.append("file", file);
+
+  return apiRequest("/vendors/me/portfolio", {
+    method: "POST",
+    body: formData,
+  });
+};
+export const submitVendorOnboarding = async () => {
+  return apiRequest("/vendors/me/onboarding/submit", {
+    method: "POST",
   });
 };

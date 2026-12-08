@@ -11,6 +11,7 @@ export function validateName(value, label = "Name") {
 
   if (!name) return `${label} is required`;
   if (name.length < 3) return `${label} must be at least 3 characters`;
+  if (name.length > 18) return `${label} must not exceed 18 characters`;
   if (/\d/.test(name)) return `${label} cannot contain numbers`;
   if (!/^[a-zA-Z][a-zA-Z .'-]*$/.test(name)) {
     return `${label} can only contain letters`;
@@ -114,10 +115,7 @@ export function validateSignupForm({
 
   if (vendorMode) {
     errors.businessName = validateBusinessName(businessName);
-    errors.serviceCategory = validateRequired(
-      serviceCategory,
-      "Service category",
-    );
+    errors.eventCategory = validateRequired(eventCategory, "Service category");
   }
 
   return errors;

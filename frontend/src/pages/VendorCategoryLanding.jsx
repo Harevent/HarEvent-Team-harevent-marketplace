@@ -110,9 +110,7 @@ function VendorCategoryCard({ category, onSelect }) {
   );
 }
 
-export default function VendorCategoryLanding({
-  onChecklistVisibilityChange,
-}) {
+export default function VendorCategoryLanding({ onChecklistVisibilityChange }) {
   const [activeCategory, setActiveCategory] = useState(null);
   const [modalOpener, setModalOpener] = useState(null);
 

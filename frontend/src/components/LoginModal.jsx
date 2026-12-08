@@ -158,7 +158,7 @@ function LoginModal({ onClose, onRegister, onModeChange, mode = "customer" }) {
 
           <form onSubmit={handleSubmit} className="space-y-4" noValidate>
             <label className="block text-xs font-semibold text-[#493640]">
-              Email / Phone Number*
+              Email / Phone Number<span className="text-red-500">*</span>
               <span
                 className={`mt-1.5 flex h-11 items-center gap-3 rounded-xl border px-3.5 ${
                   errors.identifier
@@ -187,7 +187,7 @@ function LoginModal({ onClose, onRegister, onModeChange, mode = "customer" }) {
             </label>
 
             <label className="block text-xs font-semibold text-[#493640]">
-              Password*
+              Password<span className="text-red-500">*</span>
               <span
                 className={`mt-1.5 flex h-11 items-center gap-3 rounded-xl border px-3.5 ${
                   errors.password

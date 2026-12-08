@@ -186,8 +186,80 @@ async function uploadVendorDocument(req, res, next) {
     return next(error);
   }
 }
+async function uploadVendorPortfolioMedia(req, res, next) {
+  let uploadedPublicId;
+  let savedToDatabase = false;
+
+  try {
+    if (!req.file) {
+      return res.status(400).json({
+        success: false,
+        message: "Please select a photo or video.",
+      });
+    }
+
+    const onboarding = await VendorOnboarding.findOne({
+      userId: req.user.userId,
+    });
+
+    if (!onboarding) {
+      return res.status(404).json({
+        success: false,
+        message: "Vendor onboarding application not found.",
+      });
+    }
+
+    if (!["draft", "rejected"].includes(onboarding.status)) {
+      return res.status(409).json({
+        success: false,
+        message: "Application is already submitted for review.",
+      });
+    }
+
+    const resourceType = req.file.mimetype.startsWith("video/")
+      ? "video"
+      : "image";
+
+    const result = await uploadBuffer(req.file.buffer, {
+      folder: "harevent/vendors/portfolio",
+      resource_type: resourceType,
+    });
+
+    uploadedPublicId = result.public_id;
+
+    onboarding.portfolioMedia.push({
+      publicId: result.public_id,
+      secureUrl: result.secure_url,
+      resourceType,
+      originalName: req.file.originalname,
+      uploadedAt: new Date(),
+    });
+
+    await onboarding.save();
+    savedToDatabase = true;
+
+    return res.status(201).json({
+      success: true,
+      message: "Portfolio media uploaded successfully.",
+      data: onboarding.portfolioMedia[onboarding.portfolioMedia.length - 1],
+    });
+  } catch (error) {
+    if (uploadedPublicId && !savedToDatabase) {
+      await cloudinary.uploader
+        .destroy(uploadedPublicId, {
+          resource_type: req.file?.mimetype.startsWith("video/")
+            ? "video"
+            : "image",
+        })
+        .catch(() => {});
+    }
+
+    return next(error);
+  }
+}
 
 module.exports = {
   uploadVendorProfilePhoto,
   uploadVendorDocument,
+  uploadVendorPortfolioMedia,
 };

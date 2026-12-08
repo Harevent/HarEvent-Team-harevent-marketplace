@@ -84,7 +84,7 @@ const anniversaryServices = [
   "Entertainment",
 ];
 
-const namingCeremonyBabyShowerServices = [
+const namingBabyShowerServices = [
   "Venues",
   "Decorators",
   "Caterers",
@@ -170,10 +170,9 @@ export const eventVendorCategories = {
   engagement: engagementServices,
   anniversary: anniversaryServices,
   "sangeet-ceremony": sangeetServices,
-  "naming-ceremony-baby-shower": namingCeremonyBabyShowerServices,
-  "ceremony-baby-shower": namingCeremonyBabyShowerServices,
-  "naming-ceremony": namingCeremonyBabyShowerServices,
-  "baby-shower": namingCeremonyBabyShowerServices,
+  "naming-ceremony": namingBabyShowerServices,
+  "naming-ceremony-baby-shower": namingBabyShowerServices,
+  "baby-shower": namingBabyShowerServices,
   birthday: birthdayServices,
   "housewarming-griha-pravesh": housewarmingServices,
   "bachelor-party": celebrationServices,
