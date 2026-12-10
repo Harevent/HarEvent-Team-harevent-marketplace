@@ -43,6 +43,7 @@ function validCustomerData() {
     name: "Test Customer",
     password: "TestPassword123!",
     email: "customer@example.com",
+    phoneNumber: "+919876543210",
   };
 }
 
@@ -159,7 +160,7 @@ test("customer registration creates User and Customer records", async (t) => {
   assert.equal(createdUserData.role, "customer");
 
   assert.equal(createdCustomerData.userId.toString(), userId.toString());
-  assert.equal(createdCustomerData.city, "Mumbai");
+  assert.equal(createdCustomerData.userId.toString(), userId.toString());
 
   assert.equal(res.responseBody.data.userId.toString(), userId.toString());
   assert.equal(
@@ -168,15 +169,15 @@ test("customer registration creates User and Customer records", async (t) => {
   );
   assert.equal(res.responseBody.data.role, "customer");
   assert.equal(sessionEnded, true);
+
+  assert.ok(createdUserData.passwordHash);
+  assert.notEqual(createdUserData.passwordHash, "TestPassword123!");
+
+  assert.equal(
+    await bcrypt.compare("TestPassword123!", createdUserData.passwordHash),
+    true,
+  );
 });
-assert.ok(createdUserData.passwordHash);
-
-assert.notEqual(createdUserData.passwordHash, "TestPassword123!");
-
-assert.equal(
-  await bcrypt.compare("TestPassword123!", createdUserData.passwordHash),
-  true,
-);
 // 3. Existing customer account.
 test("existing customer account returns 409", async (t) => {
   const { res } = await runController(

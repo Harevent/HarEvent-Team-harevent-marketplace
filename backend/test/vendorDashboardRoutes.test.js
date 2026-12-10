@@ -1,4 +1,3 @@
-
 const process = require("node:process");
 
 process.env.NODE_ENV = "test";
@@ -13,6 +12,7 @@ const { firebaseAuth } = require("../config/firebase");
 const User = require("../models/User");
 const Customer = require("../models/Customer");
 const Vendor = require("../models/Vendor");
+const VendorOnboarding = require("../models/VendorOnboarding");
 const Enquiry = require("../models/Enquiry");
 const VendorSubscription = require("../models/VendorSubscription");
 
@@ -91,6 +91,28 @@ function mockCustomerAuthentication(t) {
 function mockDashboardDatabase(t, vendorDocument, subscription = null) {
   let capturedVendorFilter;
   let capturedSubscriptionFilter;
+
+  t.mock.method(User, "findById", () => ({
+    select() {
+      return Promise.resolve({
+        _id: USER_ID,
+        fullName: "Test Vendor",
+        email: "vendor@example.com",
+        phoneNumber: "+919876543210",
+        role: "vendor",
+      });
+    },
+  }));
+
+  t.mock.method(VendorOnboarding, "findOne", () => ({
+    lean: async () => ({
+      businessName: "Example Events",
+      serviceCategory: "Photography",
+      city: "Mumbai",
+      serviceCities: ["Mumbai"],
+      status: "pending",
+    }),
+  }));
 
   // Authentication performs a vendor lookup by userId.
   // The dashboard controller performs a second lookup by _id and userId.
@@ -193,6 +215,17 @@ test("GET /api/vendor/dashboard allows a pending vendor to view their dashboard"
   };
 
   mockVendorAuthentication(t);
+  t.mock.method(User, "findById", () => ({
+    select() {
+      return Promise.resolve({
+        _id: USER_ID,
+        fullName: "Test Vendor",
+        email: "vendor@example.com",
+        phoneNumber: "+919876543210",
+        role: "vendor",
+      });
+    },
+  }));
 
   const database = mockDashboardDatabase(t, vendorDocument);
 
@@ -243,6 +276,22 @@ test("GET /api/vendor/dashboard allows a pending vendor to view their dashboard"
 test("GET /api/vendor/dashboard returns 404 when vendor profile does not exist", async (t) => {
   mockVendorAuthentication(t);
 
+  t.mock.method(User, "findById", () => ({
+    select() {
+      return Promise.resolve({
+        _id: USER_ID,
+        fullName: "Test Vendor",
+        email: "vendor@example.com",
+        phoneNumber: "+919876543210",
+        role: "vendor",
+      });
+    },
+  }));
+
+  t.mock.method(VendorOnboarding, "findOne", () => ({
+    lean: async () => null,
+  }));
+
   // requireAuth finds no vendor profile.
   t.mock.method(Vendor, "findOne", async () => null);
 
@@ -259,7 +308,7 @@ test("GET /api/vendor/dashboard returns 404 when vendor profile does not exist",
 
     assert.equal(response.status, 404);
     assert.equal(body.success, false);
-    assert.equal(body.message, "Vendor profile not found.");
+    assert.equal(body.message, "Vendor onboarding profile not found.");
   } finally {
     await closeServer(server);
   }
@@ -317,6 +366,27 @@ test("GET /api/vendor/dashboard returns a safe 500 when enquiry counting fails",
   };
 
   mockVendorAuthentication(t);
+  t.mock.method(User, "findById", () => ({
+    select() {
+      return Promise.resolve({
+        _id: USER_ID,
+        fullName: "Test Vendor",
+        email: "vendor@example.com",
+        phoneNumber: "+919876543210",
+        role: "vendor",
+      });
+    },
+  }));
+
+  t.mock.method(VendorOnboarding, "findOne", () => ({
+    lean: async () => ({
+      businessName: "Example Events",
+      serviceCategory: "Photography",
+      city: "Mumbai",
+      serviceCities: ["Mumbai"],
+      status: "approved",
+    }),
+  }));
 
   t.mock.method(Vendor, "findOne", (filter) => {
     if (filter._id) {

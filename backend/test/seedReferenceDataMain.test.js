@@ -91,14 +91,22 @@ async function assertMainCompare(t, runMain) {
       }),
     }),
     collection(name) {
-      assert.ok(["categories", "eventtypes", "vendors"].includes(name));
+      assert.ok(
+        ["categories", "eventtypes", "vendorservices", "vendors"].includes(
+          name,
+        ),
+      );
       return {
         listIndexes: () => ({
           toArray: async () => [
             {
               unique: true,
               key:
-                name === "categories" ? { parentId: 1, slug: 1 } : { slug: 1 },
+                name === "categories"
+                  ? { parentId: 1, slug: 1 }
+                  : name === "vendorservices"
+                    ? { categoryId: 1, slug: 1 }
+                    : { slug: 1 },
             },
           ],
         }),
@@ -121,7 +129,7 @@ async function assertMainCompare(t, runMain) {
   const report = await runMain();
 
   assert.equal(report.readyToApply, true);
-  assert.deepEqual(report.counts, { inserts: 336, updates: 0, unchanged: 0 });
+  assert.deepEqual(report.counts, { inserts: 451, updates: 0, unchanged: 0 });
   const proposed = report.changes.map((change) => ({
     ...change,
     fields: Object.fromEntries(
@@ -158,7 +166,12 @@ async function assertMainCompare(t, runMain) {
   );
   assert.equal(events.filter((change) => change.fields.isActive).length, 10);
   assert.equal(events.filter((change) => !change.fields.isActive).length, 19);
-  assert.deepEqual(reads, ["categories", "eventtypes", "vendors"]);
+  assert.deepEqual(reads, [
+    "categories",
+    "eventtypes",
+    "vendorservices",
+    "vendors",
+  ]);
   assert.deepEqual(
     connect.mock.calls.map(({ arguments: args }) => args),
     [

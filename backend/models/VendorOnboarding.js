@@ -20,6 +20,19 @@ const vendorOnboardingSchema = new mongoose.Schema(
       required: true,
       trim: true,
     },
+
+    primaryCategoryId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Category",
+      default: null,
+    },
+
+    subcategoryIds: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "Category",
+      },
+    ],
     city: {
       type: String,
       required: true,
@@ -96,6 +109,28 @@ const vendorOnboardingSchema = new mongoose.Schema(
         },
         originalName: { type: String, default: "" },
         uploadedAt: { type: Date, default: Date.now },
+      },
+    ],
+
+    services: [
+      {
+        id: {
+          type: String,
+          required: true,
+        },
+        name: {
+          type: String,
+          required: true,
+          trim: true,
+        },
+        showOnCustomerPage: {
+          type: Boolean,
+          default: true,
+        },
+        isCustom: {
+          type: Boolean,
+          default: false,
+        },
       },
     ],
     status: {

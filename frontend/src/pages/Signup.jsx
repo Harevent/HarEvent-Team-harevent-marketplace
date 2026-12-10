@@ -16,8 +16,7 @@ import {
 } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { hasErrors, validateSignupForm } from "../utils/validation";
-import { vendorCategoryNames } from "../data/vendorCategories";
-import { vendorSubcategories } from "../data/vendorSubcategories";
+import { getVendorCategories, getVendorSubcategories } from "../services/api";
 import {
   registerWithEmail,
   sendSignupPhoneOtp,
@@ -78,17 +77,42 @@ function Signup({ vendorMode: initialVendorMode = false }) {
   const [citySuggestionsOpen, setCitySuggestionsOpen] = useState(false);
   const [cityLoading, setCityLoading] = useState(false);
   const [selectedLocation, setSelectedLocation] = useState(null);
-
-  const vendorCategoryOptions = serviceCategory
-    ? vendorSubcategories[serviceCategory] || []
-    : [];
+  const [vendorCategoryList, setVendorCategoryList] = useState([]);
+  const [vendorCategoryOptions, setVendorCategoryOptions] = useState([]);
+  const [selectedServiceCategoryId, setSelectedServiceCategoryId] =
+    useState("");
   const filteredCategoryNames = categorySearch.trim()
-    ? vendorCategoryNames.filter((name) =>
-        name.toLowerCase().includes(categorySearch.trim().toLowerCase()),
+    ? vendorCategoryList.filter((category) =>
+        category.name
+          .toLowerCase()
+          .includes(categorySearch.trim().toLowerCase()),
       )
-    : vendorCategoryNames;
-  const eventCategory = serviceCategory;
+    : vendorCategoryList;
 
+  const eventCategory = serviceCategory;
+  // Load primary categories from MongoDB
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadCategories = async () => {
+      try {
+        const response = await getVendorCategories();
+
+        if (!cancelled) {
+          setVendorCategoryList(response.data || []);
+        }
+      } catch (error) {
+        console.error("Failed to load vendor categories:", error);
+      }
+    };
+
+    loadCategories();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  // Close category dropdown when clicking outside
   useEffect(() => {
     if (!categoryOpen) return undefined;
 
@@ -221,8 +245,8 @@ function Signup({ vendorMode: initialVendorMode = false }) {
   }
   function toggleVendorCategory(category) {
     setVendorCategories((current) =>
-      current.includes(category)
-        ? current.filter((item) => item !== category)
+      current.some((item) => item._id === category._id)
+        ? current.filter((item) => item._id !== category._id)
         : [...current, category],
     );
   }
@@ -307,6 +331,9 @@ function Signup({ vendorMode: initialVendorMode = false }) {
             state: selectedLocation?.state || "",
             stateCode: selectedLocation?.stateCode || "",
             serviceCategory: serviceCategory,
+            serviceCategory: serviceCategory,
+            primaryCategoryId: selectedServiceCategoryId,
+            subcategoryIds: vendorCategories.map((item) => item._id),
           }
         : {}),
     };
@@ -441,6 +468,8 @@ function Signup({ vendorMode: initialVendorMode = false }) {
           state: signupData.state,
           stateCode: signupData.stateCode,
           serviceCategory: signupData.serviceCategory,
+          primaryCategoryId: signupData.primaryCategoryId,
+          subcategoryIds: signupData.subcategoryIds,
           password: signupData.password,
         });
       } else {
@@ -1104,7 +1133,8 @@ function Signup({ vendorMode: initialVendorMode = false }) {
                           >
                             {filteredCategoryNames.length > 0 ? (
                               filteredCategoryNames.map((option) => {
-                                const selected = eventCategory === option;
+                                const selected =
+                                  selectedServiceCategoryId === option._id;
 
                                 return (
                                   <button
@@ -1112,18 +1142,39 @@ function Signup({ vendorMode: initialVendorMode = false }) {
                                     type="button"
                                     role="option"
                                     aria-selected={selected}
-                                    onClick={() => {
-                                      setServiceCategory(option);
+                                    onClick={async () => {
+                                      setServiceCategory(option.name);
+                                      setSelectedServiceCategoryId(option._id);
+                                      setVendorCategoryOptions([]);
+                                      setVendorCategories([]);
                                       setCategoryOpen(false);
+
                                       setErrors((current) => ({
                                         ...current,
                                         serviceCategory: "",
                                       }));
-                                      if (
-                                        (vendorSubcategories[option] || [])
-                                          .length > 0
-                                      ) {
-                                        setServiceModalOpen(true);
+
+                                      try {
+                                        const response =
+                                          await getVendorSubcategories(
+                                            option._id,
+                                          );
+                                        const subcategories =
+                                          response.data || [];
+
+                                        setVendorCategoryOptions(subcategories);
+
+                                        if (subcategories.length > 0) {
+                                          setServiceModalOpen(true);
+                                        }
+                                      } catch (error) {
+                                        console.error(
+                                          "Failed to load subcategories:",
+                                          error,
+                                        );
+                                        setError(
+                                          "Unable to load services for this category. Please try again.",
+                                        );
                                       }
                                     }}
                                     className={`flex min-h-8 w-full items-center justify-between px-3 py-1.5 text-left text-xs transition-colors ${
@@ -1132,7 +1183,7 @@ function Signup({ vendorMode: initialVendorMode = false }) {
                                         : "text-[#493640] hover:bg-gradient-to-r hover:from-[#D4145A] hover:to-[#FF7628] hover:text-white"
                                     }`}
                                   >
-                                    <span>{option}</span>
+                                    <span>{option.name}</span>
                                     {selected && <Check size={14} />}
                                   </button>
                                 );
@@ -1167,10 +1218,10 @@ function Signup({ vendorMode: initialVendorMode = false }) {
                             <ul className="flex flex-wrap gap-1.5 rounded-lg border border-[#EED5DF] bg-[#FFFAFC] px-3 py-2">
                               {vendorCategories.map((item) => (
                                 <li
-                                  key={item}
+                                  key={item._id}
                                   className="rounded-full bg-[#FFF1F5] px-2.5 py-0.5 text-[10px] font-medium text-[#D4145A]"
                                 >
-                                  {item}
+                                  {item.name}
                                 </li>
                               ))}
                             </ul>
@@ -1280,16 +1331,18 @@ function Signup({ vendorMode: initialVendorMode = false }) {
                     <div className="grid grid-cols-2 gap-x-3 gap-y-2">
                       {vendorCategoryOptions.map((option) => (
                         <label
-                          key={option}
+                          key={option._id}
                           className="flex cursor-pointer items-center gap-2 text-[11px] text-[#493640]"
                         >
                           <input
                             type="checkbox"
-                            checked={vendorCategories.includes(option)}
+                            checked={vendorCategories.some(
+                              (item) => item._id === option._id,
+                            )}
                             onChange={() => toggleVendorCategory(option)}
                             className="h-3.5 w-3.5 shrink-0 cursor-pointer accent-[#D4145A]"
                           />
-                          <span className="truncate">{option}</span>
+                          <span className="truncate">{option.name}</span>
                         </label>
                       ))}
                     </div>

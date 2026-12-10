@@ -670,6 +670,17 @@ export default function VendorDashboard() {
         const profile = response.data.profile;
         const backendDocuments = profile.documents || {};
 
+        const backendServices = response.data.onboarding?.services || [];
+
+        setServices(
+          backendServices.map((service) => ({
+            id: service.id,
+            name: service.name,
+            showOnCustomerPage: service.showOnCustomerPage ?? true,
+            isCustom: service.isCustom ?? false,
+          })),
+        );
+
         setDocuments(
           INITIAL_DOCUMENTS.map((doc) => {
             const uploadedDoc = backendDocuments[doc.documentType];
@@ -864,7 +875,7 @@ export default function VendorDashboard() {
   const [documents, setDocuments] = useState(INITIAL_DOCUMENTS);
 
   // Account Manage — Services (Service Name only, NO price / main-service label)
-  const [services, setServices] = useState(INITIAL_SERVICES);
+  const [services, setServices] = useState([]);
   const [customServiceName, setCustomServiceName] = useState("");
   const [serviceError, setServiceError] = useState("");
 

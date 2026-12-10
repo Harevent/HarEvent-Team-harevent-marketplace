@@ -1,4 +1,3 @@
-
 const process = require("node:process");
 
 process.env.NODE_ENV = "test";
@@ -60,6 +59,12 @@ test("GET /api/vendors returns public vendor listings without authentication", a
     },
   ];
 
+  const activeCategoryIds = [new mongoose.Types.ObjectId()];
+
+  t.mock.method(Category, "find", () => ({
+    distinct: async () => activeCategoryIds,
+  }));
+
   let capturedFilter;
 
   t.mock.method(Vendor, "find", (filter) => {
@@ -85,6 +90,7 @@ test("GET /api/vendors returns public vendor listings without authentication", a
       approvalStatus: "approved",
       isActive: true,
       deletedAt: null,
+      categoryIds: { $in: activeCategoryIds },
     });
   } finally {
     await closeServer(server);
@@ -95,7 +101,11 @@ test("GET /api/vendors returns public vendor listings without authentication", a
 test("GET /api/vendors applies category, event type, city and search filters", async (t) => {
   const categoryId = new mongoose.Types.ObjectId().toString();
   const eventTypeId = new mongoose.Types.ObjectId().toString();
+  const activeCategoryIds = [new mongoose.Types.ObjectId()];
 
+  t.mock.method(Category, "find", () => ({
+    distinct: async () => activeCategoryIds,
+  }));
   let capturedFilter;
 
   t.mock.method(Vendor, "find", (filter) => {
@@ -124,7 +134,14 @@ test("GET /api/vendors applies category, event type, city and search filters", a
     assert.equal(capturedFilter.approvalStatus, "approved");
     assert.equal(capturedFilter.isActive, true);
     assert.equal(capturedFilter.deletedAt, null);
-    assert.equal(capturedFilter.categoryIds, categoryId);
+    assert.deepEqual(capturedFilter.categoryIds, {
+      $in: activeCategoryIds,
+    });
+
+    assert.deepEqual(capturedFilter.$and, [
+      { categoryIds: { $in: activeCategoryIds } },
+      { categoryIds: categoryId },
+    ]);
     assert.equal(capturedFilter.eventTypeIds, eventTypeId);
     assert.equal(capturedFilter["location.city"].$options, "i");
     assert.equal(capturedFilter.$or.length, 2);
@@ -140,9 +157,7 @@ test("GET /api/vendors rejects an invalid category ID", async (t) => {
   const { server, baseUrl } = await startServer();
 
   try {
-    const response = await fetch(
-      `${baseUrl}/api/vendors?categoryId=123`,
-    );
+    const response = await fetch(`${baseUrl}/api/vendors?categoryId=123`);
     const body = await response.json();
 
     assert.equal(response.status, 400);
@@ -285,10 +300,8 @@ test("GET category routes return active main categories without authentication",
     { name: "Catering", slug: "catering" },
   ];
 
-  const findMock = t.mock.method(
-    Category,
-    "find",
-    () => createQueryChain(categories),
+  const findMock = t.mock.method(Category, "find", () =>
+    createQueryChain(categories),
   );
 
   const { server, baseUrl } = await startServer();
@@ -375,4 +388,3 @@ test("GET /api/vendor-categories/:id/services rejects invalid IDs", async (t) =>
     await closeServer(server);
   }
 });
-

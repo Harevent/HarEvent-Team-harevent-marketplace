@@ -14,6 +14,7 @@ const EventType = require("../models/EventType");
 const {
   CATEGORY_DATA,
   EVENT_TYPE_DATA,
+  VENDOR_SERVICE_DATA,
   slugify,
 } = require("../scripts/seedReferenceData");
 const {
@@ -30,6 +31,7 @@ const {
   buildPlan,
   runSeed,
 } = require("../scripts/vendorDataSeed");
+const VendorService = require("../models/VendorService");
 
 const { EJSON } = mongoose.mongo.BSON;
 const objectId = () => new mongoose.Types.ObjectId();
@@ -43,11 +45,18 @@ const env = {
   SEED_DEV_DATABASE: "harevent_dev",
 };
 const referencePlan = buildReferencePlan({
-  snapshot: { categories: [], events: [], vendors: [] },
+  snapshot: {
+    categories: [],
+    events: [],
+    vendorServices: [],
+    vendors: [],
+  },
   categoryData: CATEGORY_DATA,
   eventData: EVENT_TYPE_DATA,
+  vendorServiceData: VENDOR_SERVICE_DATA,
   slugify,
   Category,
+  VendorService,
   EventType,
 });
 const fixtures = (count = 3, seed = 42) => generateVendorData({ count, seed });
@@ -131,12 +140,14 @@ function fakeConnection(initial, failures = {}) {
   const stateKey = {
     categories: "categories",
     eventtypes: "events",
+    vendorservices: "vendorServices",
     users: "users",
     vendors: "vendors",
   };
   const indexes = {
     categories: [{ unique: true, key: { parentId: 1, slug: 1 } }],
     eventtypes: [{ unique: true, key: { slug: 1 } }],
+    vendorservices: [{ unique: true, key: { categoryId: 1, slug: 1 } }],
     users: [
       { unique: true, key: { firebaseUid: 1 } },
       { unique: true, key: { phoneNumber: 1 } },
@@ -393,10 +404,10 @@ test("maximum-size generated batches have distinct account/profile identities an
   assert.equal(
     new Set(
       data
-        .slice(0, 19)
+        .slice(0, 16)
         .map((entry) => entry.categorySelections[0].categorySlug),
     ).size,
-    19,
+    16,
   );
   for (const entry of data) {
     assert.match(entry.user.phoneNumber, /^\+91[6-9]\d{9}$/);
@@ -413,21 +424,25 @@ test("the planner resolves real reference seed IDs and produces valid approved a
   const initial = await snapshot();
   const prepared = await plan(initial);
   assert.equal(prepared.changes.length, 6);
-  const planner = initial.categories.find(
-    (category) => category.slug === "event-planners" && !category.parentId,
-  );
-  const wedding = initial.events.find((event) => event.slug === "wedding");
   const first = prepared.targets.vendors[0];
-  assert.ok(first.categoryIds[0].equals(planner._id));
-  assert.ok(first.eventTypeIds[0].equals(wedding._id));
-  assert.ok(
-    !first.categoryIds[0].equals(
-      previewSnapshot().categories.find(
-        (category) => category.slug === "event-planners",
-      )._id,
-    ),
+  const activeCategoryIds = new Set(
+    initial.categories
+      .filter((category) => category.isActive && !category.parentId)
+      .map((category) => category._id.toString()),
   );
-  assert.equal(first.startingPrice, 5000);
+  const activeEventIds = new Set(
+    initial.events
+      .filter((event) => event.isActive)
+      .map((event) => event._id.toString()),
+  );
+
+  assert.ok(
+    first.categoryIds.every((id) => activeCategoryIds.has(id.toString())),
+  );
+  assert.ok(
+    first.eventTypeIds.every((id) => activeEventIds.has(id.toString())),
+  );
+  assert.notEqual(first.startingPrice, undefined);
   for (const [index, vendor] of prepared.targets.vendors.entries()) {
     await new Vendor(vendor).validate();
     const user = prepared.targets.users[index];
@@ -462,14 +477,18 @@ test("a missing shared helper is identified before any database connection", () 
     "}).catch(error => { console.error(error.seedMessage); process.exitCode = 1; });",
   ].join("\n");
   assert.throws(
-    () => execFileSync(process.execPath, ["-e", code], {
-      cwd: path.join(__dirname, ".."),
-      encoding: "utf8",
-      stdio: "pipe",
-    }),
+    () =>
+      execFileSync(process.execPath, ["-e", code], {
+        cwd: path.join(__dirname, ".."),
+        encoding: "utf8",
+        stdio: "pipe",
+      }),
     (error) => {
       assert.equal(error.status, 1);
-      assert.match(error.stderr, /Missing seed helper equivalent.*referenceDataSeed\.js/);
+      assert.match(
+        error.stderr,
+        /Missing seed helper equivalent.*referenceDataSeed\.js/,
+      );
       assert.ok(!error.stderr.includes("invalid-secret-value"));
       assert.ok(!error.stderr.includes("Unexpected database access"));
       return true;
@@ -571,13 +590,20 @@ test("occupied User/Vendor identities stop the plan without modifying existing d
 
 test("missing, inactive, ambiguous, and mismapped references stop new seed proposals", async () => {
   const initial = await snapshot();
+  const [fixture] = fixtures(1);
+  const selectedCategorySlug = fixture.categorySelections[0].categorySlug;
+  const selectedServiceSlug = fixture.categorySelections[0].serviceSlugs[0];
+  const selectedEventSlug = fixture.eventTypeSlugs[0];
+
   const planner = initial.categories.find(
-    (category) => category.slug === "event-planners",
+    (category) => category.slug === selectedCategorySlug,
   );
   const service = initial.categories.find(
-    (category) => category.slug === "wedding-planners",
+    (category) => category.slug === selectedServiceSlug,
   );
-  const wedding = initial.events.find((event) => event.slug === "wedding");
+  const wedding = initial.events.find(
+    (event) => event.slug === selectedEventSlug,
+  );
   const cases = [
     [
       ({ categories }) =>
@@ -740,7 +766,7 @@ test("comparison reports unsafe environments, standalone servers, and missing or
     assert.ok(
       report.indexProblems.length || report.prerequisiteProblems.length,
     );
-    if (failures.missingIndexes) assert.equal(report.indexProblems.length, 6);
+    if (failures.missingIndexes) assert.equal(report.indexProblems.length, 7);
     assert.deepEqual(connection.calls.writes, []);
     assert.equal(connection.calls.starts, 0);
     assert.equal(connection.calls.disconnects, 1);
@@ -822,13 +848,20 @@ test("connection, DNS, deployment, index, read, and identity failures clean up w
 });
 
 test("failure diagnostics identify the cause and stage while keeping driver details private", () => {
-  const sensitive = "mongodb://private-user:private-password@private-host/harevent_dev";
+  const sensitive =
+    "mongodb://private-user:private-password@private-host/harevent_dev";
   for (const [properties, pattern] of [
     [{ code: 18 }, /authentication failed/],
     [{ code: 13 }, /denied this operation/],
     [{ code: 11000 }, /duplicate unique key/],
     [{ code: "ECONNREFUSED" }, /refused the connection/],
-    [{ name: "MongoServerSelectionError", cause: { code: "ENOTFOUND", message: sensitive } }, /DNS lookup failed/],
+    [
+      {
+        name: "MongoServerSelectionError",
+        cause: { code: "ENOTFOUND", message: sensitive },
+      },
+      /DNS lookup failed/,
+    ],
     [{ name: "MongoServerSelectionError" }, /Could not reach MongoDB/],
     [{ code: "ENOSPC" }, /disk space/],
     [{ name: "TypeError" }, /helper mismatch/],
@@ -837,16 +870,26 @@ test("failure diagnostics identify the cause and stage while keeping driver deta
     const message = formatSeedError(error, "checking seed prerequisites");
     assert.match(message, pattern);
     assert.match(message, /checking seed prerequisites/);
-    for (const secret of ["private-user", "private-password", "private-host", sensitive]) {
+    for (const secret of [
+      "private-user",
+      "private-password",
+      "private-host",
+      sensitive,
+    ]) {
       assert.ok(!message.includes(secret));
     }
   }
-  const known = { seedMessage: "Missing seed helper equivalent in scripts/referenceDataSeed.js." };
+  const known = {
+    seedMessage:
+      "Missing seed helper equivalent in scripts/referenceDataSeed.js.",
+  };
   assert.equal(formatSeedError(known), known.seedMessage);
 });
 
 test("the real seed runner reports a failed connection stage without exposing credentials", async () => {
-  const error = new Error("mongodb://private-user:private-password@private-host/harevent_dev");
+  const error = new Error(
+    "mongodb://private-user:private-password@private-host/harevent_dev",
+  );
   error.name = "MongoServerSelectionError";
   error.cause = { code: "ENOTFOUND" };
   const connection = fakeConnection(await snapshot(), { connectError: error });

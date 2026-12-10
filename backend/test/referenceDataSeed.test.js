@@ -8,9 +8,11 @@ const { execFileSync } = require("node:child_process");
 const mongoose = require("mongoose");
 const Category = require("../models/Category");
 const EventType = require("../models/EventType");
+const VendorService = require("../models/VendorService");
 const {
   CATEGORY_DATA,
   EVENT_TYPE_DATA,
+  VENDOR_SERVICE_DATA,
   slugify,
   validateReferenceData,
 } = require("../scripts/seedReferenceData");
@@ -42,16 +44,25 @@ function plan(snapshot, extra = {}) {
   return buildPlan({
     snapshot,
     categoryData: smallCategories,
+    vendorServiceData: [],
+
     eventData: smallEvents,
+
     slugify,
     Category,
     EventType,
+    VendorService,
     ...extra,
   });
 }
 
 function emptySnapshot() {
-  return { categories: [], events: [], vendors: [] };
+  return {
+    categories: [],
+    events: [],
+    vendorServices: [],
+    vendors: [],
+  };
 }
 
 async function temporaryRoot(t) {
@@ -86,6 +97,7 @@ function fakeConnection(initial = emptySnapshot(), failures = {}) {
     categories: "categories",
     eventtypes: "events",
     vendors: "vendors",
+    vendorservices: "vendorServices",
   };
   const db = {
     databaseName: failures.databaseName || "harevent_dev",
@@ -111,7 +123,9 @@ function fakeConnection(initial = emptySnapshot(), failures = {}) {
                     key:
                       name === "categories"
                         ? { parentId: 1, slug: 1 }
-                        : { slug: 1 },
+                        : name === "vendorservices"
+                          ? { categoryId: 1, slug: 1 }
+                          : { slug: 1 },
                   },
                 ],
         }),
@@ -201,7 +215,9 @@ function execute(connection, recoveryRoot, extra = {}) {
     mongoose: connection,
     Category,
     EventType,
+    VendorService,
     categoryData: smallCategories,
+    vendorServiceData: [],
     eventData: smallEvents,
     slugify,
     env,
@@ -227,7 +243,7 @@ async function recoveryFiles(root) {
 test("static data retains all events and the updated taxonomy counts", () => {
   assert.deepEqual(validateReferenceData(), {
     categoryCount: 19,
-    serviceCount: 288,
+    serviceCount: 277,
     eventTypeCount: 29,
     activeEventTypeCount: 10,
     inactiveEventTypeCount: 19,
@@ -264,9 +280,6 @@ test("every retained event has mappings, and the 19 pending events remain inacti
   );
   for (const event of EVENT_TYPE_DATA) {
     assert.ok(event.categoryNames.length > 0, event.name);
-    assert.ok(event.categoryNames.includes("Photographers"), event.name);
-    assert.ok(event.categoryNames.includes("Event Planners"), event.name);
-    assert.ok(!event.categoryNames.includes("Photographers"), event.name);
   }
 });
 
@@ -275,9 +288,10 @@ test("corporate labels resolve to the requested categories and separate services
     CATEGORY_DATA.map((category) => [category.name, category]),
   );
   assert.ok(byName.get("Rangoli Artists").services.length > 0);
-  for (const service of ["Photographers", "Videographers"]) {
-    assert.ok(byName.get("Photographers").services.includes(service));
-  }
+  assert.ok(byName.has("Photographers"));
+  assert.ok(
+    byName.get("Photographers").services.includes("Wedding Photography"),
+  );
   for (const service of [
     "Corporate Event Planners",
     "Conference Event Planners",
@@ -285,9 +299,12 @@ test("corporate labels resolve to the requested categories and separate services
     assert.ok(byName.get("Event Planners").services.includes(service));
   }
   for (const service of [
-    "Live Bands & Singers",
-    "Anchors & Emcees",
-    "Entertainment Artists",
+    "Anchor",
+    "SingersDancers",
+    "Artist",
+    "Garba & Dandiya Groups",
+    "Special Shows & Attractions",
+    "Bhajan & Kirtan Groups",
   ]) {
     assert.ok(byName.get("Entertainment").services.includes(service));
   }
@@ -315,8 +332,6 @@ test("corporate labels resolve to the requested categories and separate services
       "Photographers",
       "DJs",
       "Entertainment",
-      "Production & Technical Setup",
-      "Event Planners",
     ]) {
       assert.ok(
         event.categoryNames.includes(categoryName),
@@ -490,13 +505,21 @@ test("seeding adds pending mappings without activating existing pending events",
   );
 });
 
-test("the declared photography rename preserves category, service, event, and vendor references", async () => {
+test("a declared photography rename preserves category, service, event, and vendor references", async () => {
+  const oldCategoryData = [
+    { name: "Photography and Videography", services: ["Wedding Photography"] },
+  ];
+  const oldEventData = [
+    { name: "Wedding", categoryNames: ["Photography and Videography"] },
+  ];
+
   const baseline = (
     await plan(emptySnapshot(), {
-      categoryData: CATEGORY_DATA,
-      eventData: EVENT_TYPE_DATA,
+      categoryData: oldCategoryData,
+      eventData: oldEventData,
     })
   ).state;
+
   const category = baseline.categories.find(
     (entry) => entry.slug === "photography-and-videography" && !entry.parentId,
   );
@@ -504,8 +527,7 @@ test("the declared photography rename preserves category, service, event, and ve
     (entry) => entry.slug === "wedding-photography",
   );
   const wedding = baseline.events.find((entry) => entry.slug === "wedding");
-  category.slug = "photographers";
-  category.name = "Photographers";
+
   baseline.vendors.push({
     _id: objectId(),
     categoryIds: [category._id],
@@ -514,13 +536,21 @@ test("the declared photography rename preserves category, service, event, and ve
     ],
     eventTypeIds: [wedding._id],
   });
-  const result = await plan(baseline, {
-    categoryData: CATEGORY_DATA,
-    eventData: EVENT_TYPE_DATA,
-  });
+
+  const categoryData = [
+    {
+      name: "Photographers",
+      legacySlugs: ["photography-and-videography"],
+      services: ["Wedding Photography"],
+    },
+  ];
+  const eventData = [{ name: "Wedding", categoryNames: ["Photographers"] }];
+
+  const result = await plan(baseline, { categoryData, eventData });
   const renamed = result.state.categories.find(
-    (entry) => entry.slug === "photography-and-videography",
+    (entry) => entry.slug === "photographers" && !entry.parentId,
   );
+
   assert.ok(renamed._id.equals(category._id));
   assert.ok(
     result.state.categories
@@ -538,10 +568,8 @@ test("the declared photography rename preserves category, service, event, and ve
     result.changes.filter((entry) => entry.action === "insert").length,
     0,
   );
-  const second = await plan(result.state, {
-    categoryData: CATEGORY_DATA,
-    eventData: EVENT_TYPE_DATA,
-  });
+
+  const second = await plan(result.state, { categoryData, eventData });
   assert.equal(second.changes.length, 0);
 });
 
@@ -554,8 +582,8 @@ test("separate legacy and renamed photography categories still require explicit 
   ).state;
   const legacy = {
     _id: objectId(),
-    name: "Photographers",
-    slug: "photographers",
+    name: "Photography and Videography",
+    slug: "photography-and-videography",
     parentId: null,
     isActive: true,
   };
@@ -872,7 +900,7 @@ test("compare performs only reads and disables automatic collection and index cr
     options: parseArguments(["--compare"]),
   });
   assert.equal(report.readyToApply, false);
-  assert.equal(report.indexProblems.length, 2);
+  assert.equal(report.indexProblems.length, 3);
   assert.equal(report.prerequisiteProblems.length, 1);
   assert.deepEqual(connection.calls.writes, []);
   assert.equal(connection.calls.commits, 0);
@@ -1067,7 +1095,7 @@ test("applying a photography rename and pending mappings preserves IDs and compl
   const categoryData = [
     {
       name: "Photographers",
-      legacySlugs: ["photographers"],
+      legacySlugs: ["photography-and-videography"],
       services: ["Wedding Photography", "Photographers", "Videographers"],
     },
   ];
@@ -1085,7 +1113,7 @@ test("applying a photography rename and pending mappings preserves IDs and compl
   assert.deepEqual(persisted.vendors, before.vendors);
   assert.deepEqual(connection.calls.writes, ["categories", "eventtypes"]);
   const renamed = persisted.categories.find(
-    (category) => category.slug === "photography-and-videography",
+    (category) => category.slug === "photographers",
   );
   assert.ok(renamed._id.equals(main._id));
   assert.equal(renamed.description, main.description);

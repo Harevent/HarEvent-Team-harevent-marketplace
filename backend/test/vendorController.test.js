@@ -101,9 +101,11 @@ async function runController(req, t, options = {}) {
   t.mock.method(Category, "find", (query) => ({
     select: async () => {
       if (query.parentId === null) {
-        return options.categories || [
-          { _id: new mongoose.Types.ObjectId(categoryId) },
-        ];
+        return (
+          options.categories || [
+            { _id: new mongoose.Types.ObjectId(categoryId) },
+          ]
+        );
       }
 
       return options.services || [];
@@ -116,9 +118,7 @@ async function runController(req, t, options = {}) {
       options.eventTypes || [
         {
           _id: new mongoose.Types.ObjectId(eventTypeId),
-          vendorCategoryIds: [
-            new mongoose.Types.ObjectId(categoryId),
-          ],
+          vendorCategoryIds: [new mongoose.Types.ObjectId(categoryId)],
         },
       ],
   }));
@@ -139,10 +139,7 @@ async function runController(req, t, options = {}) {
 test("invalid vendor data returns 400", async (t) => {
   const startSession = t.mock.method(mongoose, "startSession");
 
-  const { res } = await runController(
-    createMockRequest({ fullName: "" }),
-    t,
-  );
+  const { res } = await runController(createMockRequest({ fullName: "" }), t);
 
   assert.equal(res.statusCode, 400);
   assert.equal(res.responseBody.success, false);
@@ -167,15 +164,11 @@ test("vendor registration creates User and Vendor records", async (t) => {
     return [{ ...documents[0], _id: vendorId }];
   });
 
-  const { res, nextError } = await runController(
-    createMockRequest(),
-    t,
-    {
-      onEndSession: () => {
-        sessionEnded = true;
-      },
+  const { res, nextError } = await runController(createMockRequest(), t, {
+    onEndSession: () => {
+      sessionEnded = true;
     },
-  );
+  });
 
   assert.equal(nextError, null);
   assert.equal(res.statusCode, 201);
@@ -201,78 +194,62 @@ test("vendor registration creates User and Vendor records", async (t) => {
 });
 
 test("identity belonging to customer returns 403", async (t) => {
-  const { res } = await runController(
-    createMockRequest(),
-    t,
-    {
-      existingUsers: [
-        {
-          firebaseUid: "verified-vendor-firebase-uid",
-          phoneNumber: "+919876543210",
-          role: "customer",
-        },
-      ],
-    },
-  );
+  const { res } = await runController(createMockRequest(), t, {
+    existingUsers: [
+      {
+        firebaseUid: "verified-vendor-firebase-uid",
+        phoneNumber: "+919876543210",
+        role: "customer",
+      },
+    ],
+  });
 
   assert.equal(res.statusCode, 403);
   assert.equal(res.responseBody.success, false);
 });
 
 test("identity belonging to admin returns 403", async (t) => {
-  const { res } = await runController(
-    createMockRequest(),
-    t,
-    {
-      existingUsers: [
-        {
-          firebaseUid: "verified-vendor-firebase-uid",
-          phoneNumber: "+919876543210",
-          role: "admin",
-        },
-      ],
-    },
-  );
+  const { res } = await runController(createMockRequest(), t, {
+    existingUsers: [
+      {
+        firebaseUid: "verified-vendor-firebase-uid",
+        phoneNumber: "+919876543210",
+        role: "admin",
+      },
+    ],
+  });
 
   assert.equal(res.statusCode, 403);
   assert.equal(res.responseBody.success, false);
 });
 
 test("existing vendor identity returns 409", async (t) => {
-  const { res } = await runController(
-    createMockRequest(),
-    t,
-    {
-      existingUsers: [
-        {
-          firebaseUid: "verified-vendor-firebase-uid",
-          phoneNumber: "+919876543210",
-          role: "vendor",
-        },
-      ],
-    },
-  );
+  const { res } = await runController(createMockRequest(), t, {
+    existingUsers: [
+      {
+        firebaseUid: "verified-vendor-firebase-uid",
+        phoneNumber: "+919876543210",
+        role: "vendor",
+      },
+    ],
+  });
 
   assert.equal(res.statusCode, 409);
 });
 
 test("invalid main category returns 400", async (t) => {
-  const { res } = await runController(
-    createMockRequest(),
-    t,
-    { categories: [] },
-  );
+  const { res } = await runController(createMockRequest(), t, {
+    categories: [],
+  });
 
   assert.equal(res.statusCode, 400);
   assert.match(res.responseBody.message, /categories/i);
 });
 
 test("invalid event type returns 400", async (t) => {
-  const { res } = await runController(
-    createMockRequest(),
-    t,
-    { eventTypes: [] },
-  );
+  const { res } = await runController(createMockRequest(), t, {
+    eventTypes: [],
+  });
 
   assert.equal(res.statusCode, 400);
   assert.match(res.responseBody.message, /event types/i);
@@ -284,23 +261,15 @@ test("incompatible category and event type returns 400", async (t) => {
   const body = validVendorData();
   body.categoryIds = [anotherCategoryId];
 
-  const { res } = await runController(
-    createMockRequest(body),
-    t,
-    {
-      categories: [
-        { _id: new mongoose.Types.ObjectId(anotherCategoryId) },
-      ],
-      eventTypes: [
-        {
-          _id: new mongoose.Types.ObjectId(eventTypeId),
-          vendorCategoryIds: [
-            new mongoose.Types.ObjectId(categoryId),
-          ],
-        },
-      ],
-    },
-  );
+  const { res } = await runController(createMockRequest(body), t, {
+    categories: [{ _id: new mongoose.Types.ObjectId(anotherCategoryId) }],
+    eventTypes: [
+      {
+        _id: new mongoose.Types.ObjectId(eventTypeId),
+        vendorCategoryIds: [new mongoose.Types.ObjectId(categoryId)],
+      },
+    ],
+  });
 
   assert.equal(res.statusCode, 400);
   assert.match(res.responseBody.message, /not available/i);
@@ -317,18 +286,14 @@ test("service belonging to another category returns 400", async (t) => {
     },
   ];
 
-  const { res } = await runController(
-    createMockRequest(body),
-    t,
-    {
-      services: [
-        {
-          _id: new mongoose.Types.ObjectId(serviceId),
-          parentId: new mongoose.Types.ObjectId(anotherCategoryId),
-        },
-      ],
-    },
-  );
+  const { res } = await runController(createMockRequest(body), t, {
+    services: [
+      {
+        _id: new mongoose.Types.ObjectId(serviceId),
+        parentId: new mongoose.Types.ObjectId(anotherCategoryId),
+      },
+    ],
+  });
 
   assert.equal(res.statusCode, 400);
   assert.match(res.responseBody.message, /services/i);
@@ -345,20 +310,16 @@ test("unselected main category in selectedCategories returns 400", async (t) => 
     },
   ];
 
-  const { res } = await runController(
-    createMockRequest(body),
-    t,
-  );
+  const { res } = await runController(createMockRequest(body), t);
 
   assert.equal(res.statusCode, 400);
   assert.match(res.responseBody.message, /categoryIds/i);
 });
 
 test("duplicate database key returns 409", async (t) => {
-  const duplicateError = Object.assign(
-    new Error("Duplicate key"),
-    { code: 11000 },
-  );
+  const duplicateError = Object.assign(new Error("Duplicate key"), {
+    code: 11000,
+  });
 
   let sessionEnded = false;
 
@@ -366,15 +327,11 @@ test("duplicate database key returns 409", async (t) => {
     throw duplicateError;
   });
 
-  const { res, nextError } = await runController(
-    createMockRequest(),
-    t,
-    {
-      onEndSession: () => {
-        sessionEnded = true;
-      },
+  const { res, nextError } = await runController(createMockRequest(), t, {
+    onEndSession: () => {
+      sessionEnded = true;
     },
-  );
+  });
 
   assert.equal(nextError, null);
   assert.equal(res.statusCode, 409);
@@ -388,10 +345,7 @@ test("unexpected database error is passed to next", async (t) => {
     throw databaseError;
   });
 
-  const { res, nextError } = await runController(
-    createMockRequest(),
-    t,
-  );
+  const { res, nextError } = await runController(createMockRequest(), t);
 
   assert.equal(res.statusCode, null);
   assert.equal(nextError, databaseError);
@@ -415,16 +369,12 @@ test("transaction failure is passed to next and ends session", async (t) => {
     },
   ]);
 
-  const { res, nextError } = await runController(
-    createMockRequest(),
-    t,
-    {
-      transactionError,
-      onEndSession: () => {
-        sessionEnded = true;
-      },
+  const { res, nextError } = await runController(createMockRequest(), t, {
+    transactionError,
+    onEndSession: () => {
+      sessionEnded = true;
     },
-  );
+  });
 
   assert.equal(res.statusCode, null);
   assert.equal(nextError, transactionError);
@@ -485,9 +435,11 @@ async function runProfileUpdate(req, t, vendor, options = {}) {
   t.mock.method(Category, "find", (filter) => ({
     select: async () => {
       if (filter.parentId === null) {
-        return options.categories ?? [
-          { _id: new mongoose.Types.ObjectId(categoryId) },
-        ];
+        return (
+          options.categories ?? [
+            { _id: new mongoose.Types.ObjectId(categoryId) },
+          ]
+        );
       }
 
       return options.services ?? [];
@@ -505,9 +457,7 @@ async function runProfileUpdate(req, t, vendor, options = {}) {
       select: async () => {
         const defaultEventType = {
           _id: new mongoose.Types.ObjectId(eventTypeId),
-          vendorCategoryIds: [
-            new mongoose.Types.ObjectId(categoryId),
-          ],
+          vendorCategoryIds: [new mongoose.Types.ObjectId(categoryId)],
         };
 
         if (filter.isActive === true) {
@@ -568,7 +518,14 @@ test("GET vendor profile returns the authenticated vendor profile", async (t) =>
 
   assert.equal(res.statusCode, 200);
   assert.equal(res.responseBody.success, true);
-  assert.equal(res.responseBody.data, vendor);
+  assert.equal(res.responseBody.data.businessName, "Test Events");
+  assert.ok(res.responseBody.data.documents);
+  assert.equal(res.responseBody.data.documents.pan.isUploaded, false);
+  assert.equal(res.responseBody.data.documents.gst.isUploaded, false);
+  assert.equal(
+    res.responseBody.data.documents.businessLicense.isUploaded,
+    false,
+  );
   assert.equal(nextError, null);
 });
 
@@ -587,11 +544,7 @@ test("GET vendor profile returns 404 when profile is not found", async (t) => {
 
   const res = createMockResponse();
 
-  await getMyVendorProfile(
-    { user: { userId: "test-user-id" } },
-    res,
-    () => {},
-  );
+  await getMyVendorProfile({ user: { userId: "test-user-id" } }, res, () => {});
 
   assert.equal(res.statusCode, 404);
   assert.equal(res.responseBody.success, false);
@@ -708,13 +661,9 @@ test("PUT vendor profile passes database errors to next", async (t) => {
   const res = createMockResponse();
   let nextError = null;
 
-  await updateMyVendorProfile(
-    createProfileUpdateRequest(),
-    res,
-    (error) => {
-      nextError = error;
-    },
-  );
+  await updateMyVendorProfile(createProfileUpdateRequest(), res, (error) => {
+    nextError = error;
+  });
 
   assert.equal(nextError, databaseError);
   assert.equal(res.statusCode, null);
@@ -806,9 +755,7 @@ test("PUT allows unrelated profile updates when an existing event type is inacti
   const existingEventType = {
     _id: new mongoose.Types.ObjectId(eventTypeId),
     isActive: false, // Explicitly inactive
-    vendorCategoryIds: [
-      new mongoose.Types.ObjectId(categoryId),
-    ],
+    vendorCategoryIds: [new mongoose.Types.ObjectId(categoryId)],
   };
 
   const vendor = createMockVendorProfile({
@@ -830,10 +777,7 @@ test("PUT allows unrelated profile updates when an existing event type is inacti
   assert.equal(res.responseBody.success, true);
   assert.equal(vendor.description, "Updated description");
 
-  assert.equal(
-    vendor.eventTypeIds[0].toString(),
-    eventTypeId,
-  );
+  assert.equal(vendor.eventTypeIds[0].toString(), eventTypeId);
 
   // Confirm that the query does NOT require active event types
   // when the vendor is only updating an unrelated field.

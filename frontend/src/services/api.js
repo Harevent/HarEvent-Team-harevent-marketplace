@@ -67,6 +67,33 @@ export const publicApiRequest = async (endpoint, options = {}) => {
 };
 
 /**
+ * Fetch active primary vendor categories from MongoDB.
+ * GET /api/categories
+ */
+export const getVendorCategories = async () => {
+  return publicApiRequest("/categories", {
+    method: "GET",
+  });
+};
+
+/**
+ * Fetch active subcategories for a selected primary category.
+ * GET /api/categories/:id/services
+ */
+export const getVendorSubcategories = async (categoryId) => {
+  if (!categoryId) {
+    throw new Error("Category ID is required.");
+  }
+
+  return publicApiRequest(
+    `/categories/${encodeURIComponent(categoryId)}/services`,
+    {
+      method: "GET",
+    },
+  );
+};
+
+/**
  * Make an authenticated request to HarEvent backend.
  * Firebase ID token is sent as a Bearer token.
  */
@@ -278,6 +305,8 @@ export const registerVendorOnboarding = async ({
   state,
   stateCode,
   serviceCategory,
+  primaryCategoryId,
+  subcategoryIds,
   password,
 }) => {
   return apiRequest("/vendors/onboarding", {
@@ -292,11 +321,12 @@ export const registerVendorOnboarding = async ({
       state,
       stateCode,
       serviceCategory,
+      primaryCategoryId,
+      subcategoryIds,
       password,
     }),
   });
 };
-
 /**
  * Get current authenticated account.
  * Requires a backend GET /api/auth/me endpoint.

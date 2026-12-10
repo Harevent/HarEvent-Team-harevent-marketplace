@@ -1,4 +1,3 @@
-
 const process = require("node:process");
 
 process.env.NODE_ENV = "test";
@@ -41,7 +40,7 @@ function createApprovedVendor() {
     publicVendorId: "HV-TEST-001",
     businessName: "Demo Photography",
     description: "Wedding photography services",
-    categoryIds: [],
+    categoryIds: ["507f1f77bcf86cd799439014"],
     selectedCategories: [],
     eventTypeIds: [],
     location: {
@@ -156,14 +155,11 @@ test("GET /api/vendors/:id returns an approved vendor to a customer", async (t) 
   const { server, baseUrl } = await startServer();
 
   try {
-    const response = await fetch(
-      `${baseUrl}/api/vendors/${vendorId}`,
-      {
-        headers: {
-          Authorization: "Bearer valid-test-token",
-        },
+    const response = await fetch(`${baseUrl}/api/vendors/${vendorId}`, {
+      headers: {
+        Authorization: "Bearer valid-test-token",
       },
-    );
+    });
 
     const body = await response.json();
 

@@ -3,12 +3,14 @@ const bcrypt = require("bcryptjs");
 
 const User = require("../models/User");
 const VendorOnboarding = require("../models/VendorOnboarding");
-
+const Category = require("../models/Category");
 async function registerVendorOnboarding(req, res, next) {
   const {
     fullName,
     businessName,
     serviceCategory,
+    primaryCategoryId,
+    subcategoryIds,
     city,
     cityCode,
     district,
@@ -66,6 +68,49 @@ async function registerVendorOnboarding(req, res, next) {
   let session;
 
   try {
+    // Validate the primary category ID
+    if (
+      typeof primaryCategoryId !== "string" ||
+      !/^[0-9a-fA-F]{24}$/.test(primaryCategoryId) ||
+      !Array.isArray(subcategoryIds) ||
+      subcategoryIds.length === 0 ||
+      subcategoryIds.some(
+        (id) => typeof id !== "string" || !/^[0-9a-fA-F]{24}$/.test(id),
+      )
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Please select a valid category and at least one service.",
+      });
+    }
+
+    const primaryCategory = await Category.findOne({
+      _id: primaryCategoryId,
+      parentId: null,
+      isActive: true,
+    });
+
+    if (!primaryCategory) {
+      return res.status(400).json({
+        success: false,
+        message: "The selected service category is invalid.",
+      });
+    }
+
+    const uniqueSubcategoryIds = [...new Set(subcategoryIds)];
+
+    const selectedSubcategories = await Category.find({
+      _id: { $in: uniqueSubcategoryIds },
+      parentId: primaryCategoryId,
+      isActive: true,
+    });
+
+    if (selectedSubcategories.length !== uniqueSubcategoryIds.length) {
+      return res.status(400).json({
+        success: false,
+        message: "One or more selected services are invalid.",
+      });
+    }
     const existingUser = await User.findOne({
       $or: [{ firebaseUid }, { phoneNumber }, { email: email.toLowerCase() }],
     }).select("_id role");
@@ -111,6 +156,15 @@ async function registerVendorOnboarding(req, res, next) {
             userId: user._id,
             businessName: businessName.trim(),
             serviceCategory: serviceCategory.trim(),
+            primaryCategoryId: primaryCategory._id,
+            subcategoryIds: selectedSubcategories.map((item) => item._id),
+
+            services: selectedSubcategories.map((item) => ({
+              id: item._id.toString(),
+              name: item.name,
+              showOnCustomerPage: true,
+              isCustom: false,
+            })),
 
             // Location selected from the suggestions
             city: city.trim(),

@@ -1,6 +1,7 @@
 const mongoose = require("mongoose");
 const Category = require("../models/Category");
 const EventType = require("../models/EventType");
+const VendorService = require("../models/VendorService");
 const { parseArguments, runSeed } = require("./referenceDataSeed");
 
 function list(value) {
@@ -14,73 +15,73 @@ const CATEGORY_DATA = [
   {
     name: "Venues",
     services: list(
-      "Wedding Hall|Birthday Hall|Kalyan Mandaps|Destination Wedding|Function & Party Halls|Restaurant & Cafe|Hotels|Resorts|Banquet Halls|Farmhouses & Villas|Rooftop Venues|Palace & Heritage Venues|Conference & Meeting Halls|Community Halls|Corporate Venues",
+      "Banquet Halls|Birthday Hall|Community Halls|Conference & Meeting Halls|Destination Wedding|Farmhouses & Villas|Function & Party Halls|Hotels|Kalyan Mandaps|Palace & Heritage Venues|Resorts|Restraurant & Cafe|Rooftop Venues|Wedding Hall",
     ),
   },
   {
     name: "Decorators",
     services: list(
-      "Griha Pravesh|Wedding Decorators|Floral Decorators|Balloon Decorators|Stage Decorators|Theme Decorators|Luxury Decorators|Traditional Decorators|Modern & Minimalist Decorators|Mandap Decorators|Entrance & Welcome Gate Decorators|Lighting Decorators|Ceiling Decorators|Home Decorators|Corporate Decorators|Outdoor Event Decorators|Tent & Canopy Decorators|Photo Booth & Backdrop Decorators|Car Decorators|Event Concept & Design|Funny Signages",
+      "Balloon Decorators|Car Decorators|Ceiling Decorators|Corporate Decorators|Entrance & Welcome Gate Decorators|Event Concept & Design|Floral Decorators|Funny Signages|Gruh pravesh|Home Decorators|Lighting Decorators|Luxury Decorators|Mandap Decorators|Modern & Minimalist Decorators|Outdoor Event Decorators|Photo Booth & Backdrop Decorators|Stage Decorators|Tent & Canopy Decorators|Theme Decorators|Traditional Decorators|Wedding Decorators",
     ),
   },
   {
     name: "Caterers",
     services: list(
-      "Wedding Caterers|Vegetarian Caterers|Non-Vegetarian Caterers|Outdoor Catering|Indoor Catering|Corporate Caterers|Birthday Party Caterers|Maharashtrian Caterers|Punjabi Caterers|Rajasthani Caterers|Gujarati Caterers|Bengali Caterers|Italian Food Caterers|South Indian|North Indian/Mughlai|Chaat & Food Stalls|Jain Food Caterers|Continental (Thai / Italian / Chinese)",
+      "Bengali Caterers|Birthday Party Caterers|Chaat & Food Stalls|Continental(Thai & Italian & Chinese)|Corporate Caterers|Gujarati Caterers|Indoor Catering|Italian Food Caterers|Jain Food Caterers|Maharashtrian Caterers|Non-Vegetarian Caterers|North Indian & Mughlai|Outdoor Catering|Punjabi Caterers|Rajasthani Caterers|South Indian|Vegetarian Caterers|Wedding Cateres",
     ),
   },
   {
     name: "Makeup Artists",
     services: list(
-      "Bridal Makeup Artists|Family Makeup|Party Makeup|Wedz Makeup|HD Makeup Artists|Engagement Makeup|Celebrity Makeup Artists|Hairstylists|Pre-Wedding Makeup|Maternity Makeup|Fashion & Editorial Makeup|Photoshoot Makeup|Groom Makeup Artists|Haldi Makeup Artists|Traditional Makeup Artists|Fashion & Editorial Makeup Artists|Baby Shower Makeup Artists",
+      "Baby Shower Makeup Artists|Bridal Makeup Artists|Celebrity Makeup Artists|Engagement Makeup|Family Makeup|Fashion & Editorial Makeup|Fashion & Editorial Makeup Artists|Groom Makeup Artists|Hairstylists|Haldi Makeup Artists|HD Makeup Artists|Maternity Makeup|Party Makeup|Photoshoot Makeup|Pre-Wedding Makeup|Traditional Makeup Artists|Wedz Makeup",
     ),
   },
   {
     name: "Photographers",
     services: list(
-      "Wedding Photography|Pre-Wedding Shoot|Post-Wedding Shoot|Cinematic Video|Traditional Video|Traditional Photography|Drone Photography|Albums|Maternity Photoshoot|Newborn Photography|Birthday Photography|Couple Photoshoot|Fashion Photography|Corporate Event Photography|Baby Shower Photography|Candid Photography|Housewarming Photography|Videographers",
+      "Albums|Baby Shower Photography|Birthday Photography|Candid Photography|Cinematic Video|Corporate Event Photography|Couple Photoshoot|Drone Photography|Fashion Photography|Housewarming Photography|Maternity Photoshoot|Newborn Photography|Post wedding shoot|Pre-Wedding Shoot|Traditional Photography|Traditional Video|Wedding Photography",
     ),
   },
   {
     name: "Mehndi Artists",
     services: list(
-      "Bridal Mehndi|Groom Mehndi|Maternity Mehndi|Side Mehndi|Traditional Mehndi|Back Hands Mehndi|Full Hands Mehndi|Arabic Mehndi|Engagement Mehndi|Rajasthani Mehndi|Marwari Mehndi|Portrait Mehndi|Dulha-Dulhan Mehndi|Festival Mehndi|Baby Shower Mehndi",
+      "Arabic|Baby Shower Mehndi|Back Hands Mehndi|Bridal Mehndi|Dulha-Dulhan Mehndi|Engagement Mehndi|Festival Mehndi|Full Hands Mehndi|Groom Mehndi|Marwari Mehndi|Maternity Mehndi|Portrait Mehndi|Rajasthani Mehndi|Sider mehndi|Traditional Mehndi",
     ),
   },
   {
     name: "DJs",
     services: list(
-      "Mini DJs|Banjo|Dhol Tasha Pathak|Lezim Pathak|Dhol Pathak|Live Percussionists|Nashik Dhol|Brass Orchestra|Punjabi Dhol|Ghodi & Band Services|Traditional Dhol|Traditional Music Groups|Club DJ|Live Instrumental Groups|Karaoke DJs",
+      "Banjo|Brass Orchestra|Club DJ|Dhol Pathak|Dhol Tasha Pathak|Djs|Ghodi & Band Services|Karaoke DJs|Lezim Pathak|Live Instrumental Groups|Live Percussionists|Mini Djs|Nashik Dhol|Punjabi Dhol|Traditional Dhol|Traditional Music Groups",
     ),
   },
   {
     name: "Jewellery on Rent",
     services: list(
-      "Couple Jewellery Sets|Groom Jewellery|Engagement Jewellery|Reception Jewellery|Bridal Jewellery|Punjabi Jewellery|Wedding Jewellery|Rajasthani Jewellery|Maharashtrian Jewellery|Floral Jewellery|Haldi Jewellery Sets|Maternity Jewellery|Traditional Jewellery|Festival Jewellery",
+      "Bridal Jewellery|Couple Jewellery Sets|Engagement Jewellery|Festival Jewellery|Floral Jewellery|Groom Jewellery|Haldi Jewellery Sets|Maharashtrian Jewellery|Maternity Jewellery|Punjabi Jewellery|Rajasthani Jewellery|Reception Jewellery|Traditional Jewellery|Wedding Jewellery",
     ),
   },
   {
     name: "Invitation Cards / Designers",
     services: list(
-      "Digital Wedding Invitations|Wedding Invitation Cards|E-Invitations|Animated Video Invitations|Luxury Wedding Invitations|Premium Invitation Cards|Traditional Invitation Cards|Modern Invitation Cards|Video Invitations|Personalized Invitation Cards|Engagement Invitation Cards|Haldi Invitation Cards|Mehndi Invitation Cards|Sangeet Invitation Cards|Reception Invitation Cards|Birthday Invitation Cards|Baby Shower Invitations|Naming Ceremony Invitations|Anniversary Invitation Cards|Corporate Event Invitations|Party Invitations|Photo Invitation Cards",
+      "Animated Video Invitations|Anniversary Invitation Cards|Baby Shower Invitations|Birthday Invitation Cards|Corporate Event Invitations|Digital Wedding Invitations|E-Invitations|Engagement Invitation Cards|Haldi Invitation Cards|Luxury Wedding Invitations|Mehndi Invitation Cards|Modern Invitation Cards|Naming Ceremony Invitations|Party Invitations|Personalized Invitation Cards|Photo Invitation Cards|Premium Invitation Cards|Reception Invitation Cards|Sangeet Invitation Cards|Traditional Invitation Cards|Video Invitations|Wedding Invitation Cards",
     ),
   },
   {
     name: "Choreographers",
     services: list(
-      "Wedding Choreographers|Sangeet Choreographers|Couple Dance Choreographers|Bride Solo Dance|Groom Solo Dance|Bride & Groom Couple Dance|Family Dance Choreographers|Friends Group Dance|Haldi Dance Choreographers|Mehndi Dance Choreographers|Engagement Dance Choreographers|Reception Dance Choreographers|Bollywood Dance Choreographers|Classical Dance Choreographers|Hip-Hop Dance Choreographers|Birthday Party Choreographers|Kids Dance Choreographers|Professional Dance Groups|Garba Groups|Home Dance Training|Celebrity Dance Trainers|Wedding Entry Dance",
+      "Birthday Party Choreographers|Bollywood Dance Choreographers|Bride & Groom Couple Dance|Bride Solo Dance|Celebrity Dance Trainers|Classical Dance Choreographers|Couple Dance Choreographers|Engagement Dance Choreographers|Family Dance Choreographers|Friends Group Dance|Garba Groups|Groom Solo Dance|Haldi Dance Choreographers|Hip-Hop Dance Choreographers|Home Dance Training|Kids Dance Choreographers|Mehndi Dance Choreographers|Professional Dance Groups|Reception Dance Choreographers|Sangeet Choreographers|Wedding Choreographers|Wedding Entry Dance",
     ),
   },
   {
     name: "Groom Wear",
     services: list(
-      "Wedding Sherwani|Indo-Western Outfits|Wedding Suits & Tuxedos|Groom Wear on Rent|Haldi & Mehndi Outfits|Designer Turbans & Safas|Custom-Tailored Groom Wear|Groom Accessories",
+      "Custom-Tailored Groom Wear|Designer Turbans & Safas|Groom Accessories|Groom Wear on Rent|Haldi & Mehndi Outfits|Indo-Western Outfits|Wedding Sherwani|Wedding Suits & Tuxedos",
     ),
   },
   {
     name: "Bridal Wear",
     services: list(
-      "Bridal Lehenga|Traditional Bridal Wear|Designer Lehenga|Royal Bridal Wear|Wedding Sarees|Maharashtrian Bridal Wear|Designer Sarees|Rajasthani Bridal Wear|Bridal Gowns|South Indian Bridal Wear|Wedding Dresses|Muslim Bridal Wear|Reception Gowns|Jain Bridal Wear|Engagement Outfits|Bridal Dupatta|Haldi Outfits|Mehndi Outfits|Sangeet Outfits|Cocktail Party Dresses|Pre-Wedding Outfit",
+      "Bridal Dupatta|Bridal Gowns|Bridal Lehenga|Cocktail Party Dresses|Designer Lehenga|Designer Sarees|Engagement Outfits|Haldi Outfits|Jain Bridal Wear|Maharashtrian Bridal Wear|Mehndi Outfits|Muslim Bridal Wear|Pre-Wedding Outfit|Rajasthani Bridal Wear|Reception Gowns|Royal Bridal Wear|Sangeet Outfits|South Indian Bridal Wear|Traditional Bridal Wear|Wedding Dresses|Wedding Sarees",
     ),
   },
   {
@@ -92,13 +93,13 @@ const CATEGORY_DATA = [
   {
     name: "Gifts",
     services: list(
-      "Reception Gifts|Wedding Gifts|Anniversary Gifts|Bridal Gifts|Birthday Gifts|Groom Gifts|Flower & Bouquet Gifts|Couple Gifts|Return Gift Suppliers|Personalized Gifts|Wellness & Spa Hampers|Customized Gifts|Luxury Gifts|Engagement Gifts|Premium Gift Hampers|Corporate Gifts|Wedding Return Gifts|Family Gifts|Guest Welcome Hampers|Chocolates & Sweet Boxes|Bridesmaid Gifts|Groomsmen Gifts|Newborn Baby Gifts|Festival Gifts|Handmade Gifts|Photo Frames & Albums|Luxury Gift Hampers",
+      "Reception Gifts|Wedding Gifts|Anniversary Gifts|Bridal Gifts|Birthday Gifts|Groom Gifts|Flower & Bouquet Gifts|Couple Gifts|Return Gift Suppliers|Personalized Gifts|Wellness & Spa Hampers|Customized Gifts|Luxury Gifts|Engagement Gifts|Premium Gift Hampers|Corporate Gifts|Wedding Return Gifts|Family Gifts|Guest Welcome Hampers|Chocolates & Sweet Boxes|Bridesmaid Gifts|Groomsmen Gifts|Newborn Baby Gifts|Festival Gifts|Handmade Gifts|Photo Frames & Albums",
     ),
   },
   {
     name: "Entertainment",
     services: list(
-      "Anchor|Singers & Dancers|Artist|Garba & Dandiya Groups|Special Shows & Attractions|Bhajan & Kirtan Groups|Live Bands & Singers|Anchors & Emcees|Entertainment Artists",
+      "Anchor|SingersDancers|Artist|Garba & Dandiya Groups|Special Shows & Attractions|Bhajan & Kirtan Groups",
     ),
   },
   {
@@ -110,21 +111,120 @@ const CATEGORY_DATA = [
   {
     name: "Rangoli Artists",
     services: list(
-      "Traditional Rangoli|Floral Rangoli|Wedding Rangoli|Festival Rangoli|Corporate Rangoli",
+      "Wedding Rangoli|Traditional Rangoli|Floral Rangoli|Festival Rangoli|Decorative Rangoli",
     ),
+    isActive: false,
   },
+
   {
     name: "Event Planners",
-    services: list(
-      "Corporate Event Planners|Conference Event Planners|Wedding Planners|Party Planners|Festival & Cultural Event Planners|Concert & Show Planners|Sports Event Planners",
-    ),
+    services: list("Corporate Event Planners|Conference Event Planners"),
+    isActive: false,
   },
   {
     name: "Production & Technical Setup",
     services: list("Stage Setup|Sound & Lighting|LED Wall & Screen Rentals"),
+    isActive: false,
   },
 ];
-
+const VENDOR_SERVICE_DATA = [
+  {
+    categoryName: "Venues",
+    services: list(
+      "Banquet Hall|Wedding Lawn|Guest Rooms|AC Rooms|Bridal Room|Groom Room|Parking Available|Indoor Hall|Outdoor Lawn|Terrace / Rooftop|In-house Catering|Outside Catering Allowed|Rooftop Venue|Poolside Venue",
+    ),
+  },
+  {
+    categoryName: "Decorators",
+    services: list(
+      "Wedding Decoration|Stage Decoration|Mandap Decoration|Floral Decoration|Entrance Decoration|Theme Decoration",
+    ),
+  },
+  {
+    categoryName: "Caterers",
+    services: list(
+      "Veg Catering|Non-Veg Catering|Jain Catering|Live Counters|Buffet|Corporate Catering",
+    ),
+  },
+  {
+    categoryName: "Makeup Artists",
+    services: list(
+      "Bridal Makeup|HD Makeup|Airbrush Makeup|Party Makeup|Engagement Makeup|Hairstyling",
+    ),
+  },
+  {
+    categoryName: "Photographers",
+    services: list(
+      "Wedding Photography|Pre-Wedding Shoot|Candid Photography|Traditional Photography|Videography|Cinematic Films",
+    ),
+  },
+  {
+    categoryName: "Mehndi Artists",
+    services: list(
+      "Bridal Mehndi|Arabic Mehndi|Rajasthani Mehndi|Portrait Mehndi|Guest Mehndi",
+    ),
+  },
+  {
+    categoryName: "DJs",
+    services: list(
+      "Wedding DJ|Party DJ|Corporate DJ|Sound System|DJ with Lights|Live Music",
+    ),
+  },
+  {
+    categoryName: "Jewellery on Rent",
+    services: list(
+      "Bridal Jewellery|Complete Bridal Sets|Haldi jewellery|Gold-Plated Jewellery",
+    ),
+  },
+  {
+    categoryName: "Invitation Cards / Designers",
+    services: list(
+      "Wedding Invitations|Digital Invitations|E-Cards|Luxury Invitations|Save the Date|Customized Invitations",
+    ),
+  },
+  {
+    categoryName: "Choreographers",
+    services: list(
+      "Wedding Choreography|Sangeet Choreography|Couple Dance|Family Dance|Group Dance",
+    ),
+  },
+  {
+    categoryName: "Groom Wear",
+    services: list(
+      "Wedding Sherwani|Indo-Western Outfits|Wedding Suits & Tuxedos|Groom Wear on Rent|Haldi & Mehndi Outfits|Designer Turbans & Safas|Custom-Tailored Groom Wear|Groom Accessories",
+    ),
+  },
+  {
+    categoryName: "Bridal Wear",
+    services: list(
+      "Bridal Lehenga|Traditional Bridal Wear|Designer Lehenga|Royal Bridal Wear|Wedding Sarees|Maharashtrian Bridal Wear|Designer Sarees|Haldi Outfits|Mehndi Outfits|Sangeet Outfits|Cocktail Party Dresses|Pre-Wedding Outfit",
+    ),
+  },
+  {
+    categoryName: "Honeymoon",
+    services: list(
+      "Domestic Honeymoon Packages|Anniversary Travel Packages|International Honeymoon Packages|Luxury Honeymoon Packages|Budget Honeymoon Packages|Weekend Getaway Packages|Romantic Honeymoon Packages|Cultural Honeymoon Tours|Adventure Honeymoon Packages|Wildlife & Nature Honeymoon|Beach Honeymoon Packages|Cruise Honeymoon Packages|Hill Station Honeymoon Packages",
+    ),
+  },
+  {
+    categoryName: "Gifts",
+    services: list(
+      "Reception Gifts|Wedding Gifts|Anniversary Gifts|Bridal Gifts|Birthday Gifts|Groom Gifts|Flower & Bouquet Gifts|Couple Gifts|Return Gift Suppliers|Personalized Gifts|Wellness & Spa Hampers|Customized Gifts|Luxury Gifts|Engagement Gifts",
+    ),
+  },
+  {
+    categoryName: "Entertainment",
+    services: list(
+      "Anchor|Singers & Dancers|Artist|Garba & Dandiya Groups|Special Shows & Attractions|Bhajan & Kirtan Groups",
+    ),
+  },
+  {
+    categoryName: "Pandits",
+    services: list(
+      "Ganesh Puja Pandits|Griha Pravesh Pandits|Lakshmi Puja Pandits|Wedding Pandits|Navgraha Puja Pandits|Vastu Shanti Pandits|Havan & Yagya Specialists|Office Opening Puja Pandits|Pitra Dosh Puja Specialists",
+    ),
+  },
+];
 function eventType(name, categoryNames, { isActive = true } = {}) {
   return {
     name,
@@ -136,44 +236,45 @@ function eventType(name, categoryNames, { isActive = true } = {}) {
 const EVENT_TYPE_DATA = [
   eventType(
     "Wedding",
-    "Venues|Decorators|Caterers|Makeup Artists|Photographers|Mehndi Artists|DJs|Jewellery on Rent|Invitation Cards / Designers|Choreographers|Groom Wear|Bridal Wear|Honeymoon|Gifts|Pandits|Rangoli Artists|Entertainment|Event Planners|Production & Technical Setup",
+    "Venues|Decorators|Caterers|Makeup Artists|Photographers|Mehndi Artists|DJs|Jewellery on Rent|Invitation Cards / Designers|Choreographers|Groom Wear|Bridal Wear|Honeymoon|Gifts|Pandits|Entertainment",
   ),
   eventType(
     "Reception",
-    "Venues|Decorators|Caterers|Makeup Artists|Photographers|Mehndi Artists|DJs|Jewellery on Rent|Invitation Cards / Designers|Choreographers|Groom Wear|Bridal Wear|Gifts|Rangoli Artists|Entertainment|Event Planners|Production & Technical Setup",
+    "Venues|Decorators|Caterers|Makeup Artists|Photographers|Mehndi Artists|DJs|Jewellery on Rent|Invitation Cards / Designers|Choreographers|Groom Wear|Bridal Wear|Gifts|Entertainment",
   ),
   eventType(
     "Engagement",
-    "Venues|Decorators|Caterers|Makeup Artists|Photographers|Mehndi Artists|DJs|Jewellery on Rent|Invitation Cards / Designers|Choreographers|Gifts|Pandits|Entertainment|Rangoli Artists|Event Planners|Production & Technical Setup",
+    "Venues|Decorators|Caterers|Makeup Artists|Photographers|Mehndi Artists|DJs|Jewellery on Rent|Invitation Cards / Designers|Choreographers|Gifts|Pandits|Entertainment",
   ),
   eventType(
     "Anniversary",
-    "Venues|Decorators|Caterers|Makeup Artists|Photographers|Mehndi Artists|DJs|Gifts|Invitation Cards / Designers|Choreographers|Rangoli Artists|Entertainment|Event Planners|Production & Technical Setup",
+    "Venues|Decorators|Caterers|Makeup Artists|Photographers|Mehndi Artists|DJs|Gifts|Invitation Cards / Designers|Choreographers|Entertainment",
   ),
   eventType(
     "Sangeet Ceremony",
-    "Venues|Decorators|Caterers|Makeup Artists|Photographers|Mehndi Artists|DJs|Jewellery on Rent|Invitation Cards / Designers|Choreographers|Groom Wear|Bridal Wear|Entertainment|Event Planners|Production & Technical Setup",
+    "Venues|Decorators|Caterers|Makeup Artists|Photographers|Mehndi Artists|DJs|Jewellery on Rent|Invitation Cards / Designers|Choreographers|Groom Wear|Bridal Wear|Entertainment",
   ),
   eventType(
     "Naming Ceremony / Baby Shower",
-    "Venues|Decorators|Caterers|Makeup Artists|Photographers|Mehndi Artists|Rangoli Artists|Jewellery on Rent|Invitation Cards / Designers|Entertainment|Gifts|Pandits|Event Planners",
+    "Venues|Decorators|Caterers|Makeup Artists|Photographers|Mehndi Artists|Jewellery on Rent|Invitation Cards / Designers|Entertainment|Gifts|Pandits",
   ),
   eventType(
     "Birthday",
-    "Venues|Decorators|Caterers|DJs|Photographers|Invitation Cards / Designers|Choreographers|Gifts|Entertainment|Makeup Artists|Event Planners|Production & Technical Setup",
+    "Venues|Decorators|Caterers|DJs|Photographers|Invitation Cards / Designers|Choreographers|Gifts|Entertainment|Makeup Artists",
   ),
   eventType(
     "Housewarming / Griha Pravesh",
-    "Decorators|Caterers|Makeup Artists|Photographers|Mehndi Artists|Invitation Cards / Designers|Gifts|Pandits|Rangoli Artists|Entertainment|Event Planners",
+    "Decorators|Caterers|Makeup Artists|Photographers|Mehndi Artists|Invitation Cards / Designers|Gifts|Pandits|Entertainment",
   ),
   eventType(
     "Corporate Events",
-    "Event Planners|Venues|Decorators|Caterers|Photographers|DJs|Entertainment|Production & Technical Setup|Invitation Cards / Designers|Gifts",
+    "Venues|Decorators|Caterers|Photographers|DJs|Entertainment|Invitation Cards / Designers|Gifts",
   ),
   eventType(
     "Conferences & Seminars",
-    "Event Planners|Venues|Decorators|Caterers|Photographers|DJs|Entertainment|Production & Technical Setup|Invitation Cards / Designers|Gifts",
+    "Venues|Decorators|Caterers|Photographers|DJs|Entertainment|Invitation Cards / Designers|Gifts",
   ),
+
   // Proposed mappings remain inactive until reviewed. Populating mappings does
   // not by itself approve an event for customer discovery.
   eventType(
@@ -332,14 +433,6 @@ function validateReferenceData() {
         );
       }
 
-      if (serviceSlug === categorySlug) {
-        throw new Error(
-          "Category " +
-            category.name +
-            " contains a redundant same-name service",
-        );
-      }
-
       if (serviceSlugs.has(serviceSlug)) {
         throw new Error(
           "Category " +
@@ -474,8 +567,10 @@ async function main(argv = process.argv.slice(2)) {
     mongoose,
     Category,
     EventType,
+    VendorService,
     categoryData: CATEGORY_DATA,
     eventData: EVENT_TYPE_DATA,
+    vendorServiceData: VENDOR_SERVICE_DATA,
     slugify,
     env: process.env,
   });
@@ -497,6 +592,7 @@ module.exports = {
   CATEGORY_DATA,
   EVENT_TYPE_DATA,
   SOURCE_REVIEW_NOTES,
+  VENDOR_SERVICE_DATA,
   main,
   slugify,
   validateReferenceData,

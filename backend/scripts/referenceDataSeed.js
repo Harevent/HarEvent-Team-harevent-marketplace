@@ -112,6 +112,8 @@ const RECONCILIATION_KEYS = [
   "deactivateEventTypeIds",
   "retainCategoryIds",
   "retainEventTypeIds",
+  "deactivateVendorServiceIds",
+  "retainVendorServiceIds",
 ];
 
 function validateReconciliation(input = {}) {
@@ -169,6 +171,21 @@ function validateReconciliation(input = {}) {
       }
     }
   }
+  const seenVendorServiceIds = new Set();
+
+  for (const key of ["deactivateVendorServiceIds", "retainVendorServiceIds"]) {
+    for (const entryId of result[key]) {
+      const normalized = id(entryId);
+
+      if (seenVendorServiceIds.has(normalized)) {
+        fail(
+          "Duplicate or conflicting VendorService reconciliation decisions.",
+        );
+      }
+
+      seenVendorServiceIds.add(normalized);
+    }
+  }
   return result;
 }
 
@@ -179,7 +196,7 @@ function equivalent(left, right) {
   );
 }
 
-function referenceSets(vendors, events, categories) {
+function referenceSets(vendors, events, categories, vendorServices) {
   const categoryRefs = new Set();
   const eventRefs = new Set();
   for (const vendor of vendors) {
@@ -198,13 +215,22 @@ function referenceSets(vendors, events, categories) {
     for (const categoryId of event.vendorCategoryIds || [])
       categoryRefs.add(id(categoryId));
   }
+  for (const service of vendorServices) {
+    categoryRefs.add(id(service.categoryId));
+  }
+
   for (const category of categories) {
     if (category.parentId) categoryRefs.add(id(category.parentId));
   }
   return { categoryRefs, eventRefs };
 }
 
-async function validateProposedState(state, Category, EventType) {
+async function validateProposedState(
+  state,
+  Category,
+  EventType,
+  VendorService,
+) {
   const categories = new Map(
     state.categories.map((document) => [id(document._id), document]),
   );
@@ -213,6 +239,11 @@ async function validateProposedState(state, Category, EventType) {
   );
   uniqueMap(state.categories, categoryKey, "category identity");
   uniqueMap(state.events, (document) => document.slug, "EventType slug");
+  uniqueMap(
+    state.vendorServices,
+    (document) => `${id(document.categoryId)}/${document.slug}`,
+    "vendor service identity",
+  );
   for (const category of state.categories) {
     await new Category(category).validate();
     if (category.parentId) {
@@ -222,6 +253,21 @@ async function validateProposedState(state, Category, EventType) {
       if (isActive(category) && !isActive(parent))
         fail(`Active service ${category.slug} has an inactive parent.`);
     }
+  }
+  for (const service of state.vendorServices) {
+    await new VendorService(service).validate();
+
+    const category = categories.get(id(service.categoryId));
+
+    if (!category || category.parentId != null)
+      fail(
+        `VendorService ${service.slug} references a missing or non-main category.`,
+      );
+
+    if (isActive(service) && !isActive(category))
+      fail(
+        `Active VendorService ${service.slug} references an inactive category.`,
+      );
   }
   for (const event of state.events) {
     await new EventType(event).validate();
@@ -272,9 +318,11 @@ async function buildPlan({
   snapshot,
   categoryData,
   eventData,
+  vendorServiceData,
   slugify,
   Category,
   EventType,
+  VendorService,
   reconciliation,
 }) {
   const decisions = validateReconciliation(reconciliation);
@@ -294,16 +342,28 @@ async function buildPlan({
   const eventById = new Map(
     snapshot.events.map((document) => [id(document._id), document]),
   );
+  const vendorServiceByKey = uniqueMap(
+    snapshot.vendorServices,
+    (document) => `${id(document.categoryId)}/${document.slug}`,
+    "vendor service identity",
+  );
+  const vendorServices = new Map(
+    snapshot.vendorServices.map((document) => [id(document._id), document]),
+  );
   const categories = new Map(categoryById);
   const events = new Map(eventById);
   const usedCategoryIds = new Set();
   const usedEventIds = new Set();
+  const usedVendorServiceIds = new Set();
   const usedRenames = new Set();
   const mainIds = new Map();
   const changes = [];
   const stale = [];
   const unresolved = [];
 
+  function vendorServiceKey(categoryId, slug) {
+    return `${id(categoryId)}/${slug}`;
+  }
   function prepare(Model, existing, fields) {
     const document = new Model({
       ...existing,
@@ -377,7 +437,7 @@ async function buildPlan({
       name: category.name,
       slug,
       parentId: null,
-      isActive: existing ? isActive(existing) : true,
+      isActive: existing ? isActive(existing) : category.isActive !== false,
       sortOrder,
     });
     const documentId = id(document._id);
@@ -400,7 +460,7 @@ async function buildPlan({
         name,
         slug,
         parentId,
-        isActive: existing ? isActive(existing) : true,
+        isActive: existing ? isActive(existing) : category.isActive !== false,
         sortOrder,
       });
       const documentId = id(document._id);
@@ -453,6 +513,40 @@ async function buildPlan({
     events.set(documentId, document);
     record("events", existing, document);
   }
+  for (const category of vendorServiceData) {
+    const categoryId = mainIds.get(slugify(category.categoryName));
+
+    if (!categoryId) {
+      fail(
+        `Cannot resolve category ${category.categoryName} for VendorService data.`,
+      );
+    }
+
+    for (const [index, name] of category.services.entries()) {
+      const slug = slugify(name);
+      const key = vendorServiceKey(categoryId, slug);
+      const existing = vendorServiceByKey.get(key);
+
+      const document = prepare(VendorService, existing, {
+        name,
+        slug,
+        categoryId,
+        description: existing?.description || "",
+        isActive: existing ? isActive(existing) : category.isActive !== false,
+        sortOrder: index,
+      });
+
+      const documentId = id(document._id);
+
+      if (usedVendorServiceIds.has(documentId)) {
+        fail("A VendorService matches multiple seed identities.");
+      }
+
+      usedVendorServiceIds.add(documentId);
+      vendorServices.set(documentId, document);
+      record("vendorServices", existing, document);
+    }
+  }
   for (const kind of ["category", "eventType"]) {
     for (const rename of decisions[`${kind}Renames`]) {
       if (!usedRenames.has(`${kind}/${id(rename.id)}`))
@@ -463,6 +557,12 @@ async function buildPlan({
   for (const [collection, documents, used, suffix] of [
     ["categories", categories, usedCategoryIds, "CategoryIds"],
     ["events", events, usedEventIds, "EventTypeIds"],
+    [
+      "vendorServices",
+      vendorServices,
+      usedVendorServiceIds,
+      "VendorServiceIds",
+    ],
   ]) {
     const deactivate = new Set(decisions[`deactivate${suffix}`].map(id));
     const retain = new Set(decisions[`retain${suffix}`].map(id));
@@ -494,9 +594,15 @@ async function buildPlan({
   const state = {
     categories: [...categories.values()],
     events: [...events.values()],
+    vendorServices: [...vendorServices.values()],
     vendors: snapshot.vendors,
   };
-  const refs = referenceSets(snapshot.vendors, state.events, state.categories);
+  const refs = referenceSets(
+    snapshot.vendors,
+    state.events,
+    state.categories,
+    state.vendorServices,
+  );
   for (const entry of stale.filter((entry) => entry.action === "deactivate")) {
     const references =
       entry.collection === "categories" ? refs.categoryRefs : refs.eventRefs;
@@ -505,8 +611,7 @@ async function buildPlan({
         `Cannot deactivate referenced ${entry.collection}/${entry.id}. Retain it or resolve its references separately.`,
       );
   }
-  // Validate the entire proposed state before creating any write operations.
-  await validateProposedState(state, Category, EventType);
+  await validateProposedState(state, Category, EventType, VendorService);
   return { changes, stale, unresolved, state };
 }
 
@@ -518,6 +623,10 @@ async function loadSnapshot(db, session) {
     .find({}, options)
     .toArray();
   const events = await db.collection("eventtypes").find({}, options).toArray();
+  const vendorServices = await db
+    .collection("vendorservices")
+    .find({}, options)
+    .toArray();
   const vendors = await db
     .collection("vendors")
     .find(
@@ -528,7 +637,7 @@ async function loadSnapshot(db, session) {
       },
     )
     .toArray();
-  return { categories, events, vendors };
+  return { categories, events, vendorServices, vendors };
 }
 
 async function inspectIndexes(db) {
@@ -536,6 +645,7 @@ async function inspectIndexes(db) {
   for (const [collection, keys] of [
     ["categories", { parentId: 1, slug: 1 }],
     ["eventtypes", { slug: 1 }],
+    ["vendorservices", { categoryId: 1, slug: 1 }],
   ]) {
     let indexes;
     try {
@@ -593,7 +703,11 @@ async function createRecovery(
   snapshot,
   plan,
   recoveryRoot,
-  collections = { categories: "categories", eventtypes: "events" },
+  collections = {
+    categories: "categories",
+    eventtypes: "events",
+    vendorservices: "vendorServices",
+  },
 ) {
   const directory = path.join(
     recoveryRoot,
@@ -673,7 +787,8 @@ function comparisonReport(dbName, plan, indexProblems, prerequisiteProblems) {
       updates: plan.changes.filter((entry) => entry.action === "update").length,
       unchanged:
         plan.state.categories.length +
-        plan.state.events.length -
+        plan.state.events.length +
+        plan.state.vendorServices.length -
         plan.changes.length,
     },
     changes: plan.changes.map(
@@ -717,6 +832,7 @@ async function writePlan(db, session, plan, recovery) {
   for (const [collection, actualName] of [
     ["categories", "categories"],
     ["events", "eventtypes"],
+    ["vendorServices", "vendorservices"],
   ]) {
     const entries = plan.changes.filter(
       (entry) => entry.collection === collection,
@@ -753,9 +869,16 @@ async function writePlan(db, session, plan, recovery) {
   }
 }
 
-async function verifyFinalState(db, session, plan, Category, EventType) {
+async function verifyFinalState(
+  db,
+  session,
+  plan,
+  Category,
+  EventType,
+  VendorService,
+) {
   const actual = await loadSnapshot(db, session);
-  for (const collection of ["categories", "events"]) {
+  for (const collection of ["categories", "events", "vendorServices"]) {
     const actualById = new Map(
       actual[collection].map((document) => [id(document._id), document]),
     );
@@ -773,7 +896,7 @@ async function verifyFinalState(db, session, plan, Category, EventType) {
       }
     }
   }
-  await validateProposedState(actual, Category, EventType);
+  await validateProposedState(actual, Category, EventType, VendorService);
 }
 
 async function runSeed({
@@ -781,8 +904,10 @@ async function runSeed({
   mongoose: connection,
   Category,
   EventType,
+  VendorService,
   categoryData,
   eventData,
+  vendorServiceData,
   slugify,
   env,
   log = console.log,
@@ -859,11 +984,14 @@ async function runSeed({
       snapshot,
       categoryData,
       eventData,
+      vendorServiceData,
       slugify,
       Category,
       EventType,
+      VendorService,
       reconciliation,
     });
+    await validateProposedState(plan.state, Category, EventType, VendorService);
     const report = comparisonReport(
       dbName,
       plan,
@@ -879,14 +1007,28 @@ async function runSeed({
     recovery = await createRecovery(dbName, snapshot, plan, recoveryRoot);
     log(`Verified backup and journal: ${recovery.directory}`);
     await writePlan(db, session, plan, recovery);
-    await verifyFinalState(db, session, plan, Category, EventType);
+    await verifyFinalState(
+      db,
+      session,
+      plan,
+      Category,
+      EventType,
+      VendorService,
+    );
     await recovery.append({ status: "verified-before-commit" });
     // Do not retry the whole transaction: its backup and plan belong to this snapshot.
     commitAttempted = true;
     await session.commitTransaction();
     committed = true;
     await recovery.append({ status: "committed" });
-    await verifyFinalState(db, undefined, plan, Category, EventType);
+    await verifyFinalState(
+      db,
+      undefined,
+      plan,
+      Category,
+      EventType,
+      VendorService,
+    );
     await recovery.append({ status: "verified-after-commit" });
     await durableWrite(
       path.join(recovery.directory, "report.json"),

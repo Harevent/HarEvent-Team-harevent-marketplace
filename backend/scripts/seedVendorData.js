@@ -109,16 +109,15 @@ function generateVendorData({
     error.seedMessage = error.message;
     throw error;
   }
-  const planner = CATEGORY_DATA.find(
-    (category) => category.name === "Event Planners",
-  );
-  const categories = [
-    planner,
-    ...shuffled(
-      CATEGORY_DATA.filter((category) => category !== planner),
-      randomFor("categories/" + seed),
+  const activeCategoryNames = new Set(
+    EVENT_TYPE_DATA.filter((event) => event.isActive).flatMap(
+      (event) => event.categoryNames,
     ),
-  ];
+  );
+  const categories = shuffled(
+    CATEGORY_DATA.filter((category) => activeCategoryNames.has(category.name)),
+    randomFor("categories/" + seed),
+  );
   const phones = new Set();
   return Array.from({ length: count }, (_, index) => {
     const number = String(index + 1).padStart(3, "0");
@@ -126,22 +125,16 @@ function generateVendorData({
     const random = randomFor(key);
     const pick = (values) => values[Math.floor(random() * values.length)];
     const category = categories[index % categories.length];
-    const services =
-      index === 0
-        ? ["Wedding Planners"]
-        : shuffled(category.services, random).slice(
-            0,
-            1 + Math.floor(random() * 2),
-          );
+    const services = shuffled(category.services, random).slice(
+      0,
+      1 + Math.floor(random() * 2),
+    );
     const eligibleEvents = EVENT_TYPE_DATA.filter(
       (event) => event.isActive && event.categoryNames.includes(category.name),
     );
-    const events =
-      index === 0
-        ? ["Wedding"]
-        : shuffled(eligibleEvents, random)
-            .slice(0, 1 + Math.floor(random() * 2))
-            .map((event) => event.name);
+    const events = shuffled(eligibleEvents, random)
+      .slice(0, 1 + Math.floor(random() * 2))
+      .map((event) => event.name);
     const location = pick(LOCATIONS);
     let phoneNumber;
     let attempt = 0;
@@ -163,6 +156,7 @@ function generateVendorData({
         phoneNumber,
         fullName: "Test " + pick(FIRST_NAMES) + " " + pick(LAST_NAMES),
         email,
+        passwordHash: "synthetic-test-hash-" + key,
         role: "vendor",
         accountStatus: "active",
         lastLoginAt: null,
@@ -310,10 +304,7 @@ async function main(argv = process.argv.slice(2)) {
 
 if (require.main === module) {
   main().catch((error) => {
-    console.error(
-      "Vendor test-data seed failed:",
-      formatSeedError(error),
-    );
+    console.error("Vendor test-data seed failed:", formatSeedError(error));
     process.exitCode = 1;
   });
 }

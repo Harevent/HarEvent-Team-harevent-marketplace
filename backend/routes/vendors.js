@@ -2,6 +2,7 @@ const express = require("express");
 const mongoose = require("mongoose");
 
 const Vendor = require("../models/Vendor");
+const Category = require("../models/Category");
 const { verifyFirebaseToken } = require("../middleware/firebaseAuth");
 const { requireAuth } = require("../middleware/requireAuth");
 const { requireRole } = require("../middleware/requireRole");
@@ -169,14 +170,23 @@ router.get("/", async (req, res, next) => {
     }
 
     // Only approved, active and non-deleted vendors are public.
+    const activeCategories = await Category.find({
+      isActive: true,
+      parentId: null,
+    }).distinct("_id");
+
     const filter = {
       approvalStatus: "approved",
       isActive: true,
       deletedAt: null,
+      categoryIds: { $in: activeCategories },
     };
 
     if (categoryId) {
-      filter.categoryIds = categoryId;
+      filter.$and = [
+        { categoryIds: { $in: activeCategories } },
+        { categoryIds: categoryId },
+      ];
     }
 
     if (eventTypeId) {
@@ -212,7 +222,11 @@ router.get("/", async (req, res, next) => {
         .select(
           "publicVendorId businessName description categoryIds eventTypeIds contactPhone location serviceAreas images startingPrice currency createdAt",
         )
-        .populate("categoryIds", "name slug")
+        .populate({
+          path: "categoryIds",
+          match: { isActive: true, parentId: null },
+          select: "name slug",
+        })
         .populate("eventTypeIds", "name slug")
         .sort({ createdAt: -1 })
         .skip(skip)
@@ -264,13 +278,25 @@ router.get(
         .select(
           "publicVendorId businessName description categoryIds selectedCategories eventTypeIds contactPhone contactEmail location serviceAreas images startingPrice currency createdAt",
         )
-        .populate("categoryIds", "name slug description")
-        .populate("selectedCategories.categoryId", "name slug")
-        .populate("selectedCategories.serviceIds", "name slug")
+        .populate({
+          path: "categoryIds",
+          match: { isActive: true, parentId: null },
+          select: "name slug description",
+        })
+        .populate({
+          path: "selectedCategories.categoryId",
+          match: { isActive: true, parentId: null },
+          select: "name slug",
+        })
+        .populate({
+          path: "selectedCategories.serviceIds",
+          match: { isActive: true },
+          select: "name slug",
+        })
         .populate("eventTypeIds", "name slug")
         .lean();
 
-      if (!vendor) {
+      if (!vendor || !vendor.categoryIds?.length) {
         return res.status(404).json({
           success: false,
           message: "Vendor not found.",

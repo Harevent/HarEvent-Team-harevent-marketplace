@@ -138,6 +138,7 @@ test("valid Firebase token attaches verified identity and calls next", async (t)
   const decodedToken = {
     uid: "firebase-test-uid",
     phone_number: "+911234567890",
+    auth_time: 1730000000,
   };
 
   const verifyStub = t.mock.method(
@@ -157,6 +158,7 @@ test("valid Firebase token attaches verified identity and calls next", async (t)
   assert.deepEqual(req.firebaseUser, {
     firebaseUid: "firebase-test-uid",
     phoneNumber: "+911234567890",
+    authTime: 1730000000,
     emailVerified: false,
   });
 
@@ -176,7 +178,7 @@ test("Firebase token without verified phone number returns 401", async (t) => {
   assert.equal(res.statusCode, 401);
   assert.equal(
     res.responseBody.message,
-    "Firebase token does not contain a verified phone identity.",
+    "Firebase token does not contain a verified phone or email identity.",
   );
   assert.equal(nextCalled, false);
 });

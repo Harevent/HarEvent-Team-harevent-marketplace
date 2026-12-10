@@ -1,4 +1,3 @@
-
 const process = require("node:process");
 
 process.env.NODE_ENV = "test";
@@ -238,14 +237,11 @@ test("GET /api/admin/vendors/:id returns 400 for an invalid ID", async (t) => {
   const { server, baseUrl } = await startServer();
 
   try {
-    const response = await fetch(
-      `${baseUrl}/api/admin/vendors/invalid-id`,
-      {
-        headers: {
-          Authorization: "Bearer valid-test-token",
-        },
+    const response = await fetch(`${baseUrl}/api/admin/vendors/invalid-id`, {
+      headers: {
+        Authorization: "Bearer valid-test-token",
       },
-    );
+    });
 
     const body = await response.json();
 
@@ -271,16 +267,12 @@ test("PATCH /api/admin/vendors/:id/approve approves a pending vendor", async (t)
   let capturedUpdate;
   let capturedOptions;
 
-  t.mock.method(
-    Vendor,
-    "findOneAndUpdate",
-    async (filter, update, options) => {
-      capturedFilter = filter;
-      capturedUpdate = update;
-      capturedOptions = options;
-      return approvedVendor;
-    },
-  );
+  t.mock.method(Vendor, "findOneAndUpdate", async (filter, update, options) => {
+    capturedFilter = filter;
+    capturedUpdate = update;
+    capturedOptions = options;
+    return approvedVendor;
+  });
 
   const { server, baseUrl } = await startServer();
 
@@ -305,7 +297,7 @@ test("PATCH /api/admin/vendors/:id/approve approves a pending vendor", async (t)
     assert.equal(capturedFilter.approvalStatus, "pending");
     assert.equal(capturedUpdate.$set.reviewedBy, adminUserId);
     assert.ok(capturedUpdate.$set.reviewedAt instanceof Date);
-    assert.equal(capturedOptions.new, true);
+    assert.equal(capturedOptions.returnDocument, "after");
   } finally {
     await closeServer(server);
   }
@@ -354,15 +346,11 @@ test("PATCH /api/admin/vendors/:id/reject rejects a pending vendor", async (t) =
   let capturedFilter;
   let capturedUpdate;
 
-  t.mock.method(
-    Vendor,
-    "findOneAndUpdate",
-    async (filter, update) => {
-      capturedFilter = filter;
-      capturedUpdate = update;
-      return rejectedVendor;
-    },
-  );
+  t.mock.method(Vendor, "findOneAndUpdate", async (filter, update) => {
+    capturedFilter = filter;
+    capturedUpdate = update;
+    return rejectedVendor;
+  });
 
   const { server, baseUrl } = await startServer();
 
