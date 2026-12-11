@@ -381,13 +381,13 @@ function AppFloatingActions({ isChecklistOpen, isIntroFinished }) {
           aria-expanded={isChatbotOpen}
           aria-controls="harevent-chatbot"
           title="Chat with NiDi"
-          className="fixed bottom-5 right-5 z-[1100] flex h-20 w-20 items-center justify-center bg-transparent transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#D4145A] motion-reduce:transition-none"
+          className="fixed bottom-3 right-3 z-[1100] flex h-24 w-24 items-center justify-center bg-transparent transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#D4145A] motion-reduce:transition-none"
         >
           <img
-            src="/nidiBot.gif"
+            src="/nidiBot.png"
             alt=""
             aria-hidden="true"
-            className="h-20 w-20 object-contain"
+            className="h-24 w-24 object-contain"
           />
         </button>
       )}
