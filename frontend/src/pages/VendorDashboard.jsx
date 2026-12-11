@@ -1906,7 +1906,7 @@ export default function VendorDashboard() {
   }, [nextThreeMonths, calendarMap]);
 
   if (profileLoading) {
-    return <div className="vd-loading">Loading your vendor dashboard...</div>;
+    return null;
   }
 
   if (profileError) {
