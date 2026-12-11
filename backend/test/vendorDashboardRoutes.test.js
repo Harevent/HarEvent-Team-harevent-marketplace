@@ -108,6 +108,7 @@ function mockDashboardDatabase(t, vendorDocument, subscription = null) {
     lean: async () => ({
       businessName: "Example Events",
       serviceCategory: "Photography",
+      primaryCategoryId: "507f1f77bcf86cd799439015",
       city: "Mumbai",
       serviceCities: ["Mumbai"],
       status: "pending",

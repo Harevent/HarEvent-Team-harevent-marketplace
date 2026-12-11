@@ -14,6 +14,50 @@ const E164_PHONE_PATTERN = /^\+[1-9]\d{1,14}$/;
 const LOGIN_CHALLENGE_DURATION_MS = 5 * 60 * 1000;
 const PASSWORD_RESET_AUTH_MAX_AGE_SECONDS = 10 * 60;
 
+// GET CURRENT AUTHENTICATED ACCOUNT
+// GET /api/auth/me
+router.get("/me", verifyFirebaseToken, async (req, res, next) => {
+  try {
+    const { firebaseUid } = req.firebaseUser;
+
+    const user = await User.findOne({ firebaseUid }).select(
+      "_id fullName email phoneNumber role accountStatus",
+    );
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        isRegistered: false,
+        message: "Harevent account not found. Please complete registration.",
+      });
+    }
+
+    // Retrieve vendor onboarding status when applicable.
+    const onboarding =
+      user.role === "vendor"
+        ? await VendorOnboarding.findOne({
+            userId: user._id,
+          }).select("status")
+        : null;
+
+    return res.status(200).json({
+      success: true,
+      isRegistered: true,
+      user: {
+        userId: user._id,
+        fullName: user.fullName,
+        email: user.email,
+        phoneNumber: user.phoneNumber,
+        role: user.role,
+        accountStatus: user.accountStatus,
+        onboardingStatus: onboarding?.status || null,
+      },
+    });
+  } catch (error) {
+    return next(error);
+  }
+});
+
 // Existing registration verification endpoint — preserved.
 router.post("/verify", verifyFirebaseToken, async (req, res, next) => {
   try {
