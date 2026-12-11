@@ -10,7 +10,7 @@ import { Link } from "react-router-dom";
 import { motion } from "motion/react";
 import SectionImage from "./SectionImage";
 
-const MotionLink = motion(Link);
+const MotionLink = motion.create(Link);
 
 const articles = [
   {

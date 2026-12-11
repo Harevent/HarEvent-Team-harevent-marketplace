@@ -405,9 +405,32 @@ async function updateOnboardingServices(req, res, next) {
     // Remove duplicate selected IDs.
     const uniqueIds = [...new Set(serviceIds.map(String))];
 
+    // Resolve the primary category for older onboarding records.
+    let primaryCategoryId = onboarding.primaryCategoryId;
+
+    if (!primaryCategoryId) {
+      const primaryCategory = await Category.findOne({
+        name: onboarding.serviceCategory,
+        parentId: null,
+        isActive: true,
+      }).select("_id");
+
+      if (!primaryCategory) {
+        return res.status(400).json({
+          success: false,
+          message: "Primary vendor category could not be found.",
+        });
+      }
+
+      primaryCategoryId = primaryCategory._id;
+
+      // Persist the resolved category ID for future requests.
+      onboarding.primaryCategoryId = primaryCategoryId;
+    }
+
     // Fetch ALL active catalog services for this vendor's category.
     const availableServices = await VendorService.find({
-      categoryId: onboarding.primaryCategoryId,
+      categoryId: primaryCategoryId,
       isActive: true,
     })
       .sort({ sortOrder: 1, name: 1 })

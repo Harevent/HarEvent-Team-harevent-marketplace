@@ -679,8 +679,6 @@ export default function VendorDashboard() {
         }
 
         const profile = response.data.profile;
-        console.log("DASHBOARD PROFILE:", profile);
-        console.log("ONBOARDING DETAILS:", response.data.onboarding);
         const backendDocuments = profile.documents || {};
         // Determine if the vendor is in onboarding mode (no vendor profile yet)
         const onboarding = response.data.onboarding;
@@ -752,6 +750,7 @@ export default function VendorDashboard() {
             if (!isMounted) return;
 
             const availableServices = servicesResponse.data || [];
+
             const savedServices = onboarding.services || [];
 
             const savedServicesMap = new Map(
