@@ -336,13 +336,76 @@ export const getCurrentAccount = async () => {
     method: "GET",
   });
 };
+
+/**
+ * Get the services available to the logged-in vendor
+ * and the services they have already selected.
+ *
+ * GET /api/vendor/dashboard/services
+ */
+export const getMyVendorServices = async () => {
+  return apiRequest("/vendor/dashboard/services", {
+    method: "GET",
+  });
+};
+
+/**
+ * Save the logged-in vendor's selected services.
+ *
+ * PUT /api/vendor/dashboard/services
+ */
+export const updateMyVendorServices = async (
+  serviceIds,
+  customServices = [],
+) => {
+  return apiRequest("/vendor/dashboard/services", {
+    method: "PUT",
+    body: JSON.stringify({
+      serviceIds,
+      customServices,
+    }),
+  });
+};
+
+/**
+ * Get all active VendorService records for an onboarding category.
+ *
+ * GET /api/vendors/onboarding/services/:categoryId
+ */
+export const getOnboardingServices = async (categoryId) => {
+  if (!categoryId) {
+    throw new Error("Category ID is required.");
+  }
+
+  return apiRequest(
+    `/vendors/onboarding/services/${encodeURIComponent(categoryId)}`,
+    {
+      method: "GET",
+    },
+  );
+};
+
+/**
+ * Save selected VendorService IDs during onboarding.
+ *
+ * PUT /api/vendors/me/onboarding/services
+ */
+export const updateOnboardingServices = async (serviceIds) => {
+  return apiRequest("/vendors/me/onboarding/services", {
+    method: "PUT",
+    body: JSON.stringify({
+      serviceIds,
+    }),
+  });
+};
+
 /**
  * Get the logged-in vendor's dashboard data.
  *
  * GET /api/vendor/dashboard
  */
 export const getVendorDashboard = async () => {
-  return apiRequest("/vendors/dashboard", {
+  return apiRequest("/vendor/dashboard", {
     method: "GET",
   });
 };

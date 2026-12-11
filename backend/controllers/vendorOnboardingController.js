@@ -4,6 +4,7 @@ const bcrypt = require("bcryptjs");
 const User = require("../models/User");
 const VendorOnboarding = require("../models/VendorOnboarding");
 const Category = require("../models/Category");
+const VendorService = require("../models/VendorService");
 async function registerVendorOnboarding(req, res, next) {
   const {
     fullName,
@@ -68,19 +69,14 @@ async function registerVendorOnboarding(req, res, next) {
   let session;
 
   try {
-    // Validate the primary category ID
+    // Validate the selected primary vendor category.
     if (
       typeof primaryCategoryId !== "string" ||
-      !/^[0-9a-fA-F]{24}$/.test(primaryCategoryId) ||
-      !Array.isArray(subcategoryIds) ||
-      subcategoryIds.length === 0 ||
-      subcategoryIds.some(
-        (id) => typeof id !== "string" || !/^[0-9a-fA-F]{24}$/.test(id),
-      )
+      !mongoose.isValidObjectId(primaryCategoryId)
     ) {
       return res.status(400).json({
         success: false,
-        message: "Please select a valid category and at least one service.",
+        message: "Please select a valid service category.",
       });
     }
 
@@ -97,20 +93,70 @@ async function registerVendorOnboarding(req, res, next) {
       });
     }
 
-    const uniqueSubcategoryIds = [...new Set(subcategoryIds)];
+    // Ensure the category name matches the selected category ID.
+
+    // Validate registration subcategories from the Category collection.
+    if (
+      !Array.isArray(subcategoryIds) ||
+      subcategoryIds.length === 0 ||
+      subcategoryIds.some((id) => !mongoose.isValidObjectId(id))
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Please select at least one valid service.",
+      });
+    }
+
+    const uniqueSubcategoryIds = [
+      ...new Set(subcategoryIds.map((id) => id.toString())),
+    ];
 
     const selectedSubcategories = await Category.find({
       _id: { $in: uniqueSubcategoryIds },
-      parentId: primaryCategoryId,
+      parentId: primaryCategory._id,
       isActive: true,
     });
 
     if (selectedSubcategories.length !== uniqueSubcategoryIds.length) {
       return res.status(400).json({
         success: false,
-        message: "One or more selected services are invalid.",
+        message:
+          "One or more selected services do not belong to this category.",
       });
     }
+
+    if (
+      primaryCategory.name.trim().toLowerCase() !==
+      serviceCategory.trim().toLowerCase()
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Service category does not match the selected category ID.",
+      });
+    }
+
+    // Fetch all active VendorService records for this category.
+    const availableServices = await VendorService.find({
+      categoryId: primaryCategory._id,
+      isActive: true,
+    })
+      .sort({ sortOrder: 1, name: 1 })
+      .lean();
+
+    if (availableServices.length < 2) {
+      return res.status(400).json({
+        success: false,
+        message: "At least two active services are required for this category.",
+      });
+    }
+
+    // Automatically select the first two services.
+    const defaultServices = availableServices.map((service, index) => ({
+      id: service._id.toString(),
+      name: service.name,
+      showOnCustomerPage: index < 2,
+      isCustom: false,
+    }));
     const existingUser = await User.findOne({
       $or: [{ firebaseUid }, { phoneNumber }, { email: email.toLowerCase() }],
     }).select("_id role");
@@ -156,8 +202,15 @@ async function registerVendorOnboarding(req, res, next) {
             userId: user._id,
             businessName: businessName.trim(),
             serviceCategory: serviceCategory.trim(),
+
             primaryCategoryId: primaryCategory._id,
+
+            // Registration selections from Category collection
             subcategoryIds: selectedSubcategories.map((item) => item._id),
+
+            // All active VendorService records.
+            // First two are selected by default.
+            services: defaultServices,
 
             services: selectedSubcategories.map((item) => ({
               id: item._id.toString(),
@@ -275,4 +328,130 @@ async function submitVendorOnboarding(req, res, next) {
   }
 }
 
-module.exports = { registerVendorOnboarding, submitVendorOnboarding };
+async function getOnboardingServices(req, res, next) {
+  try {
+    const { categoryId } = req.params;
+
+    if (!mongoose.isValidObjectId(categoryId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid category ID.",
+      });
+    }
+
+    const category = await Category.findOne({
+      _id: categoryId,
+      parentId: null,
+      isActive: true,
+    }).select("_id name");
+
+    if (!category) {
+      return res.status(404).json({
+        success: false,
+        message: "Category not found.",
+      });
+    }
+
+    const services = await VendorService.find({
+      categoryId: category._id,
+      isActive: true,
+    })
+      .sort({ sortOrder: 1, name: 1 })
+      .select("_id name description sortOrder")
+      .lean();
+
+    return res.status(200).json({
+      success: true,
+      category: category.name,
+      data: services,
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+async function updateOnboardingServices(req, res, next) {
+  try {
+    const { serviceIds } = req.body;
+
+    if (
+      !Array.isArray(serviceIds) ||
+      serviceIds.some((id) => !mongoose.isValidObjectId(id))
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide valid service IDs.",
+      });
+    }
+
+    const onboarding = await VendorOnboarding.findOne({
+      userId: req.user.userId,
+    });
+
+    if (!onboarding) {
+      return res.status(404).json({
+        success: false,
+        message: "Vendor onboarding profile not found.",
+      });
+    }
+
+    if (!["draft", "rejected"].includes(onboarding.status)) {
+      return res.status(400).json({
+        success: false,
+        message: "Services cannot be changed after submission.",
+      });
+    }
+
+    // Remove duplicate selected IDs.
+    const uniqueIds = [...new Set(serviceIds.map(String))];
+
+    // Fetch ALL active catalog services for this vendor's category.
+    const availableServices = await VendorService.find({
+      categoryId: onboarding.primaryCategoryId,
+      isActive: true,
+    })
+      .sort({ sortOrder: 1, name: 1 })
+      .lean();
+
+    // Ensure every selected ID belongs to this category.
+    const availableIds = new Set(
+      availableServices.map((service) => service._id.toString()),
+    );
+
+    const invalidIds = uniqueIds.filter((id) => !availableIds.has(id));
+
+    if (invalidIds.length > 0) {
+      return res.status(400).json({
+        success: false,
+        message: "One or more selected services are invalid.",
+      });
+    }
+
+    const selectedIds = new Set(uniqueIds);
+
+    // Save every active service with its selection status.
+    onboarding.services = availableServices.map((service) => ({
+      id: service._id.toString(),
+      name: service.name,
+      showOnCustomerPage: selectedIds.has(service._id.toString()),
+      isCustom: false,
+    }));
+
+    await onboarding.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Onboarding services updated successfully.",
+      data: onboarding.services,
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+module.exports = {
+  registerVendorOnboarding,
+  submitVendorOnboarding,
+  updateOnboardingServices,
+  getOnboardingServices,
+};

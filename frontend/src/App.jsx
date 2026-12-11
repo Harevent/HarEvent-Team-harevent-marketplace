@@ -43,6 +43,24 @@ function VendorProfileRoute() {
   return <VendorProfile key={vendorId} />;
 }
 
+function VendorDashboardRoute({ isIntroFinished }) {
+  const [showEntryAnimation, setShowEntryAnimation] = useState(
+    () => isIntroFinished,
+  );
+
+  const handleAnimationFinish = useCallback(() => {
+    setShowEntryAnimation(false);
+  }, []);
+
+  return (
+    <>
+      <VendorDashboard />
+
+      {showEntryAnimation && <MainAnimation onFinish={handleAnimationFinish} />}
+    </>
+  );
+}
+
 const eventPageRouteAliases = {
   "ceremony-baby-shower": "naming-ceremony-baby-shower",
 };
@@ -120,7 +138,6 @@ function App() {
 
   const handleChecklistVisibilityChange = useCallback((isOpen) => {
     setIsChecklistOpen(isOpen);
-    if (isOpen) setIsChatbotOpen(false);
   }, []);
   const handleIntroFinished = useCallback(() => {
     setIsIntroFinished(true);
@@ -269,7 +286,9 @@ function App() {
               <Route path="/my-profile" element={<MyProfile />} />
               <Route
                 path="/vendor-dashboard/:tab?"
-                element={<VendorDashboard />}
+                element={
+                  <VendorDashboardRoute isIntroFinished={isIntroFinished} />
+                }
               />
 
               <Route path="/signup" element={<Signup />} />
@@ -278,11 +297,7 @@ function App() {
                 path="/join-as-vendor"
                 element={<Navigate to="/signup?form=vendor" replace />}
               />
-              <Route path="/vendor-dashboard" element={<VendorDashboard />} />
-              <Route
-                path="/vendor"
-                element={<Navigate to="/vendor-dashboard" replace />}
-              />
+
               <Route path="/search" element={<Search />} />
               <Route
                 path="/verify-email-reset"

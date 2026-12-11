@@ -820,8 +820,11 @@ function Signup({ vendorMode: initialVendorMode = false }) {
                         value={phone}
                         maxLength={10}
                         onChange={(event) => {
-                          const value = event.target.value;
-                          setPhone(digitsOnly(event.target.value).slice(0, 10));
+                          const value = event.target.value
+                            .replace(/\D/g, "")
+                            .slice(0, 10);
+
+                          setPhone(value);
                           setErrors((current) => ({ ...current, phone: "" }));
                         }}
                         placeholder="Enter 10-digit number"
@@ -923,7 +926,7 @@ function Signup({ vendorMode: initialVendorMode = false }) {
 
                         {/* Service Category */}
                         {/* City */}
-                        <div>
+                        <div className="relative z-[60]">
                           <label className="mb-1 block text-[11px] font-semibold text-[#493640]">
                             City <span className="text-red-500">*</span>
                           </label>
@@ -971,7 +974,7 @@ function Signup({ vendorMode: initialVendorMode = false }) {
                             <div
                               role="listbox"
                               aria-label="City suggestions"
-                              className="signup-city-list absolute left-0 right-0 top-full z-40 mt-1 max-h-40 overflow-y-auto rounded-lg border border-[#F1DDE5] bg-white py-1 shadow-[0_12px_30px_rgba(55,25,40,0.18)]"
+                              className="signup-city-list absolute left-0 right-0 top-full z-[70] mt-1 max-h-48 overflow-y-auto rounded-lg border border-[#F1DDE5] bg-white py-1 shadow-[0_12px_30px_rgba(55,25,40,0.18)]"
                               style={{
                                 scrollbarWidth: "none",
                                 msOverflowStyle: "none",

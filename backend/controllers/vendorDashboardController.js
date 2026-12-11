@@ -1,6 +1,7 @@
 const User = require("../models/User");
 const Vendor = require("../models/Vendor");
 const VendorOnboarding = require("../models/VendorOnboarding");
+const Category = require("../models/Category");
 const Enquiry = require("../models/Enquiry");
 const VendorSubscription = require("../models/VendorSubscription");
 
@@ -29,6 +30,18 @@ async function getVendorDashboard(req, res, next) {
           }).lean()
         : Promise.resolve(null),
     ]);
+    // Support older onboarding records without primaryCategoryId.
+    if (onboarding && !onboarding.primaryCategoryId) {
+      const primaryCategory = await Category.findOne({
+        name: onboarding.serviceCategory,
+        parentId: null,
+        isActive: true,
+      })
+        .select("_id")
+        .lean();
+
+      onboarding.primaryCategoryId = primaryCategory?._id?.toString() || null;
+    }
 
     if (!user || !onboarding) {
       return res.status(404).json({

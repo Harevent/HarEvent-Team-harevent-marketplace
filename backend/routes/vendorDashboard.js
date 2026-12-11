@@ -1,20 +1,19 @@
 const express = require("express");
 
-const {
-  verifyFirebaseToken,
-} = require("../middleware/firebaseAuth");
+const { verifyFirebaseToken } = require("../middleware/firebaseAuth");
 
-const {
-  requireAuth,
-} = require("../middleware/requireAuth");
+const { requireAuth } = require("../middleware/requireAuth");
 
-const {
-  requireRole,
-} = require("../middleware/requireRole");
+const { requireRole } = require("../middleware/requireRole");
 
 const {
   getVendorDashboard,
 } = require("../controllers/vendorDashboardController");
+
+const {
+  getMyVendorServices,
+  updateMyVendorServices,
+} = require("../controllers/vendorServiceController");
 
 const router = express.Router();
 
@@ -26,6 +25,22 @@ router.get(
   requireAuth,
   requireRole("vendor"),
   getVendorDashboard,
+);
+// Vendor service management
+router.get(
+  "/services",
+  verifyFirebaseToken,
+  requireAuth,
+  requireRole("vendor"),
+  getMyVendorServices,
+);
+
+router.put(
+  "/services",
+  verifyFirebaseToken,
+  requireAuth,
+  requireRole("vendor"),
+  updateMyVendorServices,
 );
 
 module.exports = router;

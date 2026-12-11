@@ -143,6 +143,38 @@ const vendorSchema = new mongoose.Schema(
         },
       ],
     },
+
+    selectedVendorServiceIds: {
+      type: [
+        {
+          type: mongoose.Schema.Types.ObjectId,
+          ref: "VendorService",
+        },
+      ],
+      default: [],
+      validate: {
+        validator: containsUniqueObjectIds,
+        message: "Selected vendor service IDs must not contain duplicates",
+      },
+    },
+    customServices: {
+      type: [
+        {
+          _id: false,
+          name: {
+            type: String,
+            required: true,
+            trim: true,
+            minlength: 3,
+          },
+          showOnCustomerPage: {
+            type: Boolean,
+            default: true,
+          },
+        },
+      ],
+      default: [],
+    },
     eventTypeIds: {
       type: [
         {

@@ -59,6 +59,11 @@ import {
   submitVendorProfileChange,
   getVendorProfileChangeStatus,
   uploadVendorDocument,
+  getVendorCategories,
+  getOnboardingServices,
+  updateOnboardingServices,
+  getMyVendorServices,
+  updateMyVendorServices,
 } from "../services/api";
 import {
   getAllIndianStates,
@@ -650,6 +655,12 @@ export default function VendorDashboard() {
   //upload state
   const [uploadingDocument, setUploadingDocument] = useState(null);
 
+  // Primary vendor categories fetched from MongoDB
+  const [vendorCategories, setVendorCategories] = useState([]);
+  const [categoriesLoading, setCategoriesLoading] = useState(true);
+
+  const [isOnboarding, setIsOnboarding] = useState(false);
+
   // Load vendor profile from backend
   useEffect(() => {
     let isMounted = true;
@@ -668,62 +679,145 @@ export default function VendorDashboard() {
         }
 
         const profile = response.data.profile;
+        console.log("DASHBOARD PROFILE:", profile);
+        console.log("ONBOARDING DETAILS:", response.data.onboarding);
         const backendDocuments = profile.documents || {};
+        // Determine if the vendor is in onboarding mode (no vendor profile yet)
+        const onboarding = response.data.onboarding;
 
-        const backendServices = response.data.onboarding?.services || [];
+        const onboardingMode = !response.data.vendor && Boolean(onboarding);
 
-        setServices(
-          backendServices.map((service) => ({
-            id: service.id,
-            name: service.name,
-            showOnCustomerPage: service.showOnCustomerPage ?? true,
-            isCustom: service.isCustom ?? false,
-          })),
-        );
+        setIsOnboarding(onboardingMode);
 
-        setDocuments(
-          INITIAL_DOCUMENTS.map((doc) => {
-            const uploadedDoc = backendDocuments[doc.documentType];
-
-            return {
-              ...doc,
-              fileName: uploadedDoc?.isUploaded
-                ? uploadedDoc.originalName || ""
-                : "",
-              status: uploadedDoc?.isUploaded
-                ? "Uploaded"
-                : doc.mandatory
-                  ? "Required"
-                  : "Optional",
-            };
-          }),
-        );
-
-        if (!isMounted) return;
+        // Populate Account & Business Details from backend data.
+        const contactDigits = String(profile.contactNumber || "")
+          .replace(/\D/g, "")
+          .slice(-10);
 
         setAccount((prev) => ({
           ...prev,
+
+          // Basic business details
           businessName: profile.businessName || "",
           ownerName: profile.ownerName || "",
           category: profile.category || "",
-          mobile: profile.contactNumber || "",
-          whatsapp: profile.whatsapp || profile.contactNumber || "",
+
+          // Contact details
+          mobile: contactDigits,
+          whatsapp: String(profile.whatsapp || contactDigits)
+            .replace(/\D/g, "")
+            .slice(-10),
           email: profile.contactEmail || "",
-          addressCity: profile.city || profile.district || "",
+
+          // Location details
+          addressCity: profile.city || "",
           district: profile.district || "",
           state: profile.state || "",
-          cities: profile.serviceCities?.length
+          cities: Array.isArray(profile.serviceCities)
             ? profile.serviceCities
-            : profile.city
-              ? [profile.city]
-              : [],
+            : [],
+
+          // Onboarding information
+          profilePhoto: onboarding?.profilePhoto?.secureUrl || "",
+          typicalResponseTime:
+            onboarding?.typicalResponseTime || "Within 6 hours",
+
+          // Fields not yet supplied by the backend
+          addressLine: profile.addressLine || "",
+          pincode: profile.pincode || "",
           startingPrice: profile.startingPrice ?? "",
           experienceYears: profile.experienceYears ?? "",
           description: profile.description || "",
+
+          // Optional contact channels
+          website: profile.website || "",
+          instagram: profile.instagram || "",
+          facebook: profile.facebook || "",
         }));
-      } catch (error) {
-        if (isMounted) {
-          setProfileError(error.message || "Failed to load vendor profile.");
+
+        // Load services according to the vendor's approval stage.
+        try {
+          let loadedServices = [];
+
+          if (onboardingMode) {
+            // Before approval: load the VendorService catalog.
+            const servicesResponse = await getOnboardingServices(
+              onboarding.primaryCategoryId,
+            );
+
+            if (!servicesResponse?.success) {
+              throw new Error("Unable to load onboarding services.");
+            }
+
+            if (!isMounted) return;
+
+            const availableServices = servicesResponse.data || [];
+            const savedServices = onboarding.services || [];
+
+            const savedServicesMap = new Map(
+              savedServices.map((service) => [
+                String(service.id),
+                service.showOnCustomerPage,
+              ]),
+            );
+
+            loadedServices = availableServices.map((service, index) => ({
+              id: String(service._id),
+              name: service.name,
+              showOnCustomerPage: savedServicesMap.has(String(service._id))
+                ? savedServicesMap.get(String(service._id))
+                : index < 2,
+              isCustom: false,
+            }));
+          } else {
+            // After approval: use the existing Vendor services API.
+            const servicesResponse = await getMyVendorServices();
+
+            if (!servicesResponse?.success) {
+              throw new Error("Unable to load vendor services.");
+            }
+
+            if (!isMounted) return;
+
+            const availableServices = servicesResponse.data?.services || [];
+
+            const selectedIds = new Set(
+              (servicesResponse.data?.selectedVendorServiceIds || []).map(
+                (id) => String(id),
+              ),
+            );
+
+            const customServices = servicesResponse.data?.customServices || [];
+
+            loadedServices = [
+              ...availableServices.map((service) => ({
+                id: service._id,
+                name: service.name,
+                showOnCustomerPage: selectedIds.has(String(service._id)),
+                isCustom: false,
+              })),
+
+              ...customServices.map((service, index) => {
+                const name =
+                  typeof service === "string" ? service : service.name;
+
+                return {
+                  id: `custom-${index}-${name}`,
+                  name,
+                  showOnCustomerPage:
+                    typeof service === "string"
+                      ? true
+                      : service.showOnCustomerPage,
+                  isCustom: true,
+                };
+              }),
+            ];
+          }
+
+          servicesRef.current = loadedServices;
+          setServices(loadedServices);
+        } catch (serviceError) {
+          console.error("Failed to load vendor services:", serviceError);
         }
       } finally {
         if (isMounted) {
@@ -733,6 +827,39 @@ export default function VendorDashboard() {
     };
 
     loadVendorDashboard();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  // Load the same primary categories used in Vendor Onboarding
+  useEffect(() => {
+    let isMounted = true;
+
+    const loadVendorCategories = async () => {
+      try {
+        setCategoriesLoading(true);
+
+        const response = await getVendorCategories();
+
+        if (isMounted) {
+          setVendorCategories(response?.data || []);
+        }
+      } catch (error) {
+        console.error("Failed to load vendor categories:", error);
+
+        if (isMounted) {
+          setVendorCategories([]);
+        }
+      } finally {
+        if (isMounted) {
+          setCategoriesLoading(false);
+        }
+      }
+    };
+
+    loadVendorCategories();
 
     return () => {
       isMounted = false;
@@ -878,6 +1005,11 @@ export default function VendorDashboard() {
   const [services, setServices] = useState([]);
   const [customServiceName, setCustomServiceName] = useState("");
   const [serviceError, setServiceError] = useState("");
+  const [servicesSaving, setServicesSaving] = useState(false);
+  // Keep the latest service state and serialize automatic saves.
+  const servicesRef = useRef([]);
+  const servicesSaveQueueRef = useRef(Promise.resolve());
+  const servicesSaveVersionRef = useRef(0);
 
   // Account Manage — Packages (Package Name, Price, Inclusions, Edit, Delete, Publish)
   const [packages, setPackages] = useState(INITIAL_PACKAGES);
@@ -1313,40 +1445,118 @@ export default function VendorDashboard() {
     setReplyError("");
     setToast("Response sent and logged to inquiry.");
   }
+  async function saveVendorServices(nextServices) {
+    // Update UI immediately.
+    servicesRef.current = nextServices;
+    setServices(nextServices);
 
-  function handleToggleService(id) {
-    setServices((prev) =>
-      prev.map((srv) =>
-        srv.id === id
-          ? { ...srv, showOnCustomerPage: !srv.showOnCustomerPage }
-          : srv,
-      ),
-    );
+    const saveVersion = ++servicesSaveVersionRef.current;
+
+    setServicesSaving(true);
+    setServiceError("");
+
+    const serviceIds = nextServices
+      .filter((service) => !service.isCustom && service.showOnCustomerPage)
+      .map((service) => service.id);
+
+    const customServices = nextServices
+      .filter((service) => service.isCustom)
+      .map((service) => ({
+        name: service.name,
+        showOnCustomerPage: service.showOnCustomerPage,
+      }));
+
+    const saveRequest = servicesSaveQueueRef.current
+      .catch(() => {})
+      .then(async () => {
+        // Skip outdated requests that haven't started yet.
+        if (saveVersion !== servicesSaveVersionRef.current) return;
+
+        const response = isOnboarding
+          ? await updateOnboardingServices(serviceIds)
+          : await updateMyVendorServices(serviceIds, customServices);
+
+        if (response?.success === false) {
+          throw new Error(response.message || "Failed to save services.");
+        }
+      });
+
+    servicesSaveQueueRef.current = saveRequest;
+
+    try {
+      await saveRequest;
+    } catch (error) {
+      if (saveVersion === servicesSaveVersionRef.current) {
+        setServiceError(error.message || "Failed to update services.");
+        setToast("Unable to save service changes.");
+      }
+    } finally {
+      if (saveVersion === servicesSaveVersionRef.current) {
+        setServicesSaving(false);
+      }
+    }
   }
 
-  function handleAddCustomService(event) {
+  async function handleToggleService(id) {
+    const currentServices = servicesRef.current;
+
+    const updatedServices = currentServices.map((service) =>
+      service.id === id
+        ? {
+            ...service,
+            showOnCustomerPage: !service.showOnCustomerPage,
+          }
+        : service,
+    );
+
+    await saveVendorServices(updatedServices);
+  }
+
+  async function handleAddCustomService(event) {
     event.preventDefault();
+
     const cleaned = customServiceName.trim();
+
     if (cleaned.length < 3) {
       setServiceError("Service name must be at least 3 characters.");
       return;
     }
-    if (services.some((s) => s.name.toLowerCase() === cleaned.toLowerCase())) {
+
+    const currentServices = servicesRef.current;
+
+    if (
+      currentServices.some(
+        (service) => service.name.toLowerCase() === cleaned.toLowerCase(),
+      )
+    ) {
       setServiceError("This service is already in your list.");
       return;
     }
-    setServices((prev) => [
-      ...prev,
+
+    const updatedServices = [
+      ...currentServices,
       {
         id: `srv-${Date.now()}`,
         name: cleaned,
         showOnCustomerPage: true,
         isCustom: true,
       },
-    ]);
+    ];
+
     setCustomServiceName("");
     setServiceError("");
-    setToast("Service added and enabled for customer pages.");
+
+    await saveVendorServices(updatedServices);
+  }
+
+  async function handleRemoveCustomService(id) {
+    const currentServices = servicesRef.current;
+
+    const updatedServices = currentServices.filter(
+      (service) => service.id !== id,
+    );
+
+    await saveVendorServices(updatedServices);
   }
 
   function handleSavePackage(event) {
@@ -2958,17 +3168,25 @@ export default function VendorDashboard() {
                         <select
                           value={account.category}
                           onChange={(e) =>
-                            setAccount({ ...account, category: e.target.value })
+                            setAccount((prev) => ({
+                              ...prev,
+                              category: e.target.value,
+                            }))
                           }
+                          disabled={categoriesLoading}
                           className="vd-input mt-1.5 h-10 px-3"
                         >
-                          <option>Wedding &amp; Event Decor</option>
-                          <option>Photography &amp; Videography</option>
-                          <option>Venues &amp; Banquets</option>
-                          <option>Catering Services</option>
-                          <option>Makeup &amp; Styling</option>
-                          <option>DJ &amp; Entertainment</option>
-                          <option>Event Planners</option>
+                          <option value="">
+                            {categoriesLoading
+                              ? "Loading categories..."
+                              : "Select Primary Vendor Category"}
+                          </option>
+
+                          {vendorCategories.map((category) => (
+                            <option key={category._id} value={category.name}>
+                              {category.name}
+                            </option>
+                          ))}
                         </select>
                       </label>
 
@@ -3857,9 +4075,7 @@ export default function VendorDashboard() {
                               <button
                                 type="button"
                                 onClick={() =>
-                                  setServices((prev) =>
-                                    prev.filter((item) => item.id !== srv.id),
-                                  )
+                                  handleRemoveCustomService(srv.id)
                                 }
                                 className="rounded p-1.5 text-[#778DA9] hover:text-[#0D1B2A]"
                                 aria-label={`Remove ${srv.name}`}

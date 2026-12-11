@@ -7,6 +7,7 @@
     "test": "node --test",
     "seed:reference": "node scripts/seedReferenceData.js",
     "seed:vendors": "node scripts/seedVendorData.js",
+    "seed:vendor-services": "node scripts/seedVendorServices.js",
     "dev": "nodemon server.js",
     "start": "node server.js"
   },

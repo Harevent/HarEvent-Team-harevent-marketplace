@@ -17,6 +17,8 @@ const {
 const {
   registerVendorOnboarding,
   submitVendorOnboarding,
+  getOnboardingServices,
+  updateOnboardingServices,
 } = require("../controllers/vendorOnboardingController");
 
 const {
@@ -39,6 +41,22 @@ const router = express.Router();
 
 //vendor registration onboarding
 router.post("/onboarding", verifyFirebaseToken, registerVendorOnboarding);
+
+// VENDOR ONBOARDING: Get available services for selected category.
+router.get(
+  "/onboarding/services/:categoryId",
+  verifyFirebaseToken,
+  getOnboardingServices,
+);
+
+// VENDOR ONBOARDING: Update selected services before admin approval.
+router.put(
+  "/me/onboarding/services",
+  verifyFirebaseToken,
+  requireAuth,
+  requireRole("vendor"),
+  updateOnboardingServices,
+);
 // VENDOR: Submit onboarding application for admin approval.
 router.post(
   "/me/onboarding/submit",

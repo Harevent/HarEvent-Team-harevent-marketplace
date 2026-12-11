@@ -252,8 +252,8 @@ function ForgotPassword() {
                   className="mb-0.5 block text-[11px] font-semibold text-[#493640]"
                 >
                   {method === "email"
-                    ? "Registered Email Address*"
-                    : "Phone Number*"}
+                    ? "Registered Email Address *"
+                    : "Phone Number *"}
                 </label>
 
                 <div
