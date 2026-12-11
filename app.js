@@ -1,9 +1,10 @@
-
+﻿
 const express = require("express");
 const helmet = require("helmet");
 const cors = require("cors");
 const env = require("./config/env");
 
+// Route imports
 const authRoutes = require("./routes/auth");
 const vendorRoutes = require("./routes/vendors");
 const categoryRoutes = require("./routes/categories");
@@ -12,6 +13,7 @@ const eventTypeRoutes = require("./routes/eventTypes");
 const serviceRoutes = require("./routes/serviceRoutes");
 const enquiryRoutes = require("./routes/enquiries");
 const vendorEnquiryRoutes = require("./routes/vendorEnquiries");
+const vendorBookingRoutes = require("./routes/vendorBookings");
 const vendorDashboardRoutes = require("./routes/vendorDashboard");
 const adminVendorRoutes = require("./routes/adminVendors");
 const subscriptionPlanRoutes = require("./routes/subscriptionPlans");
@@ -80,6 +82,7 @@ app.use("/api/vendor-categories", categoryRoutes);
 app.use("/api/customers", customerRoutes);
 app.use("/api/enquiries", enquiryRoutes);
 app.use("/api/vendor/enquiries", vendorEnquiryRoutes);
+app.use("/api/vendor/bookings", vendorBookingRoutes);
 app.use("/api/vendor/dashboard", vendorDashboardRoutes);
 app.use("/api/admin/vendors", adminVendorRoutes);
 app.use("/api/subscription-plans", subscriptionPlanRoutes);
@@ -138,6 +141,7 @@ function errorHandler(err, req, res, next) {
   });
 }
 
+// Register centralized error handler last
 app.use(errorHandler);
 
 module.exports = app;
