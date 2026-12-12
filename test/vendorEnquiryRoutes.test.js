@@ -376,8 +376,9 @@ test("PATCH /api/vendor/enquiries/:id/status rejects responses over 2000 charact
   }
 });
 
-// 11. Vendors can accept their own pending enquiries.
-test("PATCH /api/vendor/enquiries/:id/status allows a vendor to accept an enquiry", async (t) => {
+
+// 11. Vendors can accept their own pending enquiries with a quotation.
+test("PATCH /api/vendor/enquiries/:id/status allows a vendor to accept an enquiry with a quotation", async (t) => {
   mockVendorAuthentication(t);
 
   const enquiry = {
@@ -386,6 +387,8 @@ test("PATCH /api/vendor/enquiries/:id/status allows a vendor to accept an enquir
     status: "pending",
     statusUpdatedAt: null,
     vendorResponse: "",
+    quotedAmount: undefined,
+    bookingStatus: null,
     save: async () => {},
   };
 
@@ -404,6 +407,7 @@ test("PATCH /api/vendor/enquiries/:id/status allows a vendor to accept an enquir
         },
         body: JSON.stringify({
           status: "accepted",
+          quotedAmount: 25000,
           vendorResponse: "We would be happy to serve your event.",
         }),
       },
@@ -414,11 +418,254 @@ test("PATCH /api/vendor/enquiries/:id/status allows a vendor to accept an enquir
     assert.equal(response.status, 200);
     assert.equal(body.success, true);
     assert.equal(body.data.status, "accepted");
+    assert.equal(body.data.bookingStatus, "awaiting_customer");
+    assert.equal(body.data.quotedAmount, 25000);
     assert.equal(
       body.data.vendorResponse,
       "We would be happy to serve your event.",
     );
     assert.ok(!Number.isNaN(Date.parse(body.data.statusUpdatedAt)));
+  } finally {
+    await closeServer(server);
+  }
+});
+
+const invalidQuotationCases = [
+  {
+    name: "missing quotation",
+    body: { status: "accepted" },
+  },
+  {
+    name: "negative quotation",
+    body: { status: "accepted", quotedAmount: -100 },
+  },
+  {
+    name: "string quotation",
+    body: { status: "accepted", quotedAmount: "25000" },
+  },
+];
+
+for (const testCase of invalidQuotationCases) {
+  test(`PATCH /api/vendor/enquiries/:id/status rejects ${testCase.name}`, async (t) => {
+    mockVendorAuthentication(t);
+
+    const enquiry = {
+      _id: enquiryId,
+      vendorId,
+      status: "pending",
+      statusUpdatedAt: null,
+      vendorResponse: "",
+      quotedAmount: undefined,
+      bookingStatus: null,
+      save: async () => {},
+    };
+
+    t.mock.method(Enquiry, "findOne", async () => enquiry);
+
+    const { server, baseUrl } = await startServer();
+
+    try {
+      const response = await fetch(
+        `${baseUrl}/api/vendor/enquiries/${enquiryId}/status`,
+        {
+          method: "PATCH",
+          headers: {
+            Authorization: "Bearer valid-test-token",
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(testCase.body),
+        },
+      );
+
+      const body = await response.json();
+
+      assert.equal(response.status, 400);
+      assert.equal(body.success, false);
+      assert.equal(enquiry.status, "pending");
+      assert.equal(enquiry.bookingStatus, null);
+      assert.equal(enquiry.quotedAmount, undefined);
+    } finally {
+      await closeServer(server);
+    }
+  });
+}
+
+
+// 15. Vendors can complete their own confirmed bookings.
+test("PATCH /api/vendor/enquiries/:id/complete completes a confirmed booking", async (t) => {
+  mockVendorAuthentication(t);
+
+  let capturedFilter;
+  let capturedUpdate;
+
+  const completedEnquiry = {
+    _id: enquiryId,
+    vendorId,
+    status: "accepted",
+    bookingStatus: "completed",
+  };
+
+  t.mock.method(Enquiry, "findOneAndUpdate", (filter, update) => {
+    capturedFilter = filter;
+    capturedUpdate = update;
+
+    return Promise.resolve(completedEnquiry);
+  });
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/vendor/enquiries/${enquiryId}/complete`,
+      {
+        method: "PATCH",
+        headers: {
+          Authorization: "Bearer valid-test-token",
+        },
+      },
+    );
+
+    const body = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.equal(body.success, true);
+    assert.equal(body.data.bookingStatus, "completed");
+
+    assert.equal(String(capturedFilter._id), enquiryId);
+    assert.equal(String(capturedFilter.vendorId), vendorId);
+    assert.equal(capturedFilter.status, "accepted");
+    assert.equal(capturedFilter.bookingStatus, "confirmed");
+
+    assert.equal(capturedUpdate.$set.bookingStatus, "completed");
+    assert.ok(capturedUpdate.$set.completedAt instanceof Date);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+// 16. Invalid enquiry IDs cannot be completed.
+test("PATCH /api/vendor/enquiries/:id/complete returns 400 for an invalid ID", async (t) => {
+  mockVendorAuthentication(t);
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/vendor/enquiries/invalid-id/complete`,
+      {
+        method: "PATCH",
+        headers: {
+          Authorization: "Bearer valid-test-token",
+        },
+      },
+    );
+
+    const body = await response.json();
+
+    assert.equal(response.status, 400);
+    assert.equal(body.success, false);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+// 17. Vendors cannot complete another vendor's booking.
+test("PATCH /api/vendor/enquiries/:id/complete returns 404 for another vendor's enquiry", async (t) => {
+  mockVendorAuthentication(t);
+
+  t.mock.method(Enquiry, "findOneAndUpdate", async () => null);
+
+  t.mock.method(Enquiry, "findOne", () => ({
+    select: async () => null,
+  }));
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/vendor/enquiries/${enquiryId}/complete`,
+      {
+        method: "PATCH",
+        headers: {
+          Authorization: "Bearer valid-test-token",
+        },
+      },
+    );
+
+    const body = await response.json();
+
+    assert.equal(response.status, 404);
+    assert.equal(body.success, false);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+// 18. Vendors cannot complete a booking that the customer has not confirmed.
+test("PATCH /api/vendor/enquiries/:id/complete returns 409 for an unconfirmed booking", async (t) => {
+  mockVendorAuthentication(t);
+
+  t.mock.method(Enquiry, "findOneAndUpdate", async () => null);
+
+  t.mock.method(Enquiry, "findOne", () => ({
+    select: async () => ({
+      status: "accepted",
+      bookingStatus: "awaiting_customer",
+    }),
+  }));
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/vendor/enquiries/${enquiryId}/complete`,
+      {
+        method: "PATCH",
+        headers: {
+          Authorization: "Bearer valid-test-token",
+        },
+      },
+    );
+
+    const body = await response.json();
+
+    assert.equal(response.status, 409);
+    assert.equal(body.success, false);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+// 19. Vendors cannot complete an already completed booking again.
+test("PATCH /api/vendor/enquiries/:id/complete returns 409 for an already completed booking", async (t) => {
+  mockVendorAuthentication(t);
+
+  t.mock.method(Enquiry, "findOneAndUpdate", async () => null);
+
+  t.mock.method(Enquiry, "findOne", () => ({
+    select: async () => ({
+      status: "accepted",
+      bookingStatus: "completed",
+    }),
+  }));
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/vendor/enquiries/${enquiryId}/complete`,
+      {
+        method: "PATCH",
+        headers: {
+          Authorization: "Bearer valid-test-token",
+        },
+      },
+    );
+
+    const body = await response.json();
+
+    assert.equal(response.status, 409);
+    assert.equal(body.success, false);
   } finally {
     await closeServer(server);
   }

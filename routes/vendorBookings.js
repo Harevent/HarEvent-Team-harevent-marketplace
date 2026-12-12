@@ -1,3 +1,4 @@
+
 const express = require("express");
 
 const { verifyFirebaseToken } = require("../middleware/firebaseAuth");
@@ -9,15 +10,16 @@ const {
 const {
   createVendorBooking,
   getVendorBookings,
+  deleteVendorBooking,
 } = require("../controllers/vendorBookingController");
 
 const router = express.Router();
 
-// All booking routes require an authenticated, approved vendor.
+// All blocked-date routes require an authenticated, approved vendor.
 router.use(
   verifyFirebaseToken,
   requireAuth,
-  requireApprovedVendor
+  requireApprovedVendor,
 );
 
 // POST /api/vendor/bookings
@@ -25,5 +27,8 @@ router.post("/", createVendorBooking);
 
 // GET /api/vendor/bookings
 router.get("/", getVendorBookings);
+
+// DELETE /api/vendor/bookings/:id
+router.delete("/:id", deleteVendorBooking);
 
 module.exports = router;

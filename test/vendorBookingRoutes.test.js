@@ -250,3 +250,115 @@ test("GET /api/vendor/bookings returns only the authenticated vendor's bookings"
     await closeServer(server);
   }
 });
+
+
+// 7. Approved vendor can delete their own blocked date.
+test("DELETE /api/vendor/bookings/:id removes the vendor's own blocked date", async (t) => {
+  mockVendorAuthentication(t);
+
+  let capturedFilter;
+
+  const deletedBooking = {
+    _id: bookingId,
+    vendorId,
+    bookedDate: new Date("2026-12-20T00:00:00.000Z"),
+  };
+
+  t.mock.method(VendorBooking, "findOneAndDelete", async (filter) => {
+    capturedFilter = filter;
+    return deletedBooking;
+  });
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/vendor/bookings/${bookingId}`,
+      {
+        method: "DELETE",
+        headers: {
+          Authorization: "Bearer valid-test-token",
+        },
+      },
+    );
+
+    const body = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.equal(body.success, true);
+    assert.equal(body.message, "Blocked date removed successfully.");
+
+    assert.deepEqual(capturedFilter, {
+      _id: bookingId,
+      vendorId,
+    });
+  } finally {
+    await closeServer(server);
+  }
+});
+
+// 8. Invalid MongoDB ID is rejected.
+test("DELETE /api/vendor/bookings/:id returns 400 for an invalid ID", async (t) => {
+  mockVendorAuthentication(t);
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/vendor/bookings/invalid-id`,
+      {
+        method: "DELETE",
+        headers: {
+          Authorization: "Bearer valid-test-token",
+        },
+      },
+    );
+
+    const body = await response.json();
+
+    assert.equal(response.status, 400);
+    assert.equal(body.success, false);
+    assert.equal(body.message, "Invalid blocked date ID.");
+  } finally {
+    await closeServer(server);
+  }
+});
+
+// 9. Vendor cannot delete another vendor's blocked date.
+test("DELETE /api/vendor/bookings/:id returns 404 for another vendor's date", async (t) => {
+  mockVendorAuthentication(t);
+
+  let capturedFilter;
+
+  t.mock.method(VendorBooking, "findOneAndDelete", async (filter) => {
+    capturedFilter = filter;
+    return null;
+  });
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/vendor/bookings/${bookingId}`,
+      {
+        method: "DELETE",
+        headers: {
+          Authorization: "Bearer valid-test-token",
+        },
+      },
+    );
+
+    const body = await response.json();
+
+    assert.equal(response.status, 404);
+    assert.equal(body.success, false);
+    assert.equal(body.message, "Blocked date not found.");
+
+    assert.deepEqual(capturedFilter, {
+      _id: bookingId,
+      vendorId,
+    });
+  } finally {
+    await closeServer(server);
+  }
+});

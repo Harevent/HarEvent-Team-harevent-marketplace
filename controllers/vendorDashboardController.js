@@ -1,3 +1,5 @@
+
+const Booking = require("../models/Booking");
 const Vendor = require("../models/Vendor");
 const Enquiry = require("../models/Enquiry");
 const VendorSubscription = require("../models/VendorSubscription");
@@ -10,11 +12,11 @@ const ENQUIRY_STATUSES = [
   "cancelled",
 ];
 
+// GET /api/vendor/dashboard
 async function getVendorDashboard(req, res, next) {
   try {
     const { userId, vendorId } = req.user;
 
-    // A vendor account may exist before its vendor profile is created.
     if (!vendorId) {
       return res.status(404).json({
         success: false,
@@ -22,7 +24,6 @@ async function getVendorDashboard(req, res, next) {
       });
     }
 
-    // Retrieve only the authenticated vendor's profile.
     const vendor = await Vendor.findOne({
       _id: vendorId,
       userId,
@@ -42,7 +43,6 @@ async function getVendorDashboard(req, res, next) {
       });
     }
 
-    // Retrieve counts belonging exclusively to this vendor.
     const enquiryCounts = await Promise.all(
       ENQUIRY_STATUSES.map((status) =>
         Enquiry.countDocuments({
@@ -64,7 +64,6 @@ async function getVendorDashboard(req, res, next) {
       0,
     );
 
-    // Retrieve the vendor's active subscription, if one exists.
     const subscription = await VendorSubscription.findOne({
       vendorId,
       status: "active",
@@ -91,6 +90,41 @@ async function getVendorDashboard(req, res, next) {
   }
 }
 
+// GET /api/vendor/dashboard/bookings
+// Retrieve actual customer bookings belonging to the authenticated vendor.
+async function getVendorBookingHistory(req, res, next) {
+  try {
+    const vendorId = req.user?.vendorId;
+
+    if (!vendorId) {
+      return res.status(404).json({
+        success: false,
+        message: "Vendor profile not found.",
+      });
+    }
+
+    const bookings = await Booking.find({ vendorId })
+      .select(
+        "bookingNumber customerId customerName customerPhone customerEmail eventTypeId eventDate eventLocation guestCount requiredServices budget quotedAmount finalAmount currency status confirmedAt completedAt cancelledAt createdAt",
+      )
+      .populate("eventTypeId", "name slug")
+      .sort({
+        eventDate: 1,
+        createdAt: -1,
+      })
+      .lean();
+
+    return res.status(200).json({
+      success: true,
+      count: bookings.length,
+      data: bookings,
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
 module.exports = {
   getVendorDashboard,
+  getVendorBookingHistory,
 };
