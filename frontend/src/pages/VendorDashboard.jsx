@@ -46,6 +46,11 @@ import {
   updateOnboardingServices,
   getMyVendorServices,
   updateMyVendorServices,
+  getMyVendorPackages,
+  createMyVendorPackage,
+  updateMyVendorPackage,
+  deleteMyVendorPackage,
+  updateMyVendorPackagePublish,
 } from "../services/api";
 import {
   getAllIndianStates,
@@ -68,7 +73,6 @@ import {
   INITIAL_ENQUIRIES,
   INITIAL_MEDIA,
   INITIAL_NOTIFICATIONS,
-  INITIAL_PACKAGES,
   INITIAL_PACKAGE_FORM,
   INITIAL_PASSWORD_FORM,
   INITIAL_PRIVACY,
@@ -340,6 +344,36 @@ export default function VendorDashboard() {
         } catch (serviceError) {
           console.error("Failed to load vendor services:", serviceError);
         }
+
+        // Load saved packages for the authenticated vendor account.
+        try {
+          setPackagesLoading(true);
+
+          const packageResponse = await getMyVendorPackages();
+
+          if (!isMounted) return;
+
+          if (packageResponse?.success && Array.isArray(packageResponse.data)) {
+            setPackages(
+              packageResponse.data.map((pkg) => ({
+                ...pkg,
+                id: pkg._id || pkg.id,
+              })),
+            );
+          } else {
+            setPackages([]);
+          }
+        } catch (packageError) {
+          console.error("Failed to load vendor packages:", packageError);
+
+          if (isMounted) {
+            setPackages([]);
+          }
+        } finally {
+          if (isMounted) {
+            setPackagesLoading(false);
+          }
+        }
       } finally {
         if (isMounted) {
           setProfileLoading(false);
@@ -533,7 +567,9 @@ export default function VendorDashboard() {
   const servicesSaveVersionRef = useRef(0);
 
   // Account Manage — Packages (Package Name, Price, Inclusions, Edit, Delete, Publish)
-  const [packages, setPackages] = useState(INITIAL_PACKAGES);
+  const [packages, setPackages] = useState([]);
+  const [packagesLoading, setPackagesLoading] = useState(false);
+  const [packagesSaving, setPackagesSaving] = useState(false);
   const [packageForm, setPackageForm] = useState(INITIAL_PACKAGE_FORM);
   const [editingPackageId, setEditingPackageId] = useState(null);
   const [packageErrors, setPackageErrors] = useState({});
@@ -1045,66 +1081,126 @@ export default function VendorDashboard() {
     await saveVendorServices(updatedServices);
   }
 
-  function handleSavePackage(event) {
+  async function handleSavePackage(event) {
     event.preventDefault();
+
     const cleanedName = packageForm.name.trim();
     const numericPrice = Number(digitsOnly(packageForm.price));
+
     const parsedInclusions = packageForm.inclusions
       .split(/[\n,]+/)
       .map((item) => item.trim())
       .filter(Boolean);
 
     const nextErrors = {};
+
     const nameErr = validateRequired(cleanedName, "Package name");
+
     if (nameErr) {
       nextErrors.name = nameErr;
     } else if (cleanedName.length < 3) {
       nextErrors.name = "Package name must be at least 3 characters.";
+    } else if (cleanedName.length > 100) {
+      nextErrors.name = "Package name cannot exceed 100 characters.";
     }
-    if (!packageForm.price || Number.isNaN(numericPrice) || numericPrice <= 0) {
+
+    if (
+      !packageForm.price ||
+      !Number.isFinite(numericPrice) ||
+      numericPrice <= 0
+    ) {
       nextErrors.price = "Enter a valid package price in INR.";
     }
+
     if (!parsedInclusions.length) {
       nextErrors.inclusions = "Add at least one package inclusion item.";
     }
 
     setPackageErrors(nextErrors);
+
     if (hasErrors(nextErrors)) {
       setToast("Please fix the highlighted package fields.");
       return;
     }
 
-    if (editingPackageId) {
-      setPackages((prev) =>
-        prev.map((pkg) =>
-          pkg.id === editingPackageId
-            ? {
-                ...pkg,
-                name: cleanedName,
-                price: numericPrice,
-                inclusions: parsedInclusions,
-              }
-            : pkg,
-        ),
-      );
-      setEditingPackageId(null);
-      setToast("Package updated successfully.");
-    } else {
-      setPackages((prev) => [
-        {
-          id: `pkg-${Date.now()}`,
-          name: cleanedName,
-          price: numericPrice,
-          inclusions: parsedInclusions,
-          published: true,
-        },
-        ...prev,
-      ]);
-      setToast("New package added and published.");
-    }
+    if (packagesSaving) return;
 
-    setPackageForm({ name: "", price: "", inclusions: "" });
-    setPackageErrors({});
+    const packageData = {
+      name: cleanedName,
+      price: numericPrice,
+      inclusions: parsedInclusions,
+    };
+
+    try {
+      setPackagesSaving(true);
+
+      if (editingPackageId) {
+        // Update existing package in MongoDB.
+        const response = await updateMyVendorPackage(
+          editingPackageId,
+          packageData,
+        );
+
+        if (!response?.success) {
+          throw new Error(response?.message || "Unable to update package.");
+        }
+
+        const updatedPackage = response.data;
+
+        setPackages((prev) =>
+          prev.map((pkg) =>
+            pkg.id === editingPackageId
+              ? {
+                  ...pkg,
+                  id: String(updatedPackage.id || updatedPackage._id),
+                  name: updatedPackage.name,
+                  price: updatedPackage.price,
+                  inclusions: updatedPackage.inclusions || [],
+                  published: Boolean(updatedPackage.published),
+                }
+              : pkg,
+          ),
+        );
+
+        setToast("Package updated successfully.");
+      } else {
+        // Create new package in MongoDB.
+        const response = await createMyVendorPackage(packageData);
+
+        if (!response?.success) {
+          throw new Error(response?.message || "Unable to create package.");
+        }
+
+        const createdPackage = response.data;
+
+        setPackages((prev) => [
+          {
+            id: String(createdPackage.id || createdPackage._id),
+            name: createdPackage.name,
+            price: createdPackage.price,
+            inclusions: createdPackage.inclusions || [],
+            published: Boolean(createdPackage.published),
+          },
+          ...prev,
+        ]);
+
+        setToast("Package saved as an unpublished draft.");
+      }
+
+      setPackageForm({
+        name: "",
+        price: "",
+        inclusions: "",
+      });
+
+      setEditingPackageId(null);
+      setPackageErrors({});
+    } catch (error) {
+      console.error("Failed to save package:", error);
+      setToast(error.message || "Unable to save package.");
+    } finally {
+      setPackagesSaving(false);
+    }
   }
 
   function handleEditPackage(pkg) {
@@ -1123,27 +1219,65 @@ export default function VendorDashboard() {
     setPackageErrors({});
   }
 
-  function handleDeletePackage(id) {
-    setPackages((prev) => prev.filter((pkg) => pkg.id !== id));
-    if (editingPackageId === id) {
-      handleCancelEditPackage();
+  async function handleDeletePackage(id) {
+    try {
+      const response = await deleteMyVendorPackage(id);
+
+      if (!response?.success) {
+        throw new Error(response?.message || "Unable to delete package.");
+      }
+
+      setPackages((prev) => prev.filter((pkg) => pkg.id !== id));
+
+      if (editingPackageId === id) {
+        handleCancelEditPackage();
+      }
+
+      setToast("Package deleted successfully.");
+    } catch (error) {
+      console.error("Failed to delete package:", error);
+      setToast(error.message || "Unable to delete package.");
     }
-    setToast("Package deleted.");
   }
 
-  function handleTogglePublishPackage(id) {
-    setPackages((prev) =>
-      prev.map((pkg) => {
-        if (pkg.id !== id) return pkg;
-        const nextPublished = !pkg.published;
-        setToast(
-          nextPublished
-            ? `"${pkg.name}" published on your customer profile.`
-            : `"${pkg.name}" unpublished and moved to drafts.`,
+  async function handleTogglePublishPackage(id) {
+    const selectedPackage = packages.find((pkg) => pkg.id === id);
+
+    if (!selectedPackage) return;
+
+    const nextPublished = !selectedPackage.published;
+
+    try {
+      const response = await updateMyVendorPackagePublish(id, nextPublished);
+
+      if (!response?.success) {
+        throw new Error(
+          response?.message || "Unable to update package status.",
         );
-        return { ...pkg, published: nextPublished };
-      }),
-    );
+      }
+
+      const updatedPackage = response.data;
+
+      setPackages((prev) =>
+        prev.map((pkg) =>
+          pkg.id === id
+            ? {
+                ...pkg,
+                published: Boolean(updatedPackage.published),
+              }
+            : pkg,
+        ),
+      );
+
+      setToast(
+        nextPublished
+          ? `"${selectedPackage.name}" published successfully.`
+          : `"${selectedPackage.name}" unpublished successfully.`,
+      );
+    } catch (error) {
+      console.error("Failed to update package publication:", error);
+      setToast(error.message || "Unable to update package status.");
+    }
   }
 
   // Real File Picker Upload for Media Photos
@@ -1391,8 +1525,154 @@ export default function VendorDashboard() {
     return list;
   }, [nextThreeMonths, calendarMap]);
 
-
-  const dashboardContextValue = { ACCOUNT_SUB_ITEMS, BOOKING_HISTORY_BADGE, CalendarIcon, Crown, MEMBERSHIP_PLANS, MessageSquare, PRO_TIPS, STATUS_BADGE_CLASS, Store, account, accountErrors, accountTab, activeLead, activeMonthKey, activeMonthMeta, activePlan, adErrors, availableDistricts, availableStates, availableSubdistricts, blockDateInput, blockError, blockReasonInput, bookingHistoryFilter, brochureError, brochureFile, brochurePdfInputRef, brochureTitle, brochures, businessVideo, campaigns, categoriesLoading, cityDraft, cityError, completionChecklist, completionPercent, currentMonthSchedule, customServiceName, digitsOnly, documents, editingPackageId, enquiries, filteredBookingHistory, filteredEnquiries, goToSection, handleAddBrochure, handleAddCity, handleAddCustomService, handleAddReminder, handleBlockSpecificDate, handleCancelEditPackage, handleCreateAd, handleCycleCalendarDay, handleDeletePackage, handleEditPackage, handleLogout, handlePasswordUpdate, handleRemoveCustomService, handleSaveAccountDetails, handleSavePackage, handleSelectBrochurePdf, handleSelectLead, handleSendInquiryReply, handleTogglePublishPackage, handleToggleService, handleUpdateLeadStatus, handleUploadMediaPhotos, handleUploadMediaVideo, kycVerified, leadFilter, leadSearch, mediaItems, monthGridCells, newAdForm, nextThreeMonths, notifications, packageErrors, packageForm, packages, passwordErrors, passwordForm, pendingEnquiryCount, privacy, profileChangeStatus, publishedPackages, reminderDraft, reminderError, reminders, replyDraft, replyError, resolveIndianSubdistrict, selectedPlanId, serviceError, services, setAccount, setAccountErrors, setAccountTab, setActiveMonthKey, setAdErrors, setAvailableDistricts, setAvailableSubdistricts, setBlockDateInput, setBlockError, setBlockReasonInput, setBookingHistoryFilter, setBrochureError, setBrochureTitle, setBrochures, setBusinessVideo, setCampaigns, setCityDraft, setCityError, setCustomServiceName, setDocuments, setLeadFilter, setLeadSearch, setMediaItems, setNewAdForm, setNotifications, setPackageErrors, setPackageForm, setPasswordErrors, setPasswordForm, setPreviewModalOpen, setPrivacy, setReminderDraft, setReminderError, setReminders, setReplyDraft, setReplyError, setSelectedPlanId, setServiceError, setShowDistrictSuggestions, setShowStateSuggestions, setToast, setUploadingDocument, showDistrictSuggestions, showStateSuggestions, toast, upcomingThreeMonthEvents, uploadVendorDocument, uploadingDocument, vendorCategories, visibleCustomerServices };
+  const dashboardContextValue = {
+    ACCOUNT_SUB_ITEMS,
+    BOOKING_HISTORY_BADGE,
+    CalendarIcon,
+    Crown,
+    MEMBERSHIP_PLANS,
+    MessageSquare,
+    PRO_TIPS,
+    STATUS_BADGE_CLASS,
+    Store,
+    account,
+    accountErrors,
+    accountTab,
+    activeLead,
+    activeMonthKey,
+    activeMonthMeta,
+    activePlan,
+    adErrors,
+    availableDistricts,
+    availableStates,
+    availableSubdistricts,
+    blockDateInput,
+    blockError,
+    blockReasonInput,
+    bookingHistoryFilter,
+    brochureError,
+    brochureFile,
+    brochurePdfInputRef,
+    brochureTitle,
+    brochures,
+    businessVideo,
+    campaigns,
+    categoriesLoading,
+    cityDraft,
+    cityError,
+    completionChecklist,
+    completionPercent,
+    currentMonthSchedule,
+    customServiceName,
+    digitsOnly,
+    documents,
+    editingPackageId,
+    enquiries,
+    filteredBookingHistory,
+    filteredEnquiries,
+    goToSection,
+    handleAddBrochure,
+    handleAddCity,
+    handleAddCustomService,
+    handleAddReminder,
+    handleBlockSpecificDate,
+    handleCancelEditPackage,
+    handleCreateAd,
+    handleCycleCalendarDay,
+    handleDeletePackage,
+    handleEditPackage,
+    handleLogout,
+    handlePasswordUpdate,
+    handleRemoveCustomService,
+    handleSaveAccountDetails,
+    handleSavePackage,
+    handleSelectBrochurePdf,
+    handleSelectLead,
+    handleSendInquiryReply,
+    handleTogglePublishPackage,
+    handleToggleService,
+    handleUpdateLeadStatus,
+    handleUploadMediaPhotos,
+    handleUploadMediaVideo,
+    kycVerified,
+    leadFilter,
+    leadSearch,
+    mediaItems,
+    monthGridCells,
+    newAdForm,
+    nextThreeMonths,
+    notifications,
+    packageErrors,
+    packageForm,
+    packages,
+    packagesLoading,
+    packagesSaving,
+    passwordErrors,
+    passwordForm,
+    pendingEnquiryCount,
+    privacy,
+    profileChangeStatus,
+    publishedPackages,
+    reminderDraft,
+    reminderError,
+    reminders,
+    replyDraft,
+    replyError,
+    resolveIndianSubdistrict,
+    selectedPlanId,
+    serviceError,
+    services,
+    setAccount,
+    setAccountErrors,
+    setAccountTab,
+    setActiveMonthKey,
+    setAdErrors,
+    setAvailableDistricts,
+    setAvailableSubdistricts,
+    setBlockDateInput,
+    setBlockError,
+    setBlockReasonInput,
+    setBookingHistoryFilter,
+    setBrochureError,
+    setBrochureTitle,
+    setBrochures,
+    setBusinessVideo,
+    setCampaigns,
+    setCityDraft,
+    setCityError,
+    setCustomServiceName,
+    setDocuments,
+    setLeadFilter,
+    setLeadSearch,
+    setMediaItems,
+    setNewAdForm,
+    setNotifications,
+    setPackageErrors,
+    setPackageForm,
+    setPasswordErrors,
+    setPasswordForm,
+    setPreviewModalOpen,
+    setPrivacy,
+    setReminderDraft,
+    setReminderError,
+    setReminders,
+    setReplyDraft,
+    setReplyError,
+    setSelectedPlanId,
+    setServiceError,
+    setShowDistrictSuggestions,
+    setShowStateSuggestions,
+    setToast,
+    setUploadingDocument,
+    showDistrictSuggestions,
+    showStateSuggestions,
+    toast,
+    upcomingThreeMonthEvents,
+    uploadVendorDocument,
+    uploadingDocument,
+    vendorCategories,
+    visibleCustomerServices,
+  };
   if (profileLoading) {
     return null;
   }
@@ -1408,55 +1688,256 @@ export default function VendorDashboard() {
   return (
     <VendorDashboardContext.Provider value={dashboardContextValue}>
       <div className="vd-shell">
-      {/* Mobile Overlay */}
-      {mobileMenuOpen && (
-        <div
-          onClick={() => setMobileMenuOpen(false)}
-          className="vd-mobile-only fixed inset-0 z-40 bg-black/50"
-        />
-      )}
-
-      {/* ================================================================= */}
-      {/* CUSTOMER PREVIEW MODAL (Live View From Vendor State)              */}
-      {/* ================================================================= */}
-      {previewModalOpen && (
-        <div
-          className="vd-modal-backdrop"
-          onClick={() => setPreviewModalOpen(false)}
-        >
+        {/* Mobile Overlay */}
+        {mobileMenuOpen && (
           <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Customer Profile Preview"
-            onClick={(e) => e.stopPropagation()}
-            className="vd-modal-card"
+            onClick={() => setMobileMenuOpen(false)}
+            className="vd-mobile-only fixed inset-0 z-40 bg-black/50"
+          />
+        )}
+
+        {/* ================================================================= */}
+        {/* CUSTOMER PREVIEW MODAL (Live View From Vendor State)              */}
+        {/* ================================================================= */}
+        {previewModalOpen && (
+          <div
+            className="vd-modal-backdrop"
+            onClick={() => setPreviewModalOpen(false)}
           >
-            <div className="flex items-center justify-between border-b border-[#E0E1DD] bg-[#0D1B2A] px-6 py-4 text-white">
-              <div className="flex items-center gap-2.5">
-                <Eye size={17} className="text-[#E0E1DD]" />
-                <div>
-                  <p className="text-[12px] font-semibold uppercase tracking-wider text-[#778DA9]">
-                    Customer View Preview
-                  </p>
-                  <p className="text-[15px] font-bold text-white">
-                    How customers see {account.businessName} on HarEvent
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Customer Profile Preview"
+              onClick={(e) => e.stopPropagation()}
+              className="vd-modal-card"
+            >
+              <div className="flex items-center justify-between border-b border-[#E0E1DD] bg-[#0D1B2A] px-6 py-4 text-white">
+                <div className="flex items-center gap-2.5">
+                  <Eye size={17} className="text-[#E0E1DD]" />
+                  <div>
+                    <p className="text-[12px] font-semibold uppercase tracking-wider text-[#778DA9]">
+                      Customer View Preview
+                    </p>
+                    <p className="text-[15px] font-bold text-white">
+                      How customers see {account.businessName} on HarEvent
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPreviewModalOpen(false)}
+                  className="rounded-lg bg-white/10 p-2 text-white hover:bg-white/20"
+                  aria-label="Close preview"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+
+              <div className="space-y-6 p-6">
+                {/* Hero Summary in Preview */}
+                <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
+                  <div className="h-24 w-24 shrink-0 overflow-hidden rounded-2xl border border-[#E0E1DD] bg-[#1B263B]">
+                    {account.profilePhoto ? (
+                      <img
+                        src={account.profilePhoto}
+                        alt={account.businessName}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center text-[24px] font-bold text-white">
+                        {account.businessName.slice(0, 1).toUpperCase()}
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="rounded bg-[#1B263B] px-2.5 py-0.5 text-[12px] font-semibold text-[#E0E1DD]">
+                        {account.category}
+                      </span>
+                      <span className="rounded border border-[#E0E1DD] bg-[#F4F5F3] px-2.5 py-0.5 text-[12px] font-semibold text-[#0D1B2A]">
+                        {kycVerified ? "Verified Vendor" : "KYC Pending"}
+                      </span>
+                    </div>
+                    <h2 className="mt-1.5 text-[24px] font-bold text-[#0D1B2A]">
+                      {account.businessName}
+                    </h2>
+                    <p className="mt-1 text-[14px] text-[#415A77]">
+                      {account.addressLine}, {account.addressCity},{" "}
+                      {account.district}, {account.state} – {account.pincode}
+                    </p>
+                    <p className="mt-1 text-[14px] font-medium text-[#1B263B]">
+                      Starting from ₹
+                      {Number(account.startingPrice || 0).toLocaleString(
+                        "en-IN",
+                      )}{" "}
+                      · Replies {account.typicalResponseTime.toLowerCase()}
+                    </p>
+                  </div>
+                </div>
+
+                {/* About Our Business */}
+                <div className="vd-card-soft p-4">
+                  <h3 className="text-[15px] font-bold text-[#0D1B2A]">
+                    About {account.businessName}
+                  </h3>
+                  <p className="mt-1.5 text-[14px] leading-relaxed text-[#415A77]">
+                    {account.description}
                   </p>
                 </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setPreviewModalOpen(false)}
-                className="rounded-lg bg-white/10 p-2 text-white hover:bg-white/20"
-                aria-label="Close preview"
-              >
-                <X size={16} />
-              </button>
-            </div>
 
-            <div className="space-y-6 p-6">
-              {/* Hero Summary in Preview */}
-              <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
-                <div className="h-24 w-24 shrink-0 overflow-hidden rounded-2xl border border-[#E0E1DD] bg-[#1B263B]">
+                {/* Services Shown to Customers */}
+                <div>
+                  <h3 className="text-[16px] font-bold text-[#0D1B2A]">
+                    Services Offered ({visibleCustomerServices.length})
+                  </h3>
+                  <div className="mt-2.5 flex flex-wrap gap-2">
+                    {visibleCustomerServices.map((srv) => (
+                      <span
+                        key={srv.id}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#E0E1DD] bg-[#F4F5F3] px-3 py-1.5 text-[14px] font-medium text-[#0D1B2A]"
+                      >
+                        <Check size={14} className="text-[#415A77]" />
+                        {srv.name}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Published Vendor Packages */}
+                {publishedPackages.length > 0 && (
+                  <div>
+                    <h3 className="text-[16px] font-bold text-[#0D1B2A]">
+                      Packages ({publishedPackages.length})
+                    </h3>
+                    <div className="mt-2.5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      {publishedPackages.map((pkg) => (
+                        <div
+                          key={pkg.id}
+                          className="rounded-xl border border-[#E0E1DD] bg-[#F8F9F8] p-4"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <h4 className="text-[15px] font-bold text-[#0D1B2A]">
+                              {pkg.name}
+                            </h4>
+                            <span className="shrink-0 text-[15px] font-bold text-[#1B263B]">
+                              ₹{Number(pkg.price).toLocaleString("en-IN")}
+                            </span>
+                          </div>
+                          <ul className="mt-2 space-y-1 text-[13px] text-[#415A77]">
+                            {pkg.inclusions.map((inc, idx) => (
+                              <li
+                                key={idx}
+                                className="flex items-start gap-1.5"
+                              >
+                                <Check
+                                  size={13}
+                                  className="mt-0.5 shrink-0 text-[#415A77]"
+                                />
+                                <span>{inc}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Portfolio Photos Preview */}
+                <div>
+                  <h3 className="text-[16px] font-bold text-[#0D1B2A]">
+                    Portfolio Photos ({mediaItems.length})
+                  </h3>
+                  <div className="mt-2.5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    {mediaItems.slice(0, 4).map((m) => (
+                      <div
+                        key={m.id}
+                        className="aspect-[4/3] overflow-hidden rounded-xl border border-[#E0E1DD]"
+                      >
+                        <img
+                          src={m.url}
+                          alt={m.title}
+                          className="h-full w-full object-cover"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Customer Contact Channels & Brochures */}
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div className="vd-card-soft p-4">
+                    <h3 className="text-[15px] font-bold text-[#0D1B2A]">
+                      Direct Contact Channels
+                    </h3>
+                    <div className="mt-2 space-y-1.5 text-[14px] text-[#415A77]">
+                      {privacy.showPhone && (
+                        <p>Contact Number: {account.mobile}</p>
+                      )}
+                      {privacy.showWhatsapp && (
+                        <p>WhatsApp: {account.whatsapp}</p>
+                      )}
+                      {privacy.showEmail && <p>Email: {account.email}</p>}
+                      {privacy.showWebsite && account.website && (
+                        <p>Website: {account.website}</p>
+                      )}
+                      {!privacy.showPhone &&
+                        !privacy.showWhatsapp &&
+                        !privacy.showEmail &&
+                        !privacy.showWebsite && (
+                          <p className="italic text-[#778DA9]">
+                            Direct contact channels hidden via Privacy Settings.
+                            Customers can enquire using the form.
+                          </p>
+                        )}
+                    </div>
+                  </div>
+                  <div className="vd-card-soft p-4">
+                    <h3 className="text-[15px] font-bold text-[#0D1B2A]">
+                      Brochures ({brochures.length})
+                    </h3>
+                    <ul className="mt-2 space-y-1.5 text-[14px] text-[#415A77]">
+                      {brochures.map((b) => (
+                        <li key={b.id} className="truncate">
+                          • {b.title} ({b.size})
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2.5 border-t border-[#E0E1DD] bg-[#F8F9F8] px-6 py-4">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPreviewModalOpen(false);
+                    goToSection("account", "details");
+                  }}
+                  className="vd-btn-secondary h-9.5 px-4"
+                >
+                  Edit Profile Details
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPreviewModalOpen(false)}
+                  className="vd-btn-primary h-9.5 px-4"
+                >
+                  Close Preview
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ================================================================= */}
+        {/* LEFT DARK SIDEBAR (#0D1B2A)                                       */}
+        {/* ================================================================= */}
+        <aside className={`vd-sidebar ${mobileMenuOpen ? "is-open" : ""}`}>
+          <div className="p-3">
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-[#415A77]/35 bg-[#1B263B]/80 p-3">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <div className="h-10 w-10 shrink-0 overflow-hidden rounded-lg border border-[#415A77]/50 bg-[#0D1B2A]">
                   {account.profilePhoto ? (
                     <img
                       src={account.profilePhoto}
@@ -1464,529 +1945,337 @@ export default function VendorDashboard() {
                       className="h-full w-full object-cover"
                     />
                   ) : (
-                    <div className="flex h-full w-full items-center justify-center text-[24px] font-bold text-white">
+                    <div className="flex h-full w-full items-center justify-center text-[14px] font-bold text-[#E0E1DD]">
                       {account.businessName.slice(0, 1).toUpperCase()}
                     </div>
                   )}
                 </div>
-                <div className="flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded bg-[#1B263B] px-2.5 py-0.5 text-[12px] font-semibold text-[#E0E1DD]">
-                      {account.category}
-                    </span>
-                    <span className="rounded border border-[#E0E1DD] bg-[#F4F5F3] px-2.5 py-0.5 text-[12px] font-semibold text-[#0D1B2A]">
-                      {kycVerified ? "Verified Vendor" : "KYC Pending"}
-                    </span>
-                  </div>
-                  <h2 className="mt-1.5 text-[24px] font-bold text-[#0D1B2A]">
+                <div className="min-w-0">
+                  <p className="truncate text-[14px] font-semibold text-white">
                     {account.businessName}
-                  </h2>
-                  <p className="mt-1 text-[14px] text-[#415A77]">
-                    {account.addressLine}, {account.addressCity},{" "}
-                    {account.district}, {account.state} – {account.pincode}
                   </p>
-                  <p className="mt-1 text-[14px] font-medium text-[#1B263B]">
-                    Starting from ₹
-                    {Number(account.startingPrice || 0).toLocaleString("en-IN")}{" "}
-                    · Replies {account.typicalResponseTime.toLowerCase()}
+                  <p className="truncate text-[12px] text-[#778DA9]">
+                    {account.category}
                   </p>
                 </div>
               </div>
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                className="vd-mobile-only rounded p-1 text-[#778DA9] hover:text-white"
+                aria-label="Close menu"
+              >
+                <X size={16} />
+              </button>
+            </div>
+          </div>
 
-              {/* About Our Business */}
-              <div className="vd-card-soft p-4">
-                <h3 className="text-[15px] font-bold text-[#0D1B2A]">
-                  About {account.businessName}
-                </h3>
-                <p className="mt-1.5 text-[14px] leading-relaxed text-[#415A77]">
-                  {account.description}
-                </p>
-              </div>
+          <nav className="vd-rail-scroll px-2.5 pb-3" aria-label="Vendor Menu">
+            {NAV_GROUPS.map((group) => (
+              <div key={group.title} className="mb-1">
+                <p className="vd-rail-section-label">{group.title}</p>
+                <div className="space-y-0.5">
+                  {group.items.map((item) => {
+                    const Icon = item.icon;
+                    const isActive = activeNav === item.id;
 
-              {/* Services Shown to Customers */}
-              <div>
-                <h3 className="text-[16px] font-bold text-[#0D1B2A]">
-                  Services Offered ({visibleCustomerServices.length})
-                </h3>
-                <div className="mt-2.5 flex flex-wrap gap-2">
-                  {visibleCustomerServices.map((srv) => (
-                    <span
-                      key={srv.id}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#E0E1DD] bg-[#F4F5F3] px-3 py-1.5 text-[14px] font-medium text-[#0D1B2A]"
-                    >
-                      <Check size={14} className="text-[#415A77]" />
-                      {srv.name}
-                    </span>
-                  ))}
-                </div>
-              </div>
+                    if (item.hasSubmenu) {
+                      return (
+                        <div key={item.id} className="space-y-0.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAccountMenuOpen((o) => !o);
+                              setActiveNav("account");
+                            }}
+                            className={`vd-nav-item ${isActive ? "is-active" : ""}`}
+                          >
+                            <span className="flex items-center gap-2.5 truncate">
+                              <Icon size={16} className="shrink-0" />
+                              <span className="truncate">{item.label}</span>
+                            </span>
+                            <ChevronDown
+                              size={15}
+                              className={`shrink-0 transition-transform ${
+                                accountMenuOpen ? "rotate-180" : ""
+                              }`}
+                            />
+                          </button>
 
-              {/* Published Vendor Packages */}
-              {publishedPackages.length > 0 && (
-                <div>
-                  <h3 className="text-[16px] font-bold text-[#0D1B2A]">
-                    Packages ({publishedPackages.length})
-                  </h3>
-                  <div className="mt-2.5 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    {publishedPackages.map((pkg) => (
-                      <div
-                        key={pkg.id}
-                        className="rounded-xl border border-[#E0E1DD] bg-[#F8F9F8] p-4"
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <h4 className="text-[15px] font-bold text-[#0D1B2A]">
-                            {pkg.name}
-                          </h4>
-                          <span className="shrink-0 text-[15px] font-bold text-[#1B263B]">
-                            ₹{Number(pkg.price).toLocaleString("en-IN")}
-                          </span>
+                          {accountMenuOpen && (
+                            <div className="ml-3 space-y-0.5 border-l border-[#1B263B] pl-2.5 pt-0.5">
+                              {ACCOUNT_SUB_ITEMS.map((sub) => {
+                                const SubIcon = sub.icon;
+                                const subActive =
+                                  activeNav === "account" &&
+                                  accountTab === sub.id;
+                                return (
+                                  <button
+                                    key={sub.id}
+                                    type="button"
+                                    onClick={() =>
+                                      goToSection("account", sub.id)
+                                    }
+                                    className={`vd-subnav-item ${
+                                      subActive ? "is-active" : ""
+                                    }`}
+                                  >
+                                    <SubIcon size={14} className="shrink-0" />
+                                    <span className="truncate">
+                                      {sub.label}
+                                    </span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
                         </div>
-                        <ul className="mt-2 space-y-1 text-[13px] text-[#415A77]">
-                          {pkg.inclusions.map((inc, idx) => (
-                            <li key={idx} className="flex items-start gap-1.5">
-                              <Check
-                                size={13}
-                                className="mt-0.5 shrink-0 text-[#415A77]"
-                              />
-                              <span>{inc}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
+                      );
+                    }
 
-              {/* Portfolio Photos Preview */}
-              <div>
-                <h3 className="text-[16px] font-bold text-[#0D1B2A]">
-                  Portfolio Photos ({mediaItems.length})
-                </h3>
-                <div className="mt-2.5 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                  {mediaItems.slice(0, 4).map((m) => (
-                    <div
-                      key={m.id}
-                      className="aspect-[4/3] overflow-hidden rounded-xl border border-[#E0E1DD]"
-                    >
-                      <img
-                        src={m.url}
-                        alt={m.title}
-                        className="h-full w-full object-cover"
-                      />
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Customer Contact Channels & Brochures */}
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div className="vd-card-soft p-4">
-                  <h3 className="text-[15px] font-bold text-[#0D1B2A]">
-                    Direct Contact Channels
-                  </h3>
-                  <div className="mt-2 space-y-1.5 text-[14px] text-[#415A77]">
-                    {privacy.showPhone && (
-                      <p>Contact Number: {account.mobile}</p>
-                    )}
-                    {privacy.showWhatsapp && (
-                      <p>WhatsApp: {account.whatsapp}</p>
-                    )}
-                    {privacy.showEmail && <p>Email: {account.email}</p>}
-                    {privacy.showWebsite && account.website && (
-                      <p>Website: {account.website}</p>
-                    )}
-                    {!privacy.showPhone &&
-                      !privacy.showWhatsapp &&
-                      !privacy.showEmail &&
-                      !privacy.showWebsite && (
-                        <p className="italic text-[#778DA9]">
-                          Direct contact channels hidden via Privacy Settings.
-                          Customers can enquire using the form.
-                        </p>
-                      )}
-                  </div>
-                </div>
-                <div className="vd-card-soft p-4">
-                  <h3 className="text-[15px] font-bold text-[#0D1B2A]">
-                    Brochures ({brochures.length})
-                  </h3>
-                  <ul className="mt-2 space-y-1.5 text-[14px] text-[#415A77]">
-                    {brochures.map((b) => (
-                      <li key={b.id} className="truncate">
-                        • {b.title} ({b.size})
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex justify-end gap-2.5 border-t border-[#E0E1DD] bg-[#F8F9F8] px-6 py-4">
-              <button
-                type="button"
-                onClick={() => {
-                  setPreviewModalOpen(false);
-                  goToSection("account", "details");
-                }}
-                className="vd-btn-secondary h-9.5 px-4"
-              >
-                Edit Profile Details
-              </button>
-              <button
-                type="button"
-                onClick={() => setPreviewModalOpen(false)}
-                className="vd-btn-primary h-9.5 px-4"
-              >
-                Close Preview
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ================================================================= */}
-      {/* LEFT DARK SIDEBAR (#0D1B2A)                                       */}
-      {/* ================================================================= */}
-      <aside className={`vd-sidebar ${mobileMenuOpen ? "is-open" : ""}`}>
-        <div className="p-3">
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-[#415A77]/35 bg-[#1B263B]/80 p-3">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <div className="h-10 w-10 shrink-0 overflow-hidden rounded-lg border border-[#415A77]/50 bg-[#0D1B2A]">
-                {account.profilePhoto ? (
-                  <img
-                    src={account.profilePhoto}
-                    alt={account.businessName}
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  <div className="flex h-full w-full items-center justify-center text-[14px] font-bold text-[#E0E1DD]">
-                    {account.businessName.slice(0, 1).toUpperCase()}
-                  </div>
-                )}
-              </div>
-              <div className="min-w-0">
-                <p className="truncate text-[14px] font-semibold text-white">
-                  {account.businessName}
-                </p>
-                <p className="truncate text-[12px] text-[#778DA9]">
-                  {account.category}
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(false)}
-              className="vd-mobile-only rounded p-1 text-[#778DA9] hover:text-white"
-              aria-label="Close menu"
-            >
-              <X size={16} />
-            </button>
-          </div>
-        </div>
-
-        <nav className="vd-rail-scroll px-2.5 pb-3" aria-label="Vendor Menu">
-          {NAV_GROUPS.map((group) => (
-            <div key={group.title} className="mb-1">
-              <p className="vd-rail-section-label">{group.title}</p>
-              <div className="space-y-0.5">
-                {group.items.map((item) => {
-                  const Icon = item.icon;
-                  const isActive = activeNav === item.id;
-
-                  if (item.hasSubmenu) {
                     return (
-                      <div key={item.id} className="space-y-0.5">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setAccountMenuOpen((o) => !o);
-                            setActiveNav("account");
-                          }}
-                          className={`vd-nav-item ${isActive ? "is-active" : ""}`}
-                        >
-                          <span className="flex items-center gap-2.5 truncate">
-                            <Icon size={16} className="shrink-0" />
-                            <span className="truncate">{item.label}</span>
-                          </span>
-                          <ChevronDown
-                            size={15}
-                            className={`shrink-0 transition-transform ${
-                              accountMenuOpen ? "rotate-180" : ""
-                            }`}
-                          />
-                        </button>
-
-                        {accountMenuOpen && (
-                          <div className="ml-3 space-y-0.5 border-l border-[#1B263B] pl-2.5 pt-0.5">
-                            {ACCOUNT_SUB_ITEMS.map((sub) => {
-                              const SubIcon = sub.icon;
-                              const subActive =
-                                activeNav === "account" &&
-                                accountTab === sub.id;
-                              return (
-                                <button
-                                  key={sub.id}
-                                  type="button"
-                                  onClick={() => goToSection("account", sub.id)}
-                                  className={`vd-subnav-item ${
-                                    subActive ? "is-active" : ""
-                                  }`}
-                                >
-                                  <SubIcon size={14} className="shrink-0" />
-                                  <span className="truncate">{sub.label}</span>
-                                </button>
-                              );
-                            })}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  }
-
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => goToSection(item.id)}
-                      className={`vd-nav-item ${isActive ? "is-active" : ""}`}
-                    >
-                      <span className="flex items-center gap-2.5 truncate">
-                        <Icon size={16} className="shrink-0" />
-                        <span className="truncate">{item.label}</span>
-                      </span>
-                      {item.id === "leads" && pendingEnquiryCount > 0 && (
-                        <span
-                          className={`rounded-full px-2 py-0.5 text-[12px] font-semibold tabular-nums ${
-                            isActive
-                              ? "bg-[#0D1B2A] text-[#E0E1DD]"
-                              : "bg-[#415A77] text-white"
-                          }`}
-                        >
-                          {pendingEnquiryCount}
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => goToSection(item.id)}
+                        className={`vd-nav-item ${isActive ? "is-active" : ""}`}
+                      >
+                        <span className="flex items-center gap-2.5 truncate">
+                          <Icon size={16} className="shrink-0" />
+                          <span className="truncate">{item.label}</span>
                         </span>
-                      )}
-                    </button>
-                  );
-                })}
+                        {item.id === "leads" && pendingEnquiryCount > 0 && (
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[12px] font-semibold tabular-nums ${
+                              isActive
+                                ? "bg-[#0D1B2A] text-[#E0E1DD]"
+                                : "bg-[#415A77] text-white"
+                            }`}
+                          >
+                            {pendingEnquiryCount}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
+            ))}
+          </nav>
+
+          {/* Vendor Support Directly Inside the Side Panel */}
+          <div className="vd-support-box">
+            <div className="flex items-center justify-between">
+              <span className="flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-wider text-[#E0E1DD]">
+                <Headphones size={13} className="text-[#778DA9]" />
+                Vendor Support
+              </span>
             </div>
-          ))}
-        </nav>
-
-        {/* Vendor Support Directly Inside the Side Panel */}
-        <div className="vd-support-box">
-          <div className="flex items-center justify-between">
-            <span className="flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-wider text-[#E0E1DD]">
-              <Headphones size={13} className="text-[#778DA9]" />
-              Vendor Support
-            </span>
+            <div className="mt-2 space-y-1 text-[13px] text-[#B8C4D4]">
+              <a
+                href={`tel:${SUPPORT_INFO.mobile.replace(/\s+/g, "")}`}
+                className="flex items-center gap-2 rounded px-1 py-0.5 transition hover:bg-white/5 hover:text-white"
+              >
+                <Phone size={13} className="shrink-0 text-[#778DA9]" />
+                <span>{SUPPORT_INFO.mobile}</span>
+              </a>
+              <a
+                href={`https://wa.me/${SUPPORT_INFO.whatsapp}`}
+                target="_blank"
+                rel="noreferrer"
+                className="flex items-center gap-2 rounded px-1 py-0.5 transition hover:bg-white/5 hover:text-white"
+              >
+                <MessageSquare size={13} className="shrink-0 text-[#E0E1DD]" />
+                <span>WhatsApp Support</span>
+              </a>
+              <a
+                href={`mailto:${SUPPORT_INFO.email}`}
+                className="flex items-center gap-2 truncate rounded px-1 py-0.5 transition hover:bg-white/5 hover:text-white"
+              >
+                <Mail size={13} className="shrink-0 text-[#778DA9]" />
+                <span className="truncate">{SUPPORT_INFO.email}</span>
+              </a>
+            </div>
           </div>
-          <div className="mt-2 space-y-1 text-[13px] text-[#B8C4D4]">
-            <a
-              href={`tel:${SUPPORT_INFO.mobile.replace(/\s+/g, "")}`}
-              className="flex items-center gap-2 rounded px-1 py-0.5 transition hover:bg-white/5 hover:text-white"
-            >
-              <Phone size={13} className="shrink-0 text-[#778DA9]" />
-              <span>{SUPPORT_INFO.mobile}</span>
-            </a>
-            <a
-              href={`https://wa.me/${SUPPORT_INFO.whatsapp}`}
-              target="_blank"
-              rel="noreferrer"
-              className="flex items-center gap-2 rounded px-1 py-0.5 transition hover:bg-white/5 hover:text-white"
-            >
-              <MessageSquare size={13} className="shrink-0 text-[#E0E1DD]" />
-              <span>WhatsApp Support</span>
-            </a>
-            <a
-              href={`mailto:${SUPPORT_INFO.email}`}
-              className="flex items-center gap-2 truncate rounded px-1 py-0.5 transition hover:bg-white/5 hover:text-white"
-            >
-              <Mail size={13} className="shrink-0 text-[#778DA9]" />
-              <span className="truncate">{SUPPORT_INFO.email}</span>
-            </a>
-          </div>
-        </div>
 
-        {/* Logout */}
-        <div className="border-t border-[#1B263B] p-2.5">
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="vd-nav-item text-[#B8C4D4] hover:bg-[#1B263B] hover:text-white"
-          >
-            <span className="flex items-center gap-2.5">
-              <LogOut size={16} />
-              <span>Logout</span>
-            </span>
-          </button>
-        </div>
-      </aside>
-
-      {/* ================================================================= */}
-      {/* MAIN WORKSPACE COLUMN                                             */}
-      {/* ================================================================= */}
-      <div className="vd-main">
-        {/* Top Bar (India INR pill removed) */}
-        <header className="vd-topbar">
-          <div className="flex min-w-0 flex-1 items-center gap-3">
+          {/* Logout */}
+          <div className="border-t border-[#1B263B] p-2.5">
             <button
               type="button"
-              onClick={() => setMobileMenuOpen(true)}
-              className="vd-mobile-only vd-btn-secondary h-9.5 w-9.5 shrink-0 p-0"
-              aria-label="Open menu"
+              onClick={handleLogout}
+              className="vd-nav-item text-[#B8C4D4] hover:bg-[#1B263B] hover:text-white"
             >
-              <Menu size={17} />
+              <span className="flex items-center gap-2.5">
+                <LogOut size={16} />
+                <span>Logout</span>
+              </span>
             </button>
-            <div className="min-w-0">
-              <p className="text-[12px] font-bold uppercase tracking-[0.12em] text-[#778DA9]">
-                VENDOR PANEL
-              </p>
-              <h1 className="truncate text-[20px] font-bold leading-tight tracking-tight text-[#0D1B2A] sm:text-[22px]">
-                {PAGE_TITLES[activeNav] || "Dashboard"}
-              </h1>
-            </div>
           </div>
+        </aside>
 
-          <div className="flex shrink-0 items-center gap-2.5">
-            <div ref={notifMenuRef} className="relative">
+        {/* ================================================================= */}
+        {/* MAIN WORKSPACE COLUMN                                             */}
+        {/* ================================================================= */}
+        <div className="vd-main">
+          {/* Top Bar (India INR pill removed) */}
+          <header className="vd-topbar">
+            <div className="flex min-w-0 flex-1 items-center gap-3">
               <button
                 type="button"
-                onClick={() => setNotifPopoverOpen((o) => !o)}
-                className="vd-bell-btn"
-                aria-label="Inbox notifications"
-                aria-expanded={notifPopoverOpen}
+                onClick={() => setMobileMenuOpen(true)}
+                className="vd-mobile-only vd-btn-secondary h-9.5 w-9.5 shrink-0 p-0"
+                aria-label="Open menu"
               >
-                <Bell size={19} />
-                {pendingEnquiryCount > 0 && (
-                  <span className="vd-bell-badge">{pendingEnquiryCount}</span>
-                )}
+                <Menu size={17} />
               </button>
+              <div className="min-w-0">
+                <p className="text-[12px] font-bold uppercase tracking-[0.12em] text-[#778DA9]">
+                  VENDOR PANEL
+                </p>
+                <h1 className="truncate text-[20px] font-bold leading-tight tracking-tight text-[#0D1B2A] sm:text-[22px]">
+                  {PAGE_TITLES[activeNav] || "Dashboard"}
+                </h1>
+              </div>
+            </div>
 
-              {notifPopoverOpen && (
-                <div className="vd-card absolute right-0 z-40 mt-2 w-[min(22rem,calc(100vw-2rem))] p-3.5 shadow-xl">
-                  <div className="mb-2 flex items-center justify-between border-b border-[#E0E1DD] pb-2">
-                    <span className="text-[12px] font-bold uppercase tracking-wider text-[#778DA9]">
-                      Inbox Notifications
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        goToSection("settings");
-                        setNotifPopoverOpen(false);
-                      }}
-                      className="text-[13px] font-semibold text-[#415A77] hover:text-[#0D1B2A]"
-                    >
-                      Preferences
-                    </button>
-                  </div>
-                  <div className="space-y-2 text-[14px]">
-                    {notifications.newEnquiries && (
+            <div className="flex shrink-0 items-center gap-2.5">
+              <div ref={notifMenuRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => setNotifPopoverOpen((o) => !o)}
+                  className="vd-bell-btn"
+                  aria-label="Inbox notifications"
+                  aria-expanded={notifPopoverOpen}
+                >
+                  <Bell size={19} />
+                  {pendingEnquiryCount > 0 && (
+                    <span className="vd-bell-badge">{pendingEnquiryCount}</span>
+                  )}
+                </button>
+
+                {notifPopoverOpen && (
+                  <div className="vd-card absolute right-0 z-40 mt-2 w-[min(22rem,calc(100vw-2rem))] p-3.5 shadow-xl">
+                    <div className="mb-2 flex items-center justify-between border-b border-[#E0E1DD] pb-2">
+                      <span className="text-[12px] font-bold uppercase tracking-wider text-[#778DA9]">
+                        Inbox Notifications
+                      </span>
                       <button
                         type="button"
                         onClick={() => {
-                          goToSection("leads");
+                          goToSection("settings");
                           setNotifPopoverOpen(false);
                         }}
-                        className="block w-full rounded-lg bg-[#F4F5F3] p-2.5 text-left transition hover:bg-[#E0E1DD]/60"
+                        className="text-[13px] font-semibold text-[#415A77] hover:text-[#0D1B2A]"
                       >
-                        <p className="font-semibold text-[#0D1B2A]">
-                          {pendingEnquiryCount} Pending Enquiry Alert
-                        </p>
-                        <p className="text-[13px] text-[#415A77]">
-                          Tap to view client event requirements.
-                        </p>
+                        Preferences
                       </button>
-                    )}
-                    {notifications.bookingUpdates && (
-                      <div className="rounded-lg p-2 text-[#415A77]">
-                        <p className="font-medium text-[#0D1B2A]">
-                          3-Month Calendar Active
-                        </p>
-                        <p className="text-[13px] text-[#778DA9]">
-                          Bookings and blocked dates synced.
-                        </p>
-                      </div>
-                    )}
+                    </div>
+                    <div className="space-y-2 text-[14px]">
+                      {notifications.newEnquiries && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            goToSection("leads");
+                            setNotifPopoverOpen(false);
+                          }}
+                          className="block w-full rounded-lg bg-[#F4F5F3] p-2.5 text-left transition hover:bg-[#E0E1DD]/60"
+                        >
+                          <p className="font-semibold text-[#0D1B2A]">
+                            {pendingEnquiryCount} Pending Enquiry Alert
+                          </p>
+                          <p className="text-[13px] text-[#415A77]">
+                            Tap to view client event requirements.
+                          </p>
+                        </button>
+                      )}
+                      {notifications.bookingUpdates && (
+                        <div className="rounded-lg p-2 text-[#415A77]">
+                          <p className="font-medium text-[#0D1B2A]">
+                            3-Month Calendar Active
+                          </p>
+                          <p className="text-[13px] text-[#778DA9]">
+                            Bookings and blocked dates synced.
+                          </p>
+                        </div>
+                      )}
+                    </div>
                   </div>
-                </div>
-              )}
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => goToSection("account", "details")}
+                className="vd-btn-primary h-9.5 px-4"
+              >
+                <Store size={15} />
+                <span>Profile</span>
+              </button>
             </div>
+          </header>
 
-            <button
-              type="button"
-              onClick={() => goToSection("account", "details")}
-              className="vd-btn-primary h-9.5 px-4"
+          {/* Inline Toast Banner */}
+          {toast && (
+            <div
+              role="status"
+              className="mx-4 mt-4 flex items-center justify-between rounded-xl border border-[#778DA9]/40 bg-[#1B263B] px-4 py-2.5 text-[14px] font-medium text-[#E0E1DD] sm:mx-6"
             >
-              <Store size={15} />
-              <span>Profile</span>
-            </button>
-          </div>
-        </header>
+              <span className="flex items-center gap-2">
+                <CheckCircle2 size={16} className="text-[#E0E1DD]" /> {toast}
+              </span>
+              <button
+                type="button"
+                onClick={() => setToast("")}
+                className="text-[#778DA9] hover:text-white"
+              >
+                <X size={15} />
+              </button>
+            </div>
+          )}
 
-        {/* Inline Toast Banner */}
-        {toast && (
-          <div
-            role="status"
-            className="mx-4 mt-4 flex items-center justify-between rounded-xl border border-[#778DA9]/40 bg-[#1B263B] px-4 py-2.5 text-[14px] font-medium text-[#E0E1DD] sm:mx-6"
-          >
-            <span className="flex items-center gap-2">
-              <CheckCircle2 size={16} className="text-[#E0E1DD]" /> {toast}
-            </span>
-            <button
-              type="button"
-              onClick={() => setToast("")}
-              className="text-[#778DA9] hover:text-white"
-            >
-              <X size={15} />
-            </button>
-          </div>
-        )}
+          {/* Workspace Content */}
+          <main className="vd-content">
+            {/* =============================================================== */}
+            {/* 1. DASHBOARD                                                    */}
+            {/* =============================================================== */}
+            {activeNav === "dashboard" && <DashboardHome />}
 
-        {/* Workspace Content */}
-        <main className="vd-content">
-          {/* =============================================================== */}
-          {/* 1. DASHBOARD                                                    */}
-          {/* =============================================================== */}
-          {activeNav === "dashboard" && <DashboardHome />}
+            {/* =============================================================== */}
+            {/* 2. ACCOUNT MANAGE (Details | Services | Media | Brochures)      */}
+            {/* =============================================================== */}
+            {activeNav === "account" && <AccountSection />}
 
-          {/* =============================================================== */}
-          {/* 2. ACCOUNT MANAGE (Details | Services | Media | Brochures)      */}
-          {/* =============================================================== */}
-          {activeNav === "account" && <AccountSection />}
+            {/* =============================================================== */}
+            {/* 3. LEADS AND INQUIRY (CLEAN SINGLE REPLY FIELD — NO QUOTE BOX)  */}
+            {/* =============================================================== */}
+            {activeNav === "leads" && <LeadsSection />}
 
-          {/* =============================================================== */}
-          {/* 3. LEADS AND INQUIRY (CLEAN SINGLE REPLY FIELD — NO QUOTE BOX)  */}
-          {/* =============================================================== */}
-          {activeNav === "leads" && <LeadsSection />}
+            {/* =============================================================== */}
+            {/* 4. MEMBERSHIP AND PLANS (BASIC, GOLD & PLATINUM PACKAGES)       */}
+            {/* =============================================================== */}
+            {activeNav === "plans" && <PlansSection />}
 
-          {/* =============================================================== */}
-          {/* 4. MEMBERSHIP AND PLANS (BASIC, GOLD & PLATINUM PACKAGES)       */}
-          {/* =============================================================== */}
-          {activeNav === "plans" && <PlansSection />}
+            {/* =============================================================== */}
+            {/* 5. BOOKINGS AND CALENDAR (NEXT 3 MONTHS + BOOKING HISTORY)      */}
+            {/* =============================================================== */}
+            {activeNav === "bookings" && <BookingsSection />}
 
-          {/* =============================================================== */}
-          {/* 5. BOOKINGS AND CALENDAR (NEXT 3 MONTHS + BOOKING HISTORY)      */}
-          {/* =============================================================== */}
-          {activeNav === "bookings" && <BookingsSection />}
+            {/* =============================================================== */}
+            {/* 6. ANALYTICS                                                    */}
+            {/* =============================================================== */}
+            {activeNav === "analytics" && <AnalyticsSection />}
 
-          {/* =============================================================== */}
-          {/* 6. ANALYTICS                                                    */}
-          {/* =============================================================== */}
-          {activeNav === "analytics" && <AnalyticsSection />}
+            {/* =============================================================== */}
+            {/* 7. AD MANAGEMENT                                                */}
+            {/* =============================================================== */}
+            {activeNav === "ads" && <AdsSection />}
 
-          {/* =============================================================== */}
-          {/* 7. AD MANAGEMENT                                                */}
-          {/* =============================================================== */}
-          {activeNav === "ads" && <AdsSection />}
-
-          {/* =============================================================== */}
-          {/* 8. SETTINGS (NOTIFICATIONS + PRIVACY + CHANGE PASSWORD + LOGOUT)*/}
-          {/* =============================================================== */}
-          {activeNav === "settings" && <SettingsSection />}
-        </main>
-      </div>
+            {/* =============================================================== */}
+            {/* 8. SETTINGS (NOTIFICATIONS + PRIVACY + CHANGE PASSWORD + LOGOUT)*/}
+            {/* =============================================================== */}
+            {activeNav === "settings" && <SettingsSection />}
+          </main>
+        </div>
       </div>
     </VendorDashboardContext.Provider>
   );

@@ -473,3 +473,50 @@ export const submitVendorOnboarding = async () => {
     method: "POST",
   });
 };
+
+// GET: Fetch packages belonging to the logged-in vendor.
+export const getMyVendorPackages = async () => {
+  return apiRequest("/vendor/dashboard/packages", {
+    method: "GET",
+  });
+};
+
+// POST: Create a vendor package.
+export const createMyVendorPackage = async (packageData) => {
+  return apiRequest("/vendor/dashboard/packages", {
+    method: "POST",
+    body: JSON.stringify(packageData),
+  });
+};
+
+// PUT: Update a vendor package.
+export const updateMyVendorPackage = async (packageId, packageData) => {
+  return apiRequest(
+    `/vendor/dashboard/packages/${encodeURIComponent(packageId)}`,
+    {
+      method: "PUT",
+      body: JSON.stringify(packageData),
+    },
+  );
+};
+
+// DELETE: Delete a vendor package.
+export const deleteMyVendorPackage = async (packageId) => {
+  return apiRequest(
+    `/vendor/dashboard/packages/${encodeURIComponent(packageId)}`,
+    {
+      method: "DELETE",
+    },
+  );
+};
+
+// PATCH: Publish or unpublish a vendor package.
+export const updateMyVendorPackagePublish = async (packageId, published) => {
+  return apiRequest(
+    `/vendor/dashboard/packages/${encodeURIComponent(packageId)}/publish`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({ published }),
+    },
+  );
+};

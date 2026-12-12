@@ -15,6 +15,14 @@ const {
   updateMyVendorServices,
 } = require("../controllers/vendorServiceController");
 
+const {
+  getMyPackages,
+  createMyPackage,
+  updateMyPackage,
+  deleteMyPackage,
+  toggleMyPackagePublish,
+} = require("../controllers/vendorPackageController");
+
 const router = express.Router();
 
 // Only authenticated vendor accounts can access the dashboard.
@@ -41,6 +49,47 @@ router.put(
   requireAuth,
   requireRole("vendor"),
   updateMyVendorServices,
+);
+
+// Vendor package management
+router.get(
+  "/packages",
+  verifyFirebaseToken,
+  requireAuth,
+  requireRole("vendor"),
+  getMyPackages,
+);
+
+router.post(
+  "/packages",
+  verifyFirebaseToken,
+  requireAuth,
+  requireRole("vendor"),
+  createMyPackage,
+);
+
+router.put(
+  "/packages/:packageId",
+  verifyFirebaseToken,
+  requireAuth,
+  requireRole("vendor"),
+  updateMyPackage,
+);
+
+router.delete(
+  "/packages/:packageId",
+  verifyFirebaseToken,
+  requireAuth,
+  requireRole("vendor"),
+  deleteMyPackage,
+);
+
+router.patch(
+  "/packages/:packageId/publish",
+  verifyFirebaseToken,
+  requireAuth,
+  requireRole("vendor"),
+  toggleMyPackagePublish,
 );
 
 module.exports = router;
