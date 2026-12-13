@@ -1,3 +1,4 @@
+const mongoose = require("mongoose");
 const Vendor = require("../models/Vendor");
 const cloudinary = require("../config/cloudinary");
 const uploadBuffer = require("../utils/cloudinaryUpload");
@@ -83,6 +84,57 @@ async function uploadVendorProfilePhoto(req, res, next) {
         .catch(() => {});
     }
 
+    return next(error);
+  }
+}
+
+// Delete the onboarding business profile photo.
+async function deleteVendorProfilePhoto(req, res, next) {
+  try {
+    const onboarding = await VendorOnboarding.findOne({
+      userId: req.user.userId,
+    });
+
+    if (!onboarding) {
+      return res.status(404).json({
+        success: false,
+        message: "Vendor onboarding application not found.",
+      });
+    }
+
+    if (!["draft", "rejected"].includes(onboarding.status)) {
+      return res.status(409).json({
+        success: false,
+        message:
+          "Your application is locked because it has already been submitted for review.",
+      });
+    }
+
+    const oldPublicId = onboarding.profilePhoto?.publicId;
+
+    if (!oldPublicId) {
+      return res.status(404).json({
+        success: false,
+        message: "No business profile photo found.",
+      });
+    }
+
+    // Remove the photo reference from MongoDB first.
+    onboarding.profilePhoto = undefined;
+    await onboarding.save();
+
+    // Remove the old photo from Cloudinary.
+    await cloudinary.uploader
+      .destroy(oldPublicId, { resource_type: "image" })
+      .catch((error) => {
+        console.error("Profile photo cleanup failed:", error.message);
+      });
+
+    return res.status(200).json({
+      success: true,
+      message: "Business profile photo removed successfully.",
+    });
+  } catch (error) {
     return next(error);
   }
 }
@@ -186,8 +238,10 @@ async function uploadVendorDocument(req, res, next) {
     return next(error);
   }
 }
+
 async function uploadVendorPortfolioMedia(req, res, next) {
   let uploadedPublicId;
+  let uploadedResourceType;
   let savedToDatabase = false;
 
   try {
@@ -198,58 +252,176 @@ async function uploadVendorPortfolioMedia(req, res, next) {
       });
     }
 
-    const onboarding = await VendorOnboarding.findOne({
-      userId: req.user.userId,
-    });
-
-    if (!onboarding) {
-      return res.status(404).json({
-        success: false,
-        message: "Vendor onboarding application not found.",
-      });
-    }
-
-    if (!["draft", "rejected"].includes(onboarding.status)) {
-      return res.status(409).json({
-        success: false,
-        message: "Application is already submitted for review.",
-      });
-    }
-
     const resourceType = req.file.mimetype.startsWith("video/")
       ? "video"
       : "image";
 
+    if (
+      ![
+        "image/jpeg",
+        "image/png",
+        "image/webp",
+        "video/mp4",
+        "video/quicktime",
+        "video/webm",
+      ].includes(req.file.mimetype)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message:
+          "Only JPG, PNG, WEBP images and MP4, WEBM, MOV videos are allowed.",
+      });
+    }
+
+    const replaceMediaId = req.body.replaceMediaId || null;
+
+    if (replaceMediaId && !mongoose.isValidObjectId(replaceMediaId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid media replacement ID.",
+      });
+    }
+
+    if (replaceMediaId && resourceType !== "video") {
+      return res.status(400).json({
+        success: false,
+        message: "Only an existing video can be replaced.",
+      });
+    }
+
+    const vendor = await Vendor.findOne({
+      userId: req.user.userId,
+    });
+
+    const onboarding = vendor
+      ? null
+      : await VendorOnboarding.findOne({
+          userId: req.user.userId,
+        });
+
+    if (!vendor && !onboarding) {
+      return res.status(404).json({
+        success: false,
+        message: "Vendor profile or onboarding application not found.",
+      });
+    }
+
+    const currentMedia = vendor
+      ? vendor.portfolioMedia || []
+      : onboarding.portfolioMedia || [];
+
+    let existingMedia = null;
+
+    if (replaceMediaId) {
+      existingMedia = currentMedia.find(
+        (media) => media._id.toString() === replaceMediaId,
+      );
+
+      if (!existingMedia) {
+        return res.status(404).json({
+          success: false,
+          message: "The video to replace was not found.",
+        });
+      }
+
+      if (existingMedia.resourceType !== "video") {
+        return res.status(400).json({
+          success: false,
+          message: "The selected media is not a video.",
+        });
+      }
+    }
+
+    if (!vendor) {
+      // Replacing an existing video does not increase the file count.
+      if (!replaceMediaId && currentMedia.length >= 4) {
+        return res.status(400).json({
+          success: false,
+          message: "You can upload a maximum of 4 portfolio files.",
+        });
+      }
+
+      const existingVideoCount = currentMedia.filter(
+        (media) =>
+          media.resourceType === "video" &&
+          media._id.toString() !== replaceMediaId,
+      ).length;
+
+      if (resourceType === "video" && existingVideoCount >= 1) {
+        return res.status(400).json({
+          success: false,
+          message: "You can upload a maximum of 1 portfolio video.",
+        });
+      }
+    }
+
+    // Upload the new asset before touching the existing video.
     const result = await uploadBuffer(req.file.buffer, {
       folder: "harevent/vendors/portfolio",
       resource_type: resourceType,
     });
 
     uploadedPublicId = result.public_id;
+    uploadedResourceType = resourceType;
 
-    onboarding.portfolioMedia.push({
+    const mediaItem = {
       publicId: result.public_id,
       secureUrl: result.secure_url,
       resourceType,
       originalName: req.file.originalname,
       uploadedAt: new Date(),
-    });
+    };
 
-    await onboarding.save();
+    let oldPublicId = null;
+    let oldResourceType = null;
+
+    if (existingMedia) {
+      oldPublicId = existingMedia.publicId;
+      oldResourceType = existingMedia.resourceType;
+
+      existingMedia.publicId = mediaItem.publicId;
+      existingMedia.secureUrl = mediaItem.secureUrl;
+      existingMedia.resourceType = mediaItem.resourceType;
+      existingMedia.originalName = mediaItem.originalName;
+      existingMedia.uploadedAt = mediaItem.uploadedAt;
+    } else if (vendor) {
+      vendor.portfolioMedia.push(mediaItem);
+    } else {
+      onboarding.portfolioMedia.push(mediaItem);
+    }
+
+    if (vendor) {
+      await vendor.save();
+    } else {
+      await onboarding.save();
+    }
+
     savedToDatabase = true;
+
+    // Delete the previous Cloudinary video only after the new one is saved.
+    if (oldPublicId) {
+      try {
+        await cloudinary.uploader.destroy(oldPublicId, {
+          resource_type: oldResourceType,
+        });
+      } catch (cleanupError) {
+        console.error("Old portfolio video cleanup failed:", cleanupError);
+      }
+    }
 
     return res.status(201).json({
       success: true,
-      message: "Portfolio media uploaded successfully.",
-      data: onboarding.portfolioMedia[onboarding.portfolioMedia.length - 1],
+      message: replaceMediaId
+        ? "Portfolio video replaced successfully."
+        : "Portfolio media uploaded successfully.",
+      data: existingMedia || mediaItem,
     });
   } catch (error) {
+    // Clean up the new asset if its database save failed.
     if (uploadedPublicId && !savedToDatabase) {
       await cloudinary.uploader
         .destroy(uploadedPublicId, {
-          resource_type: req.file?.mimetype.startsWith("video/")
-            ? "video"
-            : "image",
+          resource_type: uploadedResourceType,
         })
         .catch(() => {});
     }
@@ -258,8 +430,126 @@ async function uploadVendorPortfolioMedia(req, res, next) {
   }
 }
 
+async function getMyPortfolioMedia(req, res, next) {
+  try {
+    // Check approved vendor first.
+    const vendor = await Vendor.findOne({
+      userId: req.user.userId,
+    }).select("portfolioMedia");
+
+    if (vendor) {
+      return res.status(200).json({
+        success: true,
+        data: {
+          portfolioMedia: vendor.portfolioMedia || [],
+        },
+      });
+    }
+
+    // Otherwise, check onboarding vendor.
+    const onboarding = await VendorOnboarding.findOne({
+      userId: req.user.userId,
+    }).select("portfolioMedia");
+
+    if (!onboarding) {
+      return res.status(404).json({
+        success: false,
+        message: "Vendor profile or onboarding application not found.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        portfolioMedia: onboarding.portfolioMedia || [],
+      },
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+async function deleteMyPortfolioMedia(req, res, next) {
+  try {
+    const { mediaId } = req.params;
+
+    if (!mongoose.isValidObjectId(mediaId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid portfolio media ID.",
+      });
+    }
+
+    // Find approved vendor first.
+    const vendor = await Vendor.findOne({
+      userId: req.user.userId,
+    });
+
+    const onboarding = vendor
+      ? null
+      : await VendorOnboarding.findOne({
+          userId: req.user.userId,
+        });
+
+    if (!vendor && !onboarding) {
+      return res.status(404).json({
+        success: false,
+        message: "Vendor profile or onboarding application not found.",
+      });
+    }
+
+    const portfolioMedia = vendor
+      ? vendor.portfolioMedia
+      : onboarding.portfolioMedia;
+
+    const media = portfolioMedia.id(mediaId);
+
+    if (!media) {
+      return res.status(404).json({
+        success: false,
+        message: "Portfolio media not found.",
+      });
+    }
+
+    // Keep Cloudinary details before removing the subdocument.
+    const publicId = media.publicId;
+    const resourceType = media.resourceType;
+
+    // Remove from MongoDB first.
+    media.deleteOne();
+
+    if (vendor) {
+      await vendor.save();
+    } else {
+      await onboarding.save();
+    }
+
+    // Delete from Cloudinary after the database is updated.
+    try {
+      await cloudinary.uploader.destroy(publicId, {
+        resource_type: resourceType,
+      });
+    } catch (cloudinaryError) {
+      console.error(
+        "Portfolio Cloudinary cleanup failed:",
+        cloudinaryError.message,
+      );
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Portfolio media deleted successfully.",
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
 module.exports = {
   uploadVendorProfilePhoto,
+  deleteVendorProfilePhoto,
   uploadVendorDocument,
   uploadVendorPortfolioMedia,
+  getMyPortfolioMedia,
+  deleteMyPortfolioMedia,
 };

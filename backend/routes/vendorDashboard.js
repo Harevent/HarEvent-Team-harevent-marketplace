@@ -11,6 +11,11 @@ const {
 } = require("../controllers/vendorDashboardController");
 
 const {
+  uploadVendorPortfolioMedia,
+  getMyPortfolioMedia,
+  deleteMyPortfolioMedia,
+} = require("../controllers/vendorUploadController");
+const {
   getMyVendorServices,
   updateMyVendorServices,
 } = require("../controllers/vendorServiceController");
@@ -22,6 +27,8 @@ const {
   deleteMyPackage,
   toggleMyPackagePublish,
 } = require("../controllers/vendorPackageController");
+
+const { vendorPortfolioUpload } = require("../config/upload");
 
 const router = express.Router();
 
@@ -58,6 +65,33 @@ router.get(
   requireAuth,
   requireRole("vendor"),
   getMyPackages,
+);
+// Upload vendor portfolio media.
+router.post(
+  "/me/portfolio",
+  verifyFirebaseToken,
+  requireAuth,
+  requireRole("vendor"),
+  vendorPortfolioUpload.single("file"),
+  uploadVendorPortfolioMedia,
+);
+
+// Get vendor portfolio media.
+router.get(
+  "/me/portfolio",
+  verifyFirebaseToken,
+  requireAuth,
+  requireRole("vendor"),
+  getMyPortfolioMedia,
+);
+
+// Delete vendor portfolio media.
+router.delete(
+  "/me/portfolio/:mediaId",
+  verifyFirebaseToken,
+  requireAuth,
+  requireRole("vendor"),
+  deleteMyPortfolioMedia,
 );
 
 router.post(

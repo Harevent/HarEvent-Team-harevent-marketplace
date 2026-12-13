@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Bell,
@@ -40,7 +40,12 @@ import {
   getVendorDashboard,
   submitVendorProfileChange,
   getVendorProfileChangeStatus,
+  uploadVendorProfilePhoto,
+  deleteVendorProfilePhoto,
   uploadVendorDocument,
+  uploadVendorPortfolioMedia,
+  getMyPortfolioMedia,
+  deleteMyPortfolioMedia,
   getVendorCategories,
   getOnboardingServices,
   updateOnboardingServices,
@@ -69,12 +74,10 @@ import {
   INITIAL_BROCHURES,
   INITIAL_BOOKING_HISTORY,
   INITIAL_CAMPAIGNS,
-  INITIAL_DOCUMENTS,
   INITIAL_ENQUIRIES,
-  INITIAL_MEDIA,
   INITIAL_NOTIFICATIONS,
-  INITIAL_PACKAGE_FORM,
   INITIAL_PASSWORD_FORM,
+  INITIAL_PACKAGE_FORM,
   INITIAL_PRIVACY,
   INITIAL_REMINDERS,
   INITIAL_REMINDER_DRAFT,
@@ -554,7 +557,7 @@ export default function VendorDashboard() {
 
   const [cityDraft, setCityDraft] = useState("");
   const [cityError, setCityError] = useState("");
-  const [documents, setDocuments] = useState(INITIAL_DOCUMENTS);
+  const [documents, setDocuments] = useState([]);
 
   // Account Manage — Services (Service Name only, NO price / main-service label)
   const [services, setServices] = useState([]);
@@ -575,7 +578,7 @@ export default function VendorDashboard() {
   const [packageErrors, setPackageErrors] = useState({});
 
   // Account Manage — Media (Real Photo + Video Upload) & Brochures (Real PDF Upload)
-  const [mediaItems, setMediaItems] = useState(INITIAL_MEDIA);
+  const [mediaItems, setMediaItems] = useState([]);
   const [businessVideo, setBusinessVideo] = useState(null);
   const [brochures, setBrochures] = useState(INITIAL_BROCHURES);
   const [brochureTitle, setBrochureTitle] = useState("");
@@ -1281,34 +1284,105 @@ export default function VendorDashboard() {
   }
 
   // Real File Picker Upload for Media Photos
-  function handleUploadMediaPhotos(event) {
+
+  // Load portfolio media from the backend.
+  const loadPortfolioMedia = useCallback(async () => {
+    try {
+      const response = await getMyPortfolioMedia();
+
+      if (!response?.success) {
+        throw new Error(response?.message || "Unable to load portfolio media.");
+      }
+
+      const items = (response.data?.portfolioMedia || []).map((item) => ({
+        id: item._id,
+        title: item.originalName || "Portfolio media",
+        type: item.resourceType === "video" ? "Video" : "Photo",
+        url: item.secureUrl,
+        publicId: item.publicId,
+      }));
+
+      setMediaItems(items);
+
+      const video = items.find((item) => item.type === "Video");
+      setBusinessVideo(video || null);
+    } catch (error) {
+      console.error("Portfolio media loading failed:", error);
+      setToast(error.message || "Unable to load portfolio media.");
+    }
+  }, []);
+
+  // Upload portfolio photos to the backend.
+  async function handleUploadMediaPhotos(event) {
     const files = Array.from(event.target.files || []);
     if (!files.length) return;
-    const newItems = files.map((file, idx) => ({
-      id: `m-${Date.now()}-${idx}`,
-      title: file.name.replace(/\.[^/.]+$/, "").replace(/[-_]+/g, " "),
-      type: "Photo",
-      url: URL.createObjectURL(file),
-    }));
-    setMediaItems((prev) => [...newItems, ...prev]);
-    setToast(
-      `${newItems.length} ${newItems.length === 1 ? "photo" : "photos"} uploaded to Media.`,
-    );
-    event.target.value = "";
+
+    try {
+      for (const file of files) {
+        if (!file.type.startsWith("image/")) {
+          throw new Error("Please select image files only.");
+        }
+
+        await uploadVendorPortfolioMedia(file);
+      }
+
+      await loadPortfolioMedia();
+
+      setToast(
+        `${files.length} ${files.length === 1 ? "photo" : "photos"} uploaded successfully.`,
+      );
+    } catch (error) {
+      setToast(error.message || "Unable to upload photos.");
+    } finally {
+      event.target.value = "";
+    }
   }
 
-  // Real File Picker Upload for Media Video
-  function handleUploadMediaVideo(event) {
+  // Upload portfolio video to the backend.
+  async function handleUploadMediaVideo(event) {
     const file = event.target.files?.[0];
     if (!file) return;
-    setBusinessVideo({
-      name: file.name,
-      size: `${Math.max(file.size / (1024 * 1024), 0.1).toFixed(1)} MB`,
-      url: URL.createObjectURL(file),
-    });
-    setToast(`Video uploaded: ${file.name}`);
-    event.target.value = "";
+
+    try {
+      if (!file.type.startsWith("video/")) {
+        throw new Error("Please select a video file.");
+      }
+
+      await uploadVendorPortfolioMedia(file, businessVideo?.id || null);
+
+      await loadPortfolioMedia();
+
+      setToast(`Video uploaded successfully: ${file.name}`);
+    } catch (error) {
+      setToast(error.message || "Unable to upload video.");
+    } finally {
+      event.target.value = "";
+    }
   }
+  // Delete portfolio media from the backend.
+  async function handleDeletePortfolioMedia(mediaId) {
+    try {
+      if (!mediaId) {
+        throw new Error("Invalid portfolio media ID.");
+      }
+
+      const response = await deleteMyPortfolioMedia(mediaId);
+
+      if (!response?.success) {
+        throw new Error(response?.message || "Unable to delete media.");
+      }
+
+      await loadPortfolioMedia();
+
+      setToast("Portfolio media deleted successfully.");
+    } catch (error) {
+      setToast(error.message || "Unable to delete portfolio media.");
+    }
+  }
+  // Load saved portfolio media when the dashboard opens.
+  useEffect(() => {
+    loadPortfolioMedia();
+  }, [loadPortfolioMedia]);
 
   // Real File Picker Upload for PDF Brochures
   function handleSelectBrochurePdf(event) {
@@ -1591,9 +1665,9 @@ export default function VendorDashboard() {
     handleSendInquiryReply,
     handleTogglePublishPackage,
     handleToggleService,
-    handleUpdateLeadStatus,
     handleUploadMediaPhotos,
     handleUploadMediaVideo,
+    handleDeletePortfolioMedia,
     kycVerified,
     leadFilter,
     leadSearch,
@@ -1669,6 +1743,8 @@ export default function VendorDashboard() {
     toast,
     upcomingThreeMonthEvents,
     uploadVendorDocument,
+    uploadVendorProfilePhoto,
+    deleteVendorProfilePhoto,
     uploadingDocument,
     vendorCategories,
     visibleCustomerServices,

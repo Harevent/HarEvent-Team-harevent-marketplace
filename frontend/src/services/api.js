@@ -442,6 +442,11 @@ export const uploadVendorProfilePhoto = async (file) => {
     body: formData,
   });
 };
+export const deleteVendorProfilePhoto = async () => {
+  return apiRequest("/vendors/me/profile-photo", {
+    method: "DELETE",
+  });
+};
 
 export const uploadVendorDocument = async (documentType, file) => {
   const allowedTypes = ["pan", "gst", "businessLicense"];
@@ -459,14 +464,39 @@ export const uploadVendorDocument = async (documentType, file) => {
   });
 };
 
-export const uploadVendorPortfolioMedia = async (file) => {
+// Upload portfolio photo or video.
+export const uploadVendorPortfolioMedia = async (
+  file,
+  replaceMediaId = null,
+) => {
   const formData = new FormData();
   formData.append("file", file);
 
-  return apiRequest("/vendors/me/portfolio", {
+  if (replaceMediaId) {
+    formData.append("replaceMediaId", replaceMediaId);
+  }
+
+  return apiRequest("/vendor/dashboard/me/portfolio", {
     method: "POST",
     body: formData,
   });
+};
+
+// Get vendor portfolio media.
+export const getMyPortfolioMedia = async () => {
+  return apiRequest("/vendor/dashboard/me/portfolio", {
+    method: "GET",
+  });
+};
+
+// Delete portfolio media.
+export const deleteMyPortfolioMedia = async (mediaId) => {
+  return apiRequest(
+    `/vendor/dashboard/me/portfolio/${encodeURIComponent(mediaId)}`,
+    {
+      method: "DELETE",
+    },
+  );
 };
 export const submitVendorOnboarding = async () => {
   return apiRequest("/vendors/me/onboarding/submit", {

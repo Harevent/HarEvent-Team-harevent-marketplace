@@ -285,6 +285,36 @@ const vendorSchema = new mongoose.Schema(
         message: "Images must not contain blank values",
       },
     },
+
+    portfolioMedia: {
+      type: [
+        {
+          publicId: {
+            type: String,
+            required: true,
+          },
+          secureUrl: {
+            type: String,
+            required: true,
+          },
+          resourceType: {
+            type: String,
+            enum: ["image", "video"],
+            required: true,
+          },
+          originalName: {
+            type: String,
+            default: "",
+          },
+          uploadedAt: {
+            type: Date,
+            default: Date.now,
+          },
+        },
+      ],
+      default: [],
+    },
+
     profilePhoto: {
       publicId: { type: String, default: "" },
       secureUrl: { type: String, default: "" },

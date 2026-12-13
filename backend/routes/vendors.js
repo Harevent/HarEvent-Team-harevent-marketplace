@@ -23,14 +23,13 @@ const {
 
 const {
   uploadVendorProfilePhoto,
+  deleteVendorProfilePhoto,
   uploadVendorDocument,
-  uploadVendorPortfolioMedia,
 } = require("../controllers/vendorUploadController");
 // Multer configuration for file uploads.
 const {
   profilePhotoUpload,
   vendorDocumentUpload,
-  vendorPortfolioUpload,
 } = require("../config/upload");
 // Vendor profile change routes.
 const {
@@ -95,6 +94,15 @@ router.post(
   uploadVendorProfilePhoto,
 );
 
+// VENDOR: Delete business profile photo.
+router.delete(
+  "/me/profile-photo",
+  verifyFirebaseToken,
+  requireAuth,
+  requireRole("vendor"),
+  deleteVendorProfilePhoto,
+);
+
 // VENDOR: Upload or replace PAN, GST, or business license.
 router.post(
   "/me/documents/:documentType",
@@ -129,15 +137,6 @@ router.get(
   requireAuth,
   requireRole("vendor"),
   getVendorProfileChangeStatus,
-);
-// VENDOR: Upload portfolio photos and videos.
-router.post(
-  "/me/portfolio",
-  verifyFirebaseToken,
-  requireAuth,
-  requireRole("vendor"),
-  vendorPortfolioUpload.single("file"),
-  uploadVendorPortfolioMedia,
 );
 
 // PUBLIC: Get approved and active vendors for the homepage.
