@@ -14,6 +14,10 @@ const {
   uploadVendorPortfolioMedia,
   getMyPortfolioMedia,
   deleteMyPortfolioMedia,
+  uploadMyBrochure,
+  getMyBrochures,
+  viewMyBrochure,
+  deleteMyBrochure,
 } = require("../controllers/vendorUploadController");
 const {
   getMyVendorServices,
@@ -28,7 +32,10 @@ const {
   toggleMyPackagePublish,
 } = require("../controllers/vendorPackageController");
 
-const { vendorPortfolioUpload } = require("../config/upload");
+const {
+  vendorPortfolioUpload,
+  vendorDocumentUpload,
+} = require("../config/upload");
 
 const router = express.Router();
 
@@ -124,6 +131,43 @@ router.patch(
   requireAuth,
   requireRole("vendor"),
   toggleMyPackagePublish,
+);
+
+// Upload vendor brochure PDF.
+router.post(
+  "/me/brochures",
+  verifyFirebaseToken,
+  requireAuth,
+  requireRole("vendor"),
+  vendorDocumentUpload.single("file"),
+  uploadMyBrochure,
+);
+
+// Get vendor brochures.
+router.get(
+  "/me/brochures",
+  verifyFirebaseToken,
+  requireAuth,
+  requireRole("vendor"),
+  getMyBrochures,
+);
+
+// View vendor brochure PDF in browser.
+router.get(
+  "/me/brochures/:brochureId/view",
+  verifyFirebaseToken,
+  requireAuth,
+  requireRole("vendor"),
+  viewMyBrochure,
+);
+
+// Delete vendor brochure.
+router.delete(
+  "/me/brochures/:brochureId",
+  verifyFirebaseToken,
+  requireAuth,
+  requireRole("vendor"),
+  deleteMyBrochure,
 );
 
 module.exports = router;

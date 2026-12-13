@@ -46,6 +46,10 @@ import {
   uploadVendorPortfolioMedia,
   getMyPortfolioMedia,
   deleteMyPortfolioMedia,
+  uploadVendorBrochure,
+  getMyBrochures,
+  getMyBrochurePdf,
+  deleteMyBrochure,
   getVendorCategories,
   getOnboardingServices,
   updateOnboardingServices,
@@ -71,9 +75,9 @@ import {
   Crown,
   INITIAL_ACCOUNT,
   INITIAL_AD_FORM,
-  INITIAL_BROCHURES,
   INITIAL_BOOKING_HISTORY,
   INITIAL_CAMPAIGNS,
+  INITIAL_DOCUMENTS,
   INITIAL_ENQUIRIES,
   INITIAL_NOTIFICATIONS,
   INITIAL_PASSWORD_FORM,
@@ -208,7 +212,28 @@ export default function VendorDashboard() {
         }
 
         const profile = response.data.profile;
-        const backendDocuments = profile.documents || {};
+
+        const backendDocuments =
+          response.data.onboarding?.documents || profile.documents || {};
+
+        if (isMounted) {
+          setDocuments(
+            INITIAL_DOCUMENTS.map((document) => {
+              const backendDoc = backendDocuments[document.documentType] || {};
+
+              return {
+                ...document,
+                fileName: backendDoc.originalName || "",
+                status: backendDoc.publicId
+                  ? "Uploaded"
+                  : document.mandatory
+                    ? "Required"
+                    : "Optional",
+                fileUrl: backendDoc.secureUrl || "",
+              };
+            }),
+          );
+        }
         // Determine if the vendor is in onboarding mode (no vendor profile yet)
         const onboarding = response.data.onboarding;
 
@@ -580,7 +605,7 @@ export default function VendorDashboard() {
   // Account Manage — Media (Real Photo + Video Upload) & Brochures (Real PDF Upload)
   const [mediaItems, setMediaItems] = useState([]);
   const [businessVideo, setBusinessVideo] = useState(null);
-  const [brochures, setBrochures] = useState(INITIAL_BROCHURES);
+  const [brochures, setBrochures] = useState([]);
   const [brochureTitle, setBrochureTitle] = useState("");
   const [brochureFile, setBrochureFile] = useState(null);
   const [brochureError, setBrochureError] = useState("");
@@ -1312,6 +1337,30 @@ export default function VendorDashboard() {
     }
   }, []);
 
+  // Load saved brochures from the backend.
+  const loadMyBrochures = useCallback(async () => {
+    try {
+      const response = await getMyBrochures();
+
+      if (!response?.success) {
+        throw new Error(response?.message || "Unable to load brochures.");
+      }
+
+      const items = (response.data?.brochures || []).map((item) => ({
+        id: item._id,
+        title: item.title,
+        fileName: item.originalName || "Brochure.pdf",
+        size: `${(item.size / (1024 * 1024)).toFixed(1)} MB`,
+        fileUrl: item.secureUrl,
+      }));
+
+      setBrochures(items);
+    } catch (error) {
+      console.error("Brochure loading failed:", error);
+      setToast(error.message || "Unable to load brochures.");
+    }
+  }, []);
+
   // Upload portfolio photos to the backend.
   async function handleUploadMediaPhotos(event) {
     const files = Array.from(event.target.files || []);
@@ -1384,50 +1433,85 @@ export default function VendorDashboard() {
     loadPortfolioMedia();
   }, [loadPortfolioMedia]);
 
+  // Load saved brochures when the dashboard opens.
+  useEffect(() => {
+    loadMyBrochures();
+  }, [loadMyBrochures]);
+
   // Real File Picker Upload for PDF Brochures
   function handleSelectBrochurePdf(event) {
     const file = event.target.files?.[0];
     if (!file) return;
-    setBrochureFile({
-      name: file.name,
-      size: `${Math.max(file.size / (1024 * 1024), 0.1).toFixed(1)} MB`,
-      url: URL.createObjectURL(file),
-    });
+
+    if (file.type !== "application/pdf") {
+      setBrochureError("Please select a PDF file.");
+      setBrochureFile(null);
+      event.target.value = "";
+      return;
+    }
+
+    // Store the actual File object for FormData upload.
+    setBrochureFile(file);
+
     if (!brochureTitle.trim()) {
       setBrochureTitle(
         file.name.replace(/\.[^/.]+$/, "").replace(/[-_]+/g, " "),
       );
     }
+
     setBrochureError("");
   }
 
-  function handleAddBrochure(event) {
+  async function handleAddBrochure(event) {
     event.preventDefault();
+
     if (!brochureFile) {
       brochurePdfInputRef.current?.click();
       setBrochureError("Please select a PDF brochure file to upload.");
       return;
     }
+
     const title = brochureTitle.trim() || brochureFile.name;
+
     if (title.length < 3) {
       setBrochureError("Brochure title must be at least 3 characters.");
       return;
     }
-    setBrochures((prev) => [
-      ...prev,
-      {
-        id: `b-${Date.now()}`,
-        title,
-        fileName: brochureFile.name,
-        size: brochureFile.size,
-        fileUrl: brochureFile.url,
-      },
-    ]);
-    setBrochureTitle("");
-    setBrochureFile(null);
-    setBrochureError("");
-    if (brochurePdfInputRef.current) brochurePdfInputRef.current.value = "";
-    setToast("PDF brochure uploaded and published.");
+
+    try {
+      setBrochureError("");
+
+      const response = await uploadVendorBrochure(brochureFile, title);
+
+      if (!response?.success || !response.data?.brochure) {
+        throw new Error(response?.message || "Brochure upload failed.");
+      }
+
+      const uploadedBrochure = response.data.brochure;
+
+      setBrochures((prev) => [
+        ...prev,
+        {
+          id: uploadedBrochure._id,
+          title: uploadedBrochure.title,
+          fileName: uploadedBrochure.originalName,
+          size: uploadedBrochure.size,
+          fileUrl: uploadedBrochure.secureUrl,
+        },
+      ]);
+
+      setBrochureTitle("");
+      setBrochureFile(null);
+      setBrochureError("");
+
+      if (brochurePdfInputRef.current) {
+        brochurePdfInputRef.current.value = "";
+      }
+
+      setToast("PDF brochure uploaded successfully.");
+    } catch (error) {
+      setBrochureError(error.message || "Brochure upload failed.");
+    }
   }
 
   function handleAddReminder(event) {
@@ -1745,6 +1829,10 @@ export default function VendorDashboard() {
     uploadVendorDocument,
     uploadVendorProfilePhoto,
     deleteVendorProfilePhoto,
+    uploadVendorBrochure,
+    getMyBrochures,
+    getMyBrochurePdf,
+    deleteMyBrochure,
     uploadingDocument,
     vendorCategories,
     visibleCustomerServices,

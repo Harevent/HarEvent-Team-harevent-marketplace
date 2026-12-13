@@ -319,6 +319,39 @@ const vendorSchema = new mongoose.Schema(
       publicId: { type: String, default: "" },
       secureUrl: { type: String, default: "" },
     },
+
+    brochures: {
+      type: [
+        {
+          title: {
+            type: String,
+            required: true,
+            trim: true,
+          },
+          publicId: {
+            type: String,
+            required: true,
+          },
+          secureUrl: {
+            type: String,
+            required: true,
+          },
+          originalName: {
+            type: String,
+            default: "",
+          },
+          size: {
+            type: Number,
+            default: 0,
+          },
+          uploadedAt: {
+            type: Date,
+            default: Date.now,
+          },
+        },
+      ],
+      default: [],
+    },
     documents: {
       pan: {
         publicId: { type: String, default: "" },

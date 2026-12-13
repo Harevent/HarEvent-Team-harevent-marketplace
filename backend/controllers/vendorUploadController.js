@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+const { Readable } = require("stream");
 const Vendor = require("../models/Vendor");
 const cloudinary = require("../config/cloudinary");
 const uploadBuffer = require("../utils/cloudinaryUpload");
@@ -545,6 +546,273 @@ async function deleteMyPortfolioMedia(req, res, next) {
   }
 }
 
+// Upload a vendor brochure PDF.
+async function uploadMyBrochure(req, res, next) {
+  let uploadedPublicId;
+  let savedToDatabase = false;
+
+  try {
+    if (!req.file) {
+      return res.status(400).json({
+        success: false,
+        message: "Please select a brochure PDF.",
+      });
+    }
+
+    const title = String(req.body.title || "").trim();
+
+    if (!title) {
+      return res.status(400).json({
+        success: false,
+        message: "Please enter a brochure title.",
+      });
+    }
+
+    if (req.file.mimetype !== "application/pdf") {
+      return res.status(400).json({
+        success: false,
+        message: "Only PDF brochures are allowed.",
+      });
+    }
+
+    const vendor = await Vendor.findOne({
+      userId: req.user.userId,
+    });
+
+    const onboarding = vendor
+      ? null
+      : await VendorOnboarding.findOne({
+          userId: req.user.userId,
+        });
+
+    if (!vendor && !onboarding) {
+      return res.status(404).json({
+        success: false,
+        message: "Vendor profile or onboarding application not found.",
+      });
+    }
+
+    const result = await uploadBuffer(req.file.buffer, {
+      folder: "harevent/vendors/brochures",
+      resource_type: "raw",
+      type: "upload",
+      use_filename: true,
+      unique_filename: true,
+      access_mode: "public",
+    });
+
+    uploadedPublicId = result.public_id;
+
+    const brochure = {
+      title,
+      publicId: result.public_id,
+      secureUrl: result.secure_url,
+      originalName: req.file.originalname,
+      size: req.file.size,
+      uploadedAt: new Date(),
+    };
+
+    if (vendor) {
+      vendor.brochures.push(brochure);
+      await vendor.save();
+    } else {
+      onboarding.brochures.push(brochure);
+      await onboarding.save();
+    }
+
+    savedToDatabase = true;
+
+    return res.status(201).json({
+      success: true,
+      message: "Brochure uploaded successfully.",
+      data: { brochure },
+    });
+  } catch (error) {
+    if (uploadedPublicId && !savedToDatabase) {
+      await cloudinary.uploader
+        .destroy(uploadedPublicId, {
+          resource_type: "raw",
+        })
+        .catch(() => {});
+    }
+
+    return next(error);
+  }
+}
+
+// Get vendor brochures.
+async function getMyBrochures(req, res, next) {
+  try {
+    const vendor = await Vendor.findOne({
+      userId: req.user.userId,
+    }).select("brochures");
+
+    if (vendor) {
+      return res.status(200).json({
+        success: true,
+        data: {
+          brochures: vendor.brochures || [],
+        },
+      });
+    }
+
+    const onboarding = await VendorOnboarding.findOne({
+      userId: req.user.userId,
+    }).select("brochures");
+
+    if (!onboarding) {
+      return res.status(404).json({
+        success: false,
+        message: "Vendor profile or onboarding application not found.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        brochures: onboarding.brochures || [],
+      },
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+// View a vendor brochure PDF in the browser.
+async function viewMyBrochure(req, res, next) {
+  try {
+    const { brochureId } = req.params;
+
+    if (!mongoose.isValidObjectId(brochureId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid brochure ID.",
+      });
+    }
+
+    const vendor = await Vendor.findOne({
+      userId: req.user.userId,
+    });
+
+    const onboarding = vendor
+      ? null
+      : await VendorOnboarding.findOne({
+          userId: req.user.userId,
+        });
+
+    if (!vendor && !onboarding) {
+      return res.status(404).json({
+        success: false,
+        message: "Vendor profile or onboarding application not found.",
+      });
+    }
+
+    const brochures = vendor ? vendor.brochures : onboarding.brochures;
+
+    const brochure = brochures.id(brochureId);
+
+    if (!brochure || !brochure.publicId) {
+      return res.status(404).json({
+        success: false,
+        message: "Brochure not found.",
+      });
+    }
+
+    const fileUrl = cloudinary.url(brochure.publicId, {
+      resource_type: "raw",
+      type: "upload",
+      secure: true,
+    });
+
+    const response = await fetch(fileUrl);
+
+    if (!response.ok || !response.body) {
+      return res.status(502).json({
+        success: false,
+        message: "Unable to retrieve brochure PDF.",
+      });
+    }
+
+    res.status(200);
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", 'inline; filename="brochure.pdf"');
+    res.setHeader("Content-Length", response.headers.get("content-length"));
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Cache-Control", "private, no-store");
+
+    Readable.fromWeb(response.body).pipe(res);
+  } catch (error) {
+    return next(error);
+  }
+}
+
+// Delete a vendor brochure.
+async function deleteMyBrochure(req, res, next) {
+  try {
+    const { brochureId } = req.params;
+
+    if (!mongoose.isValidObjectId(brochureId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid brochure ID.",
+      });
+    }
+
+    const vendor = await Vendor.findOne({
+      userId: req.user.userId,
+    });
+
+    const onboarding = vendor
+      ? null
+      : await VendorOnboarding.findOne({
+          userId: req.user.userId,
+        });
+
+    if (!vendor && !onboarding) {
+      return res.status(404).json({
+        success: false,
+        message: "Vendor profile or onboarding application not found.",
+      });
+    }
+
+    const brochures = vendor ? vendor.brochures : onboarding.brochures;
+
+    const brochure = brochures.id(brochureId);
+
+    if (!brochure) {
+      return res.status(404).json({
+        success: false,
+        message: "Brochure not found.",
+      });
+    }
+
+    const publicId = brochure.publicId;
+
+    brochure.deleteOne();
+
+    if (vendor) {
+      await vendor.save();
+    } else {
+      await onboarding.save();
+    }
+
+    await cloudinary.uploader
+      .destroy(publicId, {
+        resource_type: "raw",
+      })
+      .catch((error) => {
+        console.error("Brochure cleanup failed:", error.message);
+      });
+
+    return res.status(200).json({
+      success: true,
+      message: "Brochure deleted successfully.",
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
 module.exports = {
   uploadVendorProfilePhoto,
   deleteVendorProfilePhoto,
@@ -552,4 +820,8 @@ module.exports = {
   uploadVendorPortfolioMedia,
   getMyPortfolioMedia,
   deleteMyPortfolioMedia,
+  uploadMyBrochure,
+  getMyBrochures,
+  viewMyBrochure,
+  deleteMyBrochure,
 };

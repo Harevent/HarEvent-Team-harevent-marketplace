@@ -498,6 +498,65 @@ export const deleteMyPortfolioMedia = async (mediaId) => {
     },
   );
 };
+
+// Upload vendor brochure PDF.
+export const uploadVendorBrochure = async (file, title) => {
+  const formData = new FormData();
+  formData.append("file", file);
+  formData.append("title", title);
+
+  return apiRequest("/vendor/dashboard/me/brochures", {
+    method: "POST",
+    body: formData,
+  });
+};
+
+// Get vendor brochures.
+export const getMyBrochures = async () => {
+  return apiRequest("/vendor/dashboard/me/brochures", {
+    method: "GET",
+  });
+};
+
+// Delete vendor brochure.
+export const deleteMyBrochure = async (brochureId) => {
+  return apiRequest(
+    `/vendor/dashboard/me/brochures/${encodeURIComponent(brochureId)}`,
+    {
+      method: "DELETE",
+    },
+  );
+};
+
+// Open a brochure PDF securely in the browser.
+export const getMyBrochurePdf = async (brochureId) => {
+  await auth.authStateReady();
+
+  const user = auth.currentUser;
+
+  if (!user) {
+    throw new Error("Authentication required. Please sign in again.");
+  }
+
+  const token = await user.getIdToken();
+
+  const response = await fetch(
+    `${API_BASE_URL.replace(/\/$/, "")}/vendor/dashboard/me/brochures/${encodeURIComponent(brochureId)}/view`,
+    {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    },
+  );
+
+  if (!response.ok) {
+    throw new Error("Unable to open brochure PDF.");
+  }
+
+  return URL.createObjectURL(await response.blob());
+};
+
 export const submitVendorOnboarding = async () => {
   return apiRequest("/vendors/me/onboarding/submit", {
     method: "POST",

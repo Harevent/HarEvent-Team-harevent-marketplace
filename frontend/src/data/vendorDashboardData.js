@@ -32,6 +32,7 @@ export const INITIAL_DOCUMENTS = [
     requiredNote: "Mandatory for KYC verification",
     fileName: "",
     status: "Required",
+    fileUrl: "",
   },
   {
     id: "doc-gst",
@@ -41,6 +42,7 @@ export const INITIAL_DOCUMENTS = [
     requiredNote: "Optional business tax registration",
     fileName: "",
     status: "Optional",
+    fileUrl: "",
   },
   {
     id: "doc-trade",
@@ -50,6 +52,7 @@ export const INITIAL_DOCUMENTS = [
     requiredNote: "Optional business credibility document",
     fileName: "",
     status: "Optional",
+    fileUrl: "",
   },
 ];
 
@@ -169,16 +172,6 @@ export const INITIAL_ENQUIRIES = [
         timestamp: "3d ago",
       },
     ],
-  },
-];
-
-export const INITIAL_BROCHURES = [
-  {
-    id: "b1",
-    title: "Wedding Mandap & Floral Rate Card 2026–27",
-    fileName: "Mayur-Wedding-Brochure-2026.pdf",
-    size: "2.4 MB",
-    fileUrl: "",
   },
 ];
 

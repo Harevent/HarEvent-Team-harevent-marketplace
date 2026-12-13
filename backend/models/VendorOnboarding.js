@@ -133,6 +133,36 @@ const vendorOnboardingSchema = new mongoose.Schema(
         },
       },
     ],
+
+    brochures: [
+      {
+        title: {
+          type: String,
+          required: true,
+          trim: true,
+        },
+        publicId: {
+          type: String,
+          required: true,
+        },
+        secureUrl: {
+          type: String,
+          required: true,
+        },
+        originalName: {
+          type: String,
+          default: "",
+        },
+        size: {
+          type: Number,
+          default: 0,
+        },
+        uploadedAt: {
+          type: Date,
+          default: Date.now,
+        },
+      },
+    ],
     status: {
       type: String,
       enum: ["draft", "pending", "under_review", "completed", "rejected"],

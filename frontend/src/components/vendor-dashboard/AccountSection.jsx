@@ -40,8 +40,10 @@ export default function AccountSection() {
     completionPercent,
     customServiceName,
     digitsOnly,
+    deleteMyBrochure,
     documents,
     editingPackageId,
+    getMyBrochurePdf,
     handleAddBrochure,
     handleAddCity,
     handleAddCustomService,
@@ -1721,25 +1723,56 @@ export default function AccountSection() {
 
                 <div className="flex items-center gap-2">
                   {doc.fileUrl && (
-                    <a
-                      href={doc.fileUrl}
-                      target="_blank"
-                      rel="noreferrer"
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          const pdfUrl = await getMyBrochurePdf(doc.id);
+
+                          const newTab = window.open(pdfUrl, "_blank");
+
+                          if (!newTab) {
+                            URL.revokeObjectURL(pdfUrl);
+                            setToast("Please allow pop-ups to view the PDF.");
+                            return;
+                          }
+
+                          newTab.opener = null;
+                        } catch (error) {
+                          setToast(
+                            error.message || "Unable to open brochure PDF.",
+                          );
+                        }
+                      }}
                       className="vd-btn-secondary h-8.5 px-3 text-[13px]"
                     >
                       View PDF
-                    </a>
+                    </button>
                   )}
                   <span className="vd-badge-accepted rounded px-2.5 py-0.5 text-[12px] font-medium">
                     Published
                   </span>
                   <button
                     type="button"
-                    onClick={() =>
-                      setBrochures((prev) =>
-                        prev.filter((b) => b.id !== doc.id),
-                      )
-                    }
+                    onClick={async () => {
+                      try {
+                        const response = await deleteMyBrochure(doc.id);
+
+                        if (!response?.success) {
+                          throw new Error(
+                            response?.message || "Unable to delete brochure.",
+                          );
+                        }
+
+                        setBrochures((prev) =>
+                          prev.filter((b) => b.id !== doc.id),
+                        );
+
+                        setToast("Brochure deleted successfully.");
+                      } catch (error) {
+                        setToast(error.message || "Brochure deletion failed.");
+                      }
+                    }}
                     className="rounded p-1.5 text-[#778DA9] hover:text-[#0D1B2A]"
                     aria-label={`Remove ${doc.title}`}
                   >
