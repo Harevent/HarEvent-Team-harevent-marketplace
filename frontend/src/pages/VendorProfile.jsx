@@ -4,9 +4,9 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   ArrowRight,
   BadgeCheck,
-  CalendarDays,
   Check,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock3,
@@ -31,6 +31,7 @@ import {
 
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
+import { searchIndianCities } from "../data/cities";
 import { getVendorById } from "../data/vendors";
 import { getVendorListingBySlug, vendorListings } from "../data/vendorListings";
 import "./VendorProfile.css";
@@ -77,6 +78,105 @@ const defaultAmenities = [
   { label: "More", icon: MoreHorizontal },
 ];
 
+const quoteEventTypes = [
+  "Wedding",
+  "Reception",
+  "Engagement",
+  "Pre-Wedding",
+  "Birthday",
+  "Corporate Event",
+  "Other",
+];
+const quoteGuestRanges = [
+  "Below 50",
+  "50 - 100",
+  "100 - 250",
+  "250 - 500",
+  "500 - 1000",
+  "1000+",
+];
+const quoteBudgetRanges = [
+  "Below ₹50,000",
+  "₹50,000 - ₹1 Lakh",
+  "₹1 Lakh - ₹3 Lakh",
+  "₹3 Lakh - ₹5 Lakh",
+  "₹5 Lakh - ₹10 Lakh",
+  "Above ₹10 Lakh",
+];
+
+function QuoteDropdown({
+  id,
+  label,
+  value,
+  placeholder,
+  options,
+  onChange,
+  error,
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+
+  return (
+    <div
+      className="he-quote-dropdown"
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) {
+          setIsOpen(false);
+        }
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") setIsOpen(false);
+      }}
+    >
+      <span className="he-quote-dropdown-label">{label}</span>
+      <button
+        id={id}
+        type="button"
+        aria-label={`${label}: ${value || placeholder}`}
+        aria-haspopup="listbox"
+        aria-expanded={isOpen}
+        aria-controls={`${id}-options`}
+        onClick={() => setIsOpen((open) => !open)}
+        className="he-quote-dropdown-trigger"
+      >
+        <span className={value ? "" : "he-quote-dropdown-placeholder"}>
+          {value || placeholder}
+        </span>
+        <ChevronDown
+          size={16}
+          className={isOpen ? "he-quote-dropdown-chevron-open" : ""}
+        />
+      </button>
+      {isOpen && (
+        <div
+          id={`${id}-options`}
+          className="he-quote-dropdown-menu"
+          role="listbox"
+          aria-label={label}
+        >
+          {options.map((option) => (
+            <button
+              key={option}
+              type="button"
+              role="option"
+              aria-selected={value === option}
+              onClick={() => {
+                onChange(option);
+                setIsOpen(false);
+              }}
+              className={
+                value === option ? "he-quote-dropdown-option-selected" : ""
+              }
+            >
+              {option}
+            </button>
+          ))}
+        </div>
+      )}
+      {error && <small className="he-error">{error}</small>}
+    </div>
+  );
+}
+
 function QuoteForm({ vendor, onSubmit }) {
   const [data, setData] = useState({
     name: "",
@@ -84,18 +184,54 @@ function QuoteForm({ vendor, onSubmit }) {
     phone: "",
     date: "",
     eventType: "Wedding",
+    city: "",
     guests: "",
     budget: "",
     details: "",
   });
 
   const [errors, setErrors] = useState({});
+  const [cityOptions, setCityOptions] = useState([]);
+  const [citySearchError, setCitySearchError] = useState("");
+  const [cityDropdownOpen, setCityDropdownOpen] = useState(false);
+  const [citySelected, setCitySelected] = useState(false);
+
+  useEffect(() => {
+    const query = data.city.trim();
+
+    if (query.length < 2 || citySelected) return undefined;
+
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const options = await searchIndianCities(query, { limit: 8 });
+        if (!cancelled) {
+          setCityOptions(options);
+          setCityDropdownOpen(options.length > 0);
+          setCitySearchError("");
+        }
+      } catch (error) {
+        console.error("Quote form city search failed:", error);
+        if (!cancelled) {
+          setCityOptions([]);
+          setCityDropdownOpen(false);
+          setCitySearchError("City suggestions are unavailable. You can still enter your city.");
+        }
+      }
+    }, 300);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [data.city, citySelected]);
 
   const update = (key, value) => {
     setData((old) => ({
       ...old,
       [key]: value,
     }));
+    setErrors((old) => ({ ...old, [key]: "" }));
   };
 
   const submit = (e) => {
@@ -119,8 +255,20 @@ function QuoteForm({ vendor, onSubmit }) {
       next.date = "Select event date.";
     }
 
+    if (!data.city.trim()) {
+      next.city = "Enter your city.";
+    }
+
     if (!data.guests) {
       next.guests = "Select guests.";
+    }
+
+    if (!data.budget) {
+      next.budget = "Select your budget.";
+    }
+
+    if (!data.details.trim()) {
+      next.details = "Tell us about your event requirements.";
     }
 
     setErrors(next);
@@ -181,77 +329,102 @@ function QuoteForm({ vendor, onSubmit }) {
 
           <label>
             Event Date
-            <div className="he-input-icon">
-              <CalendarDays size={16} />
-              <input
-                type="date"
-                min={new Date().toISOString().split("T")[0]}
-                value={data.date}
-                onChange={(e) => update("date", e.target.value)}
-              />
-            </div>
+            <input
+              type="date"
+              min={new Date().toISOString().split("T")[0]}
+              value={data.date}
+              onChange={(e) => update("date", e.target.value)}
+            />
             {errors.date && <small className="he-error">{errors.date}</small>}
           </label>
 
-          <label>
-            Event Type
-            <select
-              value={data.eventType}
-              onChange={(e) => update("eventType", e.target.value)}
-            >
-              <option>Wedding</option>
-              <option>Reception</option>
-              <option>Engagement</option>
-              <option>Pre-Wedding</option>
-              <option>Birthday</option>
-              <option>Corporate Event</option>
-              <option>Other</option>
-            </select>
+          <label className="he-city-field">
+            City
+            <input
+              type="text"
+              autoComplete="address-level2"
+              placeholder="Search your city"
+              value={data.city}
+              onFocus={() => setCityDropdownOpen(cityOptions.length > 0)}
+              onBlur={() => setCityDropdownOpen(false)}
+              onChange={(e) => {
+                update("city", e.target.value);
+                setCitySelected(false);
+                setCityOptions([]);
+                setCitySearchError("");
+                setCityDropdownOpen(false);
+              }}
+            />
+            {cityDropdownOpen && cityOptions.length > 0 && (
+              <div className="he-city-suggestions" role="listbox" aria-label="City suggestions">
+                {cityOptions.map((option) => (
+                  <button
+                    key={option}
+                    type="button"
+                    role="option"
+                    aria-selected={data.city === option}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => {
+                      update("city", option);
+                      setCitySelected(true);
+                      setCityDropdownOpen(false);
+                      setCityOptions([]);
+                    }}
+                  >
+                    {option}
+                  </button>
+                ))}
+              </div>
+            )}
+            {citySearchError && (
+              <small className="he-error">{citySearchError}</small>
+            )}
+            {errors.city && <small className="he-error">{errors.city}</small>}
           </label>
 
-          <label>
-            Number of Guests
-            <select
-              value={data.guests}
-              onChange={(e) => update("guests", e.target.value)}
-            >
-              <option value="">Select Guests</option>
-              <option>Below 50</option>
-              <option>50 - 100</option>
-              <option>100 - 250</option>
-              <option>250 - 500</option>
-              <option>500 - 1000</option>
-              <option>1000+</option>
-            </select>
-            {errors.guests && (
-              <small className="he-error">{errors.guests}</small>
-            )}
-          </label>
+          <QuoteDropdown
+            id="quote-event-type"
+            label="Event Type"
+            value={data.eventType}
+            placeholder="Select Event"
+            options={quoteEventTypes}
+            onChange={(value) => update("eventType", value)}
+          />
+
+          <QuoteDropdown
+            id="quote-guest-count"
+            label="Number of Guests"
+            value={data.guests}
+            placeholder="Select Guests"
+            options={quoteGuestRanges}
+            onChange={(value) => update("guests", value)}
+            error={errors.guests}
+          />
+
+          <QuoteDropdown
+            id="quote-budget"
+            label="Your Budget"
+            value={data.budget}
+            placeholder="Select Budget"
+            options={quoteBudgetRanges}
+            onChange={(value) => update("budget", value)}
+            error={errors.budget}
+          />
         </div>
 
         <label className="he-full-field">
-          Your Budget
-          <select
-            value={data.budget}
-            onChange={(e) => update("budget", e.target.value)}
-          >
-            <option value="">Select Budget</option>
-            <option>Below ₹50,000</option>
-            <option>₹50,000 - ₹1 Lakh</option>
-            <option>₹1 Lakh - ₹3 Lakh</option>
-            <option>₹3 Lakh - ₹5 Lakh</option>
-            <option>Above ₹5 Lakh</option>
-          </select>
-        </label>
-
-        <label className="he-full-field">
-          Tell us about your event
+          Customer Requirements
           <textarea
             rows="3"
-            placeholder="Tell us about your event..."
+            placeholder="Share event details, guest needs, and specific requests..."
             value={data.details}
-            onChange={(e) => update("details", e.target.value)}
+            onChange={(e) => {
+              update("details", e.target.value);
+            }}
           />
+          {errors.details && (
+            <small className="he-error">{errors.details}</small>
+          )}
         </label>
 
         <button className="he-main-gradient-button" type="submit">
