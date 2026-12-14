@@ -20,7 +20,7 @@ import {
 import { useVendorDashboard } from "./VendorDashboardContext";
 
 export default function AccountSection() {
-  const { ACCOUNT_SUB_ITEMS, account, accountErrors, accountTab, availableDistricts, availableStates, availableSubdistricts, brochureError, brochureFile, brochurePdfInputRef, brochureTitle, brochures, businessVideo, categoriesLoading, cityDraft, cityError, completionPercent, customServiceName, digitsOnly, documents, editingPackageId, handleAddBrochure, handleAddCity, handleAddCustomService, handleCancelEditPackage, handleDeletePackage, handleEditPackage, handleRemoveCustomService, handleSaveAccountDetails, handleSavePackage, handleSelectBrochurePdf, handleTogglePublishPackage, handleToggleService, handleUploadMediaPhotos, handleUploadMediaVideo, kycVerified, mediaItems, packageErrors, packageForm, packages, profileChangeStatus, publishedPackages, resolveIndianSubdistrict, selectedPlanId, serviceError, services, setAccount, setAccountErrors, setAccountTab, setAvailableDistricts, setAvailableSubdistricts, setBrochureError, setBrochureTitle, setBrochures, setBusinessVideo, setCityDraft, setCityError, setCustomServiceName, setDocuments, setMediaItems, setPackageErrors, setPackageForm, setServiceError, setShowDistrictSuggestions, setShowStateSuggestions, setToast, setUploadingDocument, showDistrictSuggestions, showStateSuggestions, toast, uploadVendorDocument, uploadingDocument, vendorCategories, visibleCustomerServices } = useVendorDashboard();
+  const { ACCOUNT_SUB_ITEMS, account, accountErrors, accountTab, availableDistricts, availableStates, availableSubdistricts, brochureError, brochurePdfInputRef, brochures, businessVideo, categoriesLoading, cityDraft, cityError, completionPercent, customServiceName, digitsOnly, documents, editingPackageId, handleAddCity, handleAddCustomService, handleCancelEditPackage, handleDeletePackage, handleEditPackage, handleRemoveCustomService, handleSaveAccountDetails, handleSavePackage, handleSelectBrochurePdf, handleTogglePublishPackage, handleToggleService, handleUploadMediaPhotos, handleUploadMediaVideo, kycVerified, mediaItems, packageErrors, packageForm, packages, profileChangeStatus, publishedPackages, resolveIndianSubdistrict, selectedPlanId, serviceError, services, setAccount, setAccountErrors, setAccountTab, setAvailableDistricts, setAvailableSubdistricts, setBrochures, setBusinessVideo, setCityDraft, setCityError, setCustomServiceName, setDocuments, setMediaItems, setPackageErrors, setPackageForm, setServiceError, setShowDistrictSuggestions, setShowStateSuggestions, setToast, setUploadingDocument, showDistrictSuggestions, showStateSuggestions, toast, uploadVendorDocument, uploadingDocument, vendorCategories, visibleCustomerServices } = useVendorDashboard();
   return (
 <div className="space-y-5">
               {/* Sub-tab Strip */}
@@ -1596,54 +1596,29 @@ export default function AccountSection() {
                     </p>
                   </div>
 
-                  <form
-                    onSubmit={handleAddBrochure}
-                    className="vd-card-soft mb-5 space-y-3 p-4"
-                  >
-                    <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
-                      <input
-                        type="text"
-                        placeholder="Brochure title (e.g. Destination Wedding Packages 2027)"
-                        value={brochureTitle}
-                        onChange={(e) => {
-                          setBrochureTitle(e.target.value);
-                          setBrochureError("");
-                        }}
-                        className={`vd-input h-10 px-3 md:col-span-6 ${
-                          brochureError ? "is-error" : ""
-                        }`}
-                      />
-
-                      <label className="vd-btn-secondary h-10 cursor-pointer px-3 md:col-span-3">
-                        <Upload size={14} className="shrink-0" />
-                        <span className="truncate">
-                          {brochureFile ? brochureFile.name : "Choose PDF"}
+                  <div className="vd-card-soft mb-5 p-4">
+                    <label className="flex min-h-[72px] w-full cursor-pointer items-center justify-center gap-3 rounded-xl border border-dashed border-[#778DA9] bg-[#F4F5F3] px-4 py-4 text-[#1B263B] transition hover:border-[#1B263B] hover:bg-[#EEF2F6]">
+                      <Upload size={20} className="shrink-0" />
+                      <span className="text-center">
+                        <span className="block text-[15px] font-semibold">
+                          Upload PDF
                         </span>
-                        <input
-                          ref={brochurePdfInputRef}
-                          type="file"
-                          accept=".pdf,application/pdf"
-                          className="hidden"
-                          onChange={handleSelectBrochurePdf}
-                        />
-                      </label>
-
-                      <button
-                        type="submit"
-                        className="vd-btn-primary h-10 px-4 md:col-span-3"
-                      >
-                        <Upload size={14} className="shrink-0" /> Upload PDF
-                      </button>
-                    </div>
-                    {brochureFile && (
-                      <p className="text-[13px] font-medium text-[#1B263B]">
-                        Selected file: {brochureFile.name} ({brochureFile.size})
-                      </p>
-                    )}
+                        <span className="block text-[13px] text-[#778DA9]">
+                          Choose a brochure or rate card
+                        </span>
+                      </span>
+                      <input
+                        ref={brochurePdfInputRef}
+                        type="file"
+                        accept=".pdf,application/pdf"
+                        className="sr-only"
+                        onChange={handleSelectBrochurePdf}
+                      />
+                    </label>
                     {brochureError && (
                       <p className="vd-error-text">{brochureError}</p>
                     )}
-                  </form>
+                  </div>
 
                   <div className="divide-y divide-[#E0E1DD]">
                     {brochures.map((doc) => (

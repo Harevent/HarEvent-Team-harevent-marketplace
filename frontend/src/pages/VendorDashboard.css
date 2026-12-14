@@ -645,6 +645,16 @@
   box-shadow: 0 24px 60px rgba(13, 27, 42, 0.28);
 }
 
+.vd-preview-media-scroll {
+  overflow-x: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.vd-preview-media-scroll::-webkit-scrollbar {
+  display: none;
+}
+
 /* Privacy Switch Toggle */
 .vd-toggle {
   position: relative;

@@ -542,8 +542,6 @@ export default function VendorDashboard() {
   const [mediaItems, setMediaItems] = useState(INITIAL_MEDIA);
   const [businessVideo, setBusinessVideo] = useState(null);
   const [brochures, setBrochures] = useState(INITIAL_BROCHURES);
-  const [brochureTitle, setBrochureTitle] = useState("");
-  const [brochureFile, setBrochureFile] = useState(null);
   const [brochureError, setBrochureError] = useState("");
 
   // Leads & Inquiry
@@ -1180,45 +1178,24 @@ export default function VendorDashboard() {
   function handleSelectBrochurePdf(event) {
     const file = event.target.files?.[0];
     if (!file) return;
-    setBrochureFile({
-      name: file.name,
-      size: `${Math.max(file.size / (1024 * 1024), 0.1).toFixed(1)} MB`,
-      url: URL.createObjectURL(file),
-    });
-    if (!brochureTitle.trim()) {
-      setBrochureTitle(
-        file.name.replace(/\.[^/.]+$/, "").replace(/[-_]+/g, " "),
-      );
-    }
-    setBrochureError("");
-  }
-
-  function handleAddBrochure(event) {
-    event.preventDefault();
-    if (!brochureFile) {
-      brochurePdfInputRef.current?.click();
-      setBrochureError("Please select a PDF brochure file to upload.");
+    if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
+      setBrochureError("Please select a PDF brochure file.");
+      event.target.value = "";
       return;
     }
-    const title = brochureTitle.trim() || brochureFile.name;
-    if (title.length < 3) {
-      setBrochureError("Brochure title must be at least 3 characters.");
-      return;
-    }
+    const title = file.name.replace(/\.[^/.]+$/, "").replace(/[-_]+/g, " ");
     setBrochures((prev) => [
       ...prev,
       {
         id: `b-${Date.now()}`,
         title,
-        fileName: brochureFile.name,
-        size: brochureFile.size,
-        fileUrl: brochureFile.url,
+        fileName: file.name,
+        size: `${Math.max(file.size / (1024 * 1024), 0.1).toFixed(1)} MB`,
+        fileUrl: URL.createObjectURL(file),
       },
     ]);
-    setBrochureTitle("");
-    setBrochureFile(null);
     setBrochureError("");
-    if (brochurePdfInputRef.current) brochurePdfInputRef.current.value = "";
+    event.target.value = "";
     setToast("PDF brochure uploaded and published.");
   }
 
@@ -1392,7 +1369,7 @@ export default function VendorDashboard() {
   }, [nextThreeMonths, calendarMap]);
 
 
-  const dashboardContextValue = { ACCOUNT_SUB_ITEMS, BOOKING_HISTORY_BADGE, CalendarIcon, Crown, MEMBERSHIP_PLANS, MessageSquare, PRO_TIPS, STATUS_BADGE_CLASS, Store, account, accountErrors, accountTab, activeLead, activeMonthKey, activeMonthMeta, activePlan, adErrors, availableDistricts, availableStates, availableSubdistricts, blockDateInput, blockError, blockReasonInput, bookingHistoryFilter, brochureError, brochureFile, brochurePdfInputRef, brochureTitle, brochures, businessVideo, campaigns, categoriesLoading, cityDraft, cityError, completionChecklist, completionPercent, currentMonthSchedule, customServiceName, digitsOnly, documents, editingPackageId, enquiries, filteredBookingHistory, filteredEnquiries, goToSection, handleAddBrochure, handleAddCity, handleAddCustomService, handleAddReminder, handleBlockSpecificDate, handleCancelEditPackage, handleCreateAd, handleCycleCalendarDay, handleDeletePackage, handleEditPackage, handleLogout, handlePasswordUpdate, handleRemoveCustomService, handleSaveAccountDetails, handleSavePackage, handleSelectBrochurePdf, handleSelectLead, handleSendInquiryReply, handleTogglePublishPackage, handleToggleService, handleUpdateLeadStatus, handleUploadMediaPhotos, handleUploadMediaVideo, kycVerified, leadFilter, leadSearch, mediaItems, monthGridCells, newAdForm, nextThreeMonths, notifications, packageErrors, packageForm, packages, passwordErrors, passwordForm, pendingEnquiryCount, privacy, profileChangeStatus, publishedPackages, reminderDraft, reminderError, reminders, replyDraft, replyError, resolveIndianSubdistrict, selectedPlanId, serviceError, services, setAccount, setAccountErrors, setAccountTab, setActiveMonthKey, setAdErrors, setAvailableDistricts, setAvailableSubdistricts, setBlockDateInput, setBlockError, setBlockReasonInput, setBookingHistoryFilter, setBrochureError, setBrochureTitle, setBrochures, setBusinessVideo, setCampaigns, setCityDraft, setCityError, setCustomServiceName, setDocuments, setLeadFilter, setLeadSearch, setMediaItems, setNewAdForm, setNotifications, setPackageErrors, setPackageForm, setPasswordErrors, setPasswordForm, setPreviewModalOpen, setPrivacy, setReminderDraft, setReminderError, setReminders, setReplyDraft, setReplyError, setSelectedPlanId, setServiceError, setShowDistrictSuggestions, setShowStateSuggestions, setToast, setUploadingDocument, showDistrictSuggestions, showStateSuggestions, toast, upcomingThreeMonthEvents, uploadVendorDocument, uploadingDocument, vendorCategories, visibleCustomerServices };
+  const dashboardContextValue = { ACCOUNT_SUB_ITEMS, BOOKING_HISTORY_BADGE, CalendarIcon, Crown, MEMBERSHIP_PLANS, MessageSquare, PRO_TIPS, STATUS_BADGE_CLASS, Store, account, accountErrors, accountTab, activeLead, activeMonthKey, activeMonthMeta, activePlan, adErrors, availableDistricts, availableStates, availableSubdistricts, blockDateInput, blockError, blockReasonInput, bookingHistoryFilter, brochureError, brochurePdfInputRef, brochures, businessVideo, campaigns, categoriesLoading, cityDraft, cityError, completionChecklist, completionPercent, currentMonthSchedule, customServiceName, digitsOnly, documents, editingPackageId, enquiries, filteredBookingHistory, filteredEnquiries, goToSection, handleAddCity, handleAddCustomService, handleAddReminder, handleBlockSpecificDate, handleCancelEditPackage, handleCreateAd, handleCycleCalendarDay, handleDeletePackage, handleEditPackage, handleLogout, handlePasswordUpdate, handleRemoveCustomService, handleSaveAccountDetails, handleSavePackage, handleSelectBrochurePdf, handleSelectLead, handleSendInquiryReply, handleTogglePublishPackage, handleToggleService, handleUpdateLeadStatus, handleUploadMediaPhotos, handleUploadMediaVideo, kycVerified, leadFilter, leadSearch, mediaItems, monthGridCells, newAdForm, nextThreeMonths, notifications, packageErrors, packageForm, packages, passwordErrors, passwordForm, pendingEnquiryCount, privacy, profileChangeStatus, publishedPackages, reminderDraft, reminderError, reminders, replyDraft, replyError, resolveIndianSubdistrict, selectedPlanId, serviceError, services, setAccount, setAccountErrors, setAccountTab, setActiveMonthKey, setAdErrors, setAvailableDistricts, setAvailableSubdistricts, setBlockDateInput, setBlockError, setBlockReasonInput, setBookingHistoryFilter, setBrochureError, setBrochures, setBusinessVideo, setCampaigns, setCityDraft, setCityError, setCustomServiceName, setDocuments, setLeadFilter, setLeadSearch, setMediaItems, setNewAdForm, setNotifications, setPackageErrors, setPackageForm, setPasswordErrors, setPasswordForm, setPreviewModalOpen, setPrivacy, setReminderDraft, setReminderError, setReminders, setReplyDraft, setReplyError, setSelectedPlanId, setServiceError, setShowDistrictSuggestions, setShowStateSuggestions, setToast, setUploadingDocument, showDistrictSuggestions, showStateSuggestions, toast, upcomingThreeMonthEvents, uploadVendorDocument, uploadingDocument, vendorCategories, visibleCustomerServices };
   if (profileLoading) {
     return null;
   }
@@ -1561,13 +1538,13 @@ export default function VendorDashboard() {
               {/* Portfolio Photos Preview */}
               <div>
                 <h3 className="text-[16px] font-bold text-[#0D1B2A]">
-                  Portfolio Photos ({mediaItems.length})
+                  Portfolio Media ({mediaItems.length + (businessVideo?.url ? 1 : 0)})
                 </h3>
-                <div className="mt-2.5 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                  {mediaItems.slice(0, 4).map((m) => (
+                <div className="vd-preview-media-scroll mt-2.5 flex gap-3">
+                  {mediaItems.map((m) => (
                     <div
                       key={m.id}
-                      className="aspect-[4/3] overflow-hidden rounded-xl border border-[#E0E1DD]"
+                      className="aspect-[4/3] w-[220px] shrink-0 overflow-hidden rounded-xl border border-[#E0E1DD]"
                     >
                       <img
                         src={m.url}
@@ -1576,6 +1553,18 @@ export default function VendorDashboard() {
                       />
                     </div>
                   ))}
+                  {businessVideo?.url && (
+                    <div className="aspect-[4/3] w-[220px] shrink-0 overflow-hidden rounded-xl border border-[#E0E1DD] bg-black">
+                      <video
+                        src={businessVideo.url}
+                        controls
+                        playsInline
+                        preload="metadata"
+                        aria-label={`Portfolio video: ${businessVideo.name}`}
+                        className="h-full w-full object-contain"
+                      />
+                    </div>
+                  )}
                 </div>
               </div>
 
