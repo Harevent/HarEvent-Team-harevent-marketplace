@@ -984,3 +984,168 @@ test("PATCH /api/enquiries/:id/cancel handles a concurrent status change", async
     await closeServer(server);
   }
 });
+
+// 24. Customer can confirm their own accepted enquiry.
+test("PATCH /api/enquiries/:id/confirm confirms an accepted enquiry", async (t) => {
+  mockCustomerAuthentication(t);
+
+  const enquiry = {
+    _id: ENQUIRY_ID,
+    customerId: CUSTOMER_ID,
+    status: "accepted",
+    bookingStatus: "awaiting_customer",
+  };
+
+  const confirmedEnquiry = {
+    ...enquiry,
+    bookingStatus: "confirmed",
+    confirmedAt: new Date(),
+  };
+
+  t.mock.method(Enquiry, "findById", async () => enquiry);
+
+  let capturedFilter;
+  let capturedUpdate;
+
+  t.mock.method(
+    Enquiry,
+    "findOneAndUpdate",
+    async (filter, update) => {
+      capturedFilter = filter;
+      capturedUpdate = update;
+      return confirmedEnquiry;
+    },
+  );
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/enquiries/${ENQUIRY_ID}/confirm`,
+      {
+        method: "PATCH",
+        headers: {
+          Authorization: "Bearer valid-test-token",
+        },
+      },
+    );
+
+    const body = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.equal(body.success, true);
+    assert.equal(body.data.bookingStatus, "confirmed");
+    assert.ok(body.data.confirmedAt);
+
+    assert.deepEqual(capturedFilter, {
+      _id: ENQUIRY_ID,
+      customerId: CUSTOMER_ID,
+      status: "accepted",
+      bookingStatus: "awaiting_customer",
+    });
+
+    assert.equal(capturedUpdate.$set.bookingStatus, "confirmed");
+    assert.ok(capturedUpdate.$set.confirmedAt instanceof Date);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+// 25. Customer cannot confirm another customer's enquiry.
+test("PATCH /api/enquiries/:id/confirm denies another customer's enquiry", async (t) => {
+  mockCustomerAuthentication(t);
+
+  t.mock.method(Enquiry, "findById", async () => ({
+    _id: ENQUIRY_ID,
+    customerId: OTHER_CUSTOMER_ID,
+    status: "accepted",
+    bookingStatus: "awaiting_customer",
+  }));
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/enquiries/${ENQUIRY_ID}/confirm`,
+      {
+        method: "PATCH",
+        headers: {
+          Authorization: "Bearer valid-test-token",
+        },
+      },
+    );
+
+    const body = await response.json();
+
+    assert.equal(response.status, 403);
+    assert.equal(body.success, false);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+// 26. Customer cannot confirm an enquiry that is still pending.
+test("PATCH /api/enquiries/:id/confirm rejects a pending enquiry", async (t) => {
+  mockCustomerAuthentication(t);
+
+  t.mock.method(Enquiry, "findById", async () => ({
+    _id: ENQUIRY_ID,
+    customerId: CUSTOMER_ID,
+    status: "pending",
+    bookingStatus: null,
+  }));
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/enquiries/${ENQUIRY_ID}/confirm`,
+      {
+        method: "PATCH",
+        headers: {
+          Authorization: "Bearer valid-test-token",
+        },
+      },
+    );
+
+    const body = await response.json();
+
+    assert.equal(response.status, 409);
+    assert.equal(body.success, false);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+// 27. Customer cannot confirm an already confirmed booking again.
+test("PATCH /api/enquiries/:id/confirm rejects an already confirmed booking", async (t) => {
+  mockCustomerAuthentication(t);
+
+  t.mock.method(Enquiry, "findById", async () => ({
+    _id: ENQUIRY_ID,
+    customerId: CUSTOMER_ID,
+    status: "accepted",
+    bookingStatus: "confirmed",
+  }));
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/enquiries/${ENQUIRY_ID}/confirm`,
+      {
+        method: "PATCH",
+        headers: {
+          Authorization: "Bearer valid-test-token",
+        },
+      },
+    );
+
+    const body = await response.json();
+
+    assert.equal(response.status, 409);
+    assert.equal(body.success, false);
+  } finally {
+    await closeServer(server);
+  }
+});

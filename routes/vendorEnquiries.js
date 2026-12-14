@@ -11,6 +11,7 @@ const {
   getVendorEnquiries,
   getVendorEnquiryById,
   updateVendorEnquiryStatus,
+  completeVendorBooking,
 } = require("../controllers/vendorEnquiryController");
 
 const router = express.Router();
@@ -31,5 +32,8 @@ router.get("/:id", getVendorEnquiryById);
 
 // PATCH /api/vendor/enquiries/:id/status
 router.patch("/:id/status", updateVendorEnquiryStatus);
+
+// PATCH /api/vendor/enquiries/:id/complete
+router.patch("/:id/complete", completeVendorBooking);
 
 module.exports = router;

@@ -390,9 +390,106 @@ async function cancelEnquiry(req, res, next) {
   }
 }
 
+
+// CONFIRM CUSTOMER BOOKING
+// PATCH /api/enquiries/:id/confirm
+
+async function confirmEnquiryBooking(req, res, next) {
+  try {
+    const { id } = req.params;
+
+    // 1. Validate enquiry ID.
+    if (!/^[0-9a-fA-F]{24}$/.test(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid enquiry ID",
+      });
+    }
+
+    // 2. Find the authenticated customer's profile.
+    const customer = await Customer.findOne({
+      userId: req.user.userId,
+    });
+
+    if (!customer) {
+      return res.status(404).json({
+        success: false,
+        message: "Customer profile not found",
+      });
+    }
+
+    // 3. Find the enquiry.
+    const enquiry = await Enquiry.findById(id);
+
+    if (!enquiry) {
+      return res.status(404).json({
+        success: false,
+        message: "Enquiry not found",
+      });
+    }
+
+    // 4. Verify ownership.
+    if (enquiry.customerId.toString() !== customer._id.toString()) {
+      return res.status(403).json({
+        success: false,
+        message: "You are not authorized to confirm this booking",
+      });
+    }
+
+    // 5. Only accepted enquiries awaiting customer confirmation
+    // can become confirmed bookings.
+    if (
+      enquiry.status !== "accepted" ||
+      enquiry.bookingStatus !== "awaiting_customer"
+    ) {
+      return res.status(409).json({
+        success: false,
+        message: "This enquiry is not awaiting booking confirmation",
+      });
+    }
+
+    // 6. Update atomically to prevent duplicate or conflicting confirmation.
+    const confirmedEnquiry = await Enquiry.findOneAndUpdate(
+      {
+        _id: id,
+        customerId: customer._id,
+        status: "accepted",
+        bookingStatus: "awaiting_customer",
+      },
+      {
+        $set: {
+          bookingStatus: "confirmed",
+          confirmedAt: new Date(),
+        },
+      },
+      {
+        new: true,
+        runValidators: true,
+      }
+    );
+
+    if (!confirmedEnquiry) {
+      return res.status(409).json({
+        success: false,
+        message: "This booking can no longer be confirmed",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Booking confirmed successfully",
+      data: confirmedEnquiry,
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+
 module.exports = {
   createEnquiry,
   getCustomerEnquiries,
   getEnquiryById,
   cancelEnquiry,
+  confirmEnquiryBooking,
 };

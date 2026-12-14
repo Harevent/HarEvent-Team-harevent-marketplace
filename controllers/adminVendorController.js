@@ -1,6 +1,8 @@
 
 const mongoose = require("mongoose");
 const Vendor = require("../models/Vendor");
+const SubscriptionPlan = require("../models/SubscriptionPlan");
+const VendorSubscription = require("../models/VendorSubscription");
 
 // GET: List vendor applications.
 async function getVendorApplications(req, res, next) {
@@ -100,8 +102,10 @@ async function getVendorApplicationById(req, res, next) {
   }
 }
 
-// PATCH: Approve a pending vendor application.
+// PATCH: Approve a vendor and activate the free Basic subscription.
 async function approveVendor(req, res, next) {
+  let session;
+
   try {
     const { id } = req.params;
 
@@ -112,30 +116,125 @@ async function approveVendor(req, res, next) {
       });
     }
 
-    const vendor = await Vendor.findOneAndUpdate(
-      {
+    session = await mongoose.startSession();
+
+    let approvedVendor;
+    let subscription;
+
+    await session.withTransaction(async () => {
+      // Find the pending vendor.
+      const vendor = await Vendor.findOne({
         _id: id,
         approvalStatus: "pending",
         deletedAt: null,
-      },
-      {
-        $set: {
-          approvalStatus: "approved",
-          isActive: true,
-          rejectionReason: null,
-          reviewedBy: req.user.userId,
-          reviewedAt: new Date(),
-        },
-      },
-      {
-        new: true,
-        runValidators: true,
-      },
-    );
+      }).session(session);
 
-    if (!vendor) {
+      if (!vendor) {
+        throw new Error("VENDOR_NOT_PENDING");
+      }
+
+      // Find the configured active Basic plan.
+      const basicPlan = await SubscriptionPlan.findOne({
+        name: "BASIC",
+        isActive: true,
+      }).session(session);
+
+      if (!basicPlan) {
+        throw new Error("BASIC_PLAN_NOT_CONFIGURED");
+      }
+
+      // Prevent a duplicate active subscription.
+      const existingActiveSubscription = await VendorSubscription.findOne({
+        vendorId: vendor._id,
+        status: "active",
+      }).session(session);
+
+      if (existingActiveSubscription) {
+        throw new Error("ACTIVE_SUBSCRIPTION_EXISTS");
+      }
+
+      const approvedAt = new Date();
+      const expiresAt = new Date(approvedAt);
+      expiresAt.setUTCFullYear(expiresAt.getUTCFullYear() + 1);
+
+      // Approve the vendor.
+      vendor.approvalStatus = "approved";
+      vendor.isActive = true;
+      vendor.rejectionReason = null;
+      vendor.reviewedBy = req.user.userId;
+      vendor.reviewedAt = approvedAt;
+
+      await vendor.save({ session });
+
+      // Activate an existing pending Basic subscription, if present.
+      const pendingSubscription =
+        await VendorSubscription.findOneAndUpdate(
+          {
+            vendorId: vendor._id,
+            planId: basicPlan._id,
+            status: "pending",
+          },
+          {
+            $set: {
+              status: "active",
+              startsAt: approvedAt,
+              expiresAt,
+            },
+          },
+          {
+            new: true,
+            runValidators: true,
+            session,
+          },
+        );
+
+      if (pendingSubscription) {
+        subscription = pendingSubscription;
+      } else {
+        // Create a Basic subscription if no pending request exists.
+        const selectedCategoryIds = vendor.categoryIds;
+
+        const priceBreakdown = selectedCategoryIds.map((categoryId) => ({
+          categoryId,
+          amount: 0,
+          currency: basicPlan.currency || "INR",
+        }));
+
+        const [createdSubscription] = await VendorSubscription.create(
+          [
+            {
+              vendorId: vendor._id,
+              planId: basicPlan._id,
+              selectedCategoryIds,
+              priceBreakdown,
+              finalAmount: 0,
+              status: "active",
+              startsAt: approvedAt,
+              expiresAt,
+            },
+          ],
+          { session },
+        );
+
+        subscription = createdSubscription;
+      }
+
+      approvedVendor = vendor;
+    });
+
+    return res.status(200).json({
+      success: true,
+      message:
+        "Vendor approved and Basic subscription activated successfully.",
+      data: {
+        vendor: approvedVendor,
+        subscription,
+      },
+    });
+  } catch (error) {
+    if (error.message === "VENDOR_NOT_PENDING") {
       const exists = await Vendor.exists({
-        _id: id,
+        _id: req.params.id,
         deletedAt: null,
       });
 
@@ -147,13 +246,28 @@ async function approveVendor(req, res, next) {
       });
     }
 
-    return res.status(200).json({
-      success: true,
-      message: "Vendor approved successfully.",
-      data: vendor,
-    });
-  } catch (error) {
+    if (error.message === "BASIC_PLAN_NOT_CONFIGURED") {
+      return res.status(409).json({
+        success: false,
+        message: "Active Basic subscription plan is not configured.",
+      });
+    }
+
+    if (
+      error.message === "ACTIVE_SUBSCRIPTION_EXISTS" ||
+      error.code === 11000
+    ) {
+      return res.status(409).json({
+        success: false,
+        message: "Vendor already has an active subscription.",
+      });
+    }
+
     return next(error);
+  } finally {
+    if (session) {
+      await session.endSession();
+    }
   }
 }
 

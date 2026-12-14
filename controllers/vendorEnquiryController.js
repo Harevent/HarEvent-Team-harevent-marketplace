@@ -66,7 +66,7 @@ async function getVendorEnquiryById(req, res, next) {
 async function updateVendorEnquiryStatus(req, res, next) {
   try {
     const { id } = req.params;
-    const { status, vendorResponse } = req.body;
+    const { status, vendorResponse, quotedAmount } = req.body;
 
     if (!mongoose.isValidObjectId(id)) {
       return res.status(400).json({
@@ -107,6 +107,30 @@ async function updateVendorEnquiryStatus(req, res, next) {
       });
     }
 
+    // A quotation is required when the vendor accepts an enquiry.
+    if (status === "accepted") {
+      if (
+        typeof quotedAmount !== "number" ||
+        !Number.isFinite(quotedAmount) ||
+        quotedAmount < 0
+      ) {
+        return res.status(400).json({
+          success: false,
+          message:
+            "A valid non-negative quoted amount is required to accept an enquiry.",
+        });
+      }
+
+      enquiry.quotedAmount = quotedAmount;
+      enquiry.bookingStatus = "awaiting_customer";
+    } else if (quotedAmount !== undefined) {
+      return res.status(400).json({
+        success: false,
+        message:
+          "Quoted amount can only be provided when accepting an enquiry.",
+      });
+    }
+
     enquiry.status = status;
     enquiry.statusUpdatedAt = new Date();
 
@@ -118,8 +142,80 @@ async function updateVendorEnquiryStatus(req, res, next) {
 
     return res.status(200).json({
       success: true,
-      message: "Enquiry status updated successfully.",
+      message:
+        status === "accepted"
+          ? "Enquiry accepted and quotation sent successfully."
+          : "Enquiry status updated successfully.",
       data: enquiry,
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+// PATCH /api/vendor/enquiries/:id/complete
+async function completeVendorBooking(req, res, next) {
+  try {
+    const { id } = req.params;
+    const vendorId = req.user?.vendorId;
+
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid enquiry ID.",
+      });
+    }
+
+    if (!vendorId) {
+      return res.status(404).json({
+        success: false,
+        message: "Vendor profile not found.",
+      });
+    }
+
+    const completedEnquiry = await Enquiry.findOneAndUpdate(
+      {
+        _id: id,
+        vendorId,
+        status: "accepted",
+        bookingStatus: "confirmed",
+      },
+      {
+        $set: {
+          bookingStatus: "completed",
+          completedAt: new Date(),
+        },
+      },
+      {
+        new: true,
+        runValidators: true,
+      }
+    );
+
+    if (!completedEnquiry) {
+      const enquiry = await Enquiry.findOne({
+        _id: id,
+        vendorId,
+      }).select("status bookingStatus");
+
+      if (!enquiry) {
+        return res.status(404).json({
+          success: false,
+          message: "Enquiry not found.",
+        });
+      }
+
+      return res.status(409).json({
+        success: false,
+        message:
+          "Only confirmed bookings can be marked as completed.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Booking marked as completed successfully.",
+      data: completedEnquiry,
     });
   } catch (error) {
     return next(error);
@@ -130,4 +226,5 @@ module.exports = {
   getVendorEnquiries,
   getVendorEnquiryById,
   updateVendorEnquiryStatus,
+  completeVendorBooking,
 };
