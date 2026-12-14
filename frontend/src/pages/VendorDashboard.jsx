@@ -2018,11 +2018,20 @@ export default function VendorDashboard() {
                         key={m.id}
                         className="aspect-[4/3] overflow-hidden rounded-xl border border-[#E0E1DD]"
                       >
-                        <img
-                          src={m.url}
-                          alt={m.title}
-                          className="h-full w-full object-cover"
-                        />
+                        {m.type === "Video" ? (
+                          <video
+                            src={m.url}
+                            controls
+                            playsInline
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          <img
+                            src={m.url}
+                            alt={m.title}
+                            className="h-full w-full object-cover"
+                          />
+                        )}
                       </div>
                     ))}
                   </div>

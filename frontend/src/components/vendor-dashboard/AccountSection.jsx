@@ -1497,11 +1497,20 @@ export default function AccountSection() {
                         className="group overflow-hidden rounded-xl border border-[#E0E1DD] bg-[#F8F9F8]"
                       >
                         <div className="relative aspect-[4/3] overflow-hidden bg-[#E0E1DD]">
-                          <img
-                            src={item.url}
-                            alt={item.title}
-                            className="h-full w-full object-cover"
-                          />
+                          {item.type === "Video" ? (
+                            <video
+                              src={item.url}
+                              controls
+                              playsInline
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            <img
+                              src={item.url}
+                              alt={item.title}
+                              className="h-full w-full object-cover"
+                            />
+                          )}
                           <button
                             type="button"
                             onClick={() =>
@@ -1588,12 +1597,7 @@ export default function AccountSection() {
                     <h2 className="text-[19px] font-bold text-[#0D1B2A]">
                       Digital Brochures &amp; Price Lists
                     </h2>
-                    <p className="text-[14px] text-[#778DA9]">
-                      Upload PDF brochures and rate cards for prospective
-                      clients ({brochures.length} /{" "}
-                      {selectedPlanId === "Basic" ? "0 (Gold/Platinum)" : "5"}{" "}
-                      uploaded).
-                    </p>
+
                   </div>
 
                   <div className="vd-card-soft mb-5 p-4">
