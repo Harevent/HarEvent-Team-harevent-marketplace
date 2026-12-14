@@ -1439,49 +1439,24 @@ export default function VendorDashboard() {
   }, [loadMyBrochures]);
 
   // Real File Picker Upload for PDF Brochures
-  function handleSelectBrochurePdf(event) {
+  async function handleSelectBrochurePdf(event) {
     const file = event.target.files?.[0];
     if (!file) return;
 
     if (file.type !== "application/pdf") {
       setBrochureError("Please select a PDF file.");
-      setBrochureFile(null);
       event.target.value = "";
       return;
     }
 
-    // Store the actual File object for FormData upload.
-    setBrochureFile(file);
-
-    if (!brochureTitle.trim()) {
-      setBrochureTitle(
-        file.name.replace(/\.[^/.]+$/, "").replace(/[-_]+/g, " "),
-      );
-    }
-
-    setBrochureError("");
-  }
-
-  async function handleAddBrochure(event) {
-    event.preventDefault();
-
-    if (!brochureFile) {
-      brochurePdfInputRef.current?.click();
-      setBrochureError("Please select a PDF brochure file to upload.");
-      return;
-    }
-
-    const title = brochureTitle.trim() || brochureFile.name;
-
-    if (title.length < 3) {
-      setBrochureError("Brochure title must be at least 3 characters.");
-      return;
-    }
+    const title =
+      brochureTitle.trim() ||
+      file.name.replace(/\.[^/.]+$/, "").replace(/[-_]+/g, " ");
 
     try {
       setBrochureError("");
 
-      const response = await uploadVendorBrochure(brochureFile, title);
+      const response = await uploadVendorBrochure(file, title);
 
       if (!response?.success || !response.data?.brochure) {
         throw new Error(response?.message || "Brochure upload failed.");
@@ -1495,22 +1470,37 @@ export default function VendorDashboard() {
           id: uploadedBrochure._id,
           title: uploadedBrochure.title,
           fileName: uploadedBrochure.originalName,
-          size: uploadedBrochure.size,
+          size: `${(uploadedBrochure.size / (1024 * 1024)).toFixed(1)} MB`,
           fileUrl: uploadedBrochure.secureUrl,
         },
       ]);
 
-      setBrochureTitle("");
       setBrochureFile(null);
-      setBrochureError("");
-
-      if (brochurePdfInputRef.current) {
-        brochurePdfInputRef.current.value = "";
-      }
+      setBrochureTitle("");
+      event.target.value = "";
 
       setToast("PDF brochure uploaded successfully.");
     } catch (error) {
       setBrochureError(error.message || "Brochure upload failed.");
+    }
+  }
+
+  async function handleDeleteBrochure(brochureId) {
+    try {
+      const response = await deleteMyBrochure(brochureId);
+
+      if (!response?.success) {
+        throw new Error(response?.message || "Unable to delete brochure.");
+      }
+
+      setBrochures((prev) =>
+        prev.filter((brochure) => brochure.id !== brochureId),
+      );
+
+      setToast("Brochure deleted successfully.");
+    } catch (error) {
+      console.error("Failed to delete brochure:", error);
+      setToast(error.message || "Unable to delete brochure.");
     }
   }
 
@@ -1729,7 +1719,6 @@ export default function VendorDashboard() {
     filteredBookingHistory,
     filteredEnquiries,
     goToSection,
-    handleAddBrochure,
     handleAddCity,
     handleAddCustomService,
     handleAddReminder,
@@ -1745,6 +1734,7 @@ export default function VendorDashboard() {
     handleSaveAccountDetails,
     handleSavePackage,
     handleSelectBrochurePdf,
+    handleDeleteBrochure,
     handleSelectLead,
     handleSendInquiryReply,
     handleTogglePublishPackage,
