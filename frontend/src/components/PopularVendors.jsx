@@ -185,7 +185,13 @@ export default function PopularVendors() {
             >
               {visibleVendors.length > 0
                 ? visibleVendors.map((vendor, index) => (
-                    <VendorCard key={vendor.id} vendor={vendor} index={index} />
+                    <VendorCard
+                      key={vendor.id}
+                      vendor={vendor}
+                      index={index}
+                      showCategory={false}
+                      locationBelowName
+                    />
                   ))
                 : [1, 2, 3, 4].map((slot) => (
                     <EmptyVendorCard key={slot} category={activeFilter} />

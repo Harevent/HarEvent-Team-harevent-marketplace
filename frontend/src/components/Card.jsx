@@ -10,6 +10,8 @@ export function VendorCard({
   index,
   locationLabel,
   showPricing = true,
+  showCategory = true,
+  locationBelowName = false,
   disableActionNavigation = false,
 }) {
   const location = useLocation();
@@ -21,7 +23,6 @@ export function VendorCard({
       whileInView={{ opacity: 1, y: 0, scale: 1 }}
       viewport={{ once: true, margin: "-60px" }}
       transition={{ duration: 0.55, delay: index * 0.08, ease: EASE_OUT }}
-      whileHover={{ y: -8, transition: { duration: 0.3, ease: EASE_OUT } }}
       className="group relative flex flex-col overflow-hidden rounded-[15px] border border-[#F1DDE5] bg-white shadow-[0_3px_14px_rgba(71,34,52,0.04)] transition-[border-color,box-shadow] duration-300 hover:border-[#E9A0BA] hover:shadow-[0_18px_38px_rgba(71,34,52,0.16)] sm:min-h-[408px]"
     >
       <span className="pointer-events-none absolute left-0 top-0 z-30 h-[3px] w-0 bg-gradient-to-r from-[#D4145A] to-[#FF7628] transition-[width] duration-[700ms] group-hover:w-full" />
@@ -50,35 +51,63 @@ export function VendorCard({
 
       <div className="flex min-h-0 flex-1 flex-col px-4 pb-4 sm:px-5">
         {showPricing && (
-          <div className="mt-3.5 flex items-center justify-between gap-3">
-            <p className="flex items-baseline gap-1 text-[15px] font-bold leading-none text-[#382832]">
-              {vendor.priceFrom}
-              <span className="text-[11px] font-medium text-[#8A7580]">
-                {vendor.priceNote}
-              </span>
-            </p>
+          <div className="mt-3.5 flex items-start justify-between gap-3">
+            {locationBelowName ? (
+              <h3 className="min-w-0 truncate text-[17px] font-bold leading-[1.3] text-[#2E2230] transition-colors duration-300 group-hover:text-[#B41049]">
+                {vendor.businessName}
+              </h3>
+            ) : (
+              <p className="flex items-baseline gap-1 text-[15px] font-bold leading-none text-[#382832]">
+                {vendor.priceFrom}
+                <span className="text-[11px] font-medium text-[#8A7580]">
+                  {vendor.priceNote}
+                </span>
+              </p>
+            )}
 
-            <p className="flex shrink-0 items-center gap-1 text-[12px] font-medium text-[#8A7580]">
-              <MapPin size={13} className="shrink-0 text-[#D4145A]" />
-              {locationLabel || vendor.location}
-            </p>
+            {locationBelowName ? (
+              <div className="flex shrink-0 flex-col items-end gap-0.5">
+                <p className="text-[15px] font-bold leading-[1.3] text-[#382832]">
+                  {vendor.priceFrom}
+                </p>
+                <span className="text-[10px] font-medium leading-tight text-[#8A7580]">
+                  {vendor.priceNote}
+                </span>
+              </div>
+            ) : (
+              <p className="flex shrink-0 items-center gap-1 text-[12px] font-medium text-[#8A7580]">
+                <MapPin size={13} className="shrink-0 text-[#D4145A]" />
+                {locationLabel || vendor.location}
+              </p>
+            )}
           </div>
         )}
 
-        <p className={`${showPricing ? "mt-2.5" : "mt-3.5"} truncate text-[11px] font-bold uppercase tracking-[0.8px] text-[#D4145A]`}>
-          {vendor.category}
-        </p>
+        {locationBelowName && showPricing && (
+          <p className="mt-1 flex items-center gap-1 text-[12px] font-medium text-[#8A7580]">
+            <MapPin size={13} className="shrink-0 text-[#D4145A]" />
+            {locationLabel || vendor.location}
+          </p>
+        )}
 
-        <h3 className="mt-1 truncate text-[17px] font-bold leading-[1.3] text-[#2E2230] transition-colors duration-300 group-hover:text-[#B41049]">
-          {vendor.businessName}
-        </h3>
+        {showCategory && (
+          <p className={`${showPricing ? "mt-2.5" : "mt-3.5"} truncate text-[11px] font-bold uppercase tracking-[0.8px] text-[#D4145A]`}>
+            {vendor.category}
+          </p>
+        )}
+
+        {!locationBelowName && (
+          <h3 className={`${showCategory ? "mt-1" : showPricing ? "mt-2.5" : "mt-0"} truncate text-[17px] font-bold leading-[1.3] text-[#2E2230] transition-colors duration-300 group-hover:text-[#B41049]`}>
+            {vendor.businessName}
+          </h3>
+        )}
 
         <p className="mt-1.5 line-clamp-2 min-h-[39px] text-[13px] leading-[1.5] text-[#7C6A74]">
           {vendor.description}
         </p>
 
         <div
-          className={`${showPricing ? "mt-auto pt-2.5" : "mt-2 pt-1"} relative z-20 flex gap-2`}
+          className={`${showPricing ? "mt-auto pt-3" : "mt-2 pt-1"} relative z-20 flex gap-2`}
         >
           {disableActionNavigation ? (
             <button
