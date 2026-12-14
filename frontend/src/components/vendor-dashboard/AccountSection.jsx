@@ -200,7 +200,7 @@ export default function AccountSection() {
                 </div>
                 <div>
                   <p className="text-[15px] font-semibold text-[#0D1B2A]">
-                    Business Profile Photo
+                    Business Profile Photos
                   </p>
                   <p className="text-[13px] text-[#778DA9]">
                     Shown as your primary cover across customer listings.
