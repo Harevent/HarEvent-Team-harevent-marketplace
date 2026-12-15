@@ -1,4 +1,3 @@
-
 const express = require("express");
 
 const {
@@ -13,6 +12,7 @@ const {
   getVendorApplicationById,
   approveVendor,
   rejectVendor,
+  getVendorDashboardStats,
 } = require("../controllers/adminVendorController");
 
 const router = express.Router();
@@ -23,6 +23,9 @@ router.use(
   requireAuth,
   requireRole("admin", "super_admin")
 );
+
+// GET /api/admin/vendors/dashboard/stats
+router.get("/dashboard/stats", getVendorDashboardStats);
 
 // GET /api/admin/vendors
 router.get("/", getVendorApplications);

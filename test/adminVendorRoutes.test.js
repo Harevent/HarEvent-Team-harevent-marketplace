@@ -1,4 +1,3 @@
-
 const process = require("node:process");
 
 process.env.NODE_ENV = "test";
@@ -797,6 +796,281 @@ test("PATCH /api/admin/vendors/:id/reject returns 404 when vendor is missing", a
     const body = await response.json();
 
     assert.equal(response.status, 404);
+    assert.equal(body.success, false);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+
+// 17. Admin can fetch vendor dashboard statistics.
+test("GET /api/admin/vendors/dashboard/stats returns vendor statistics", async (t) => {
+  mockAuthentication(t);
+
+  const counts = [100, 20, 70, 10, 60, 40, 12];
+  let callIndex = 0;
+
+  t.mock.method(Vendor, "countDocuments", async () => {
+    return counts[callIndex++];
+  });
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/admin/vendors/dashboard/stats`,
+      {
+        headers: {
+          Authorization: "Bearer valid-test-token",
+        },
+      }
+    );
+
+    const body = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.equal(body.success, true);
+
+    assert.deepEqual(body.data, {
+      totalVendors: 100,
+      pendingVendors: 20,
+      approvedVendors: 70,
+      rejectedVendors: 10,
+      activeVendors: 60,
+      inactiveVendors: 40,
+      newVendors: 12,
+      newVendorsPeriod: "Last 30 days",
+    });
+
+    assert.equal(callIndex, 7);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+// 18. Dashboard statistics require authentication.
+test("GET /api/admin/vendors/dashboard/stats returns 401 without authentication", async () => {
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/admin/vendors/dashboard/stats`
+    );
+
+    const body = await response.json();
+
+    assert.equal(response.status, 401);
+    assert.equal(body.success, false);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+// 19. Customers cannot access vendor dashboard statistics.
+test("GET /api/admin/vendors/dashboard/stats returns 403 for a customer", async (t) => {
+  mockAuthentication(t, "customer");
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/admin/vendors/dashboard/stats`,
+      {
+        headers: {
+          Authorization: "Bearer valid-test-token",
+        },
+      }
+    );
+
+    const body = await response.json();
+
+    assert.equal(response.status, 403);
+    assert.equal(body.success, false);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+// 20. Dashboard statistics return zero counts when no vendors exist.
+test("GET /api/admin/vendors/dashboard/stats returns zero counts when no vendors exist", async (t) => {
+  mockAuthentication(t);
+
+  t.mock.method(Vendor, "countDocuments", async () => 0);
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/admin/vendors/dashboard/stats`,
+      {
+        headers: {
+          Authorization: "Bearer valid-test-token",
+        },
+      }
+    );
+
+    const body = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.equal(body.success, true);
+
+    assert.equal(body.data.totalVendors, 0);
+    assert.equal(body.data.pendingVendors, 0);
+    assert.equal(body.data.approvedVendors, 0);
+    assert.equal(body.data.rejectedVendors, 0);
+    assert.equal(body.data.activeVendors, 0);
+    assert.equal(body.data.inactiveVendors, 0);
+    assert.equal(body.data.newVendors, 0);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+
+// 21. Admin can search vendors by business name or public Vendor ID.
+test("GET /api/admin/vendors supports business name and Vendor ID search", async (t) => {
+  mockAuthentication(t);
+
+  let capturedFilter;
+
+  t.mock.method(Vendor, "find", (filter) => {
+    capturedFilter = filter;
+    return createQuery([]);
+  });
+
+  t.mock.method(Vendor, "countDocuments", async () => 0);
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/admin/vendors?search=Royal%20Events`,
+      {
+        headers: {
+          Authorization: "Bearer valid-test-token",
+        },
+      }
+    );
+
+    const body = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.equal(body.success, true);
+
+    assert.equal(capturedFilter.approvalStatus, "pending");
+    assert.equal(capturedFilter.deletedAt, null);
+    assert.equal(capturedFilter.$or.length, 2);
+
+    assert.equal(
+      capturedFilter.$or[0].businessName.$regex,
+      "Royal Events"
+    );
+
+    assert.equal(
+      capturedFilter.$or[1].publicVendorId.$regex,
+      "Royal Events"
+    );
+  } finally {
+    await closeServer(server);
+  }
+});
+
+// 22. Admin can filter vendors by location, category and event type.
+test("GET /api/admin/vendors supports location and category filters", async (t) => {
+  mockAuthentication(t);
+
+  let capturedFilter;
+
+  t.mock.method(Vendor, "find", (filter) => {
+    capturedFilter = filter;
+    return createQuery([]);
+  });
+
+  t.mock.method(Vendor, "countDocuments", async () => 0);
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/admin/vendors?city=Mumbai&state=Maharashtra&categoryId=${categoryId}&eventTypeId=${categoryId}`,
+      {
+        headers: {
+          Authorization: "Bearer valid-test-token",
+        },
+      }
+    );
+
+    const body = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.equal(body.success, true);
+
+    assert.equal(capturedFilter["location.city"].$regex, "Mumbai");
+    assert.equal(capturedFilter["location.state"].$regex, "Maharashtra");
+    assert.equal(capturedFilter.categoryIds, categoryId);
+    assert.equal(capturedFilter.eventTypeIds, categoryId);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+// 23. Admin can filter active and inactive vendors.
+test("GET /api/admin/vendors supports active status filtering", async (t) => {
+  mockAuthentication(t);
+
+  let capturedFilter;
+
+  t.mock.method(Vendor, "find", (filter) => {
+    capturedFilter = filter;
+    return createQuery([]);
+  });
+
+  t.mock.method(Vendor, "countDocuments", async () => 0);
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/admin/vendors?status=all&isActive=false`,
+      {
+        headers: {
+          Authorization: "Bearer valid-test-token",
+        },
+      }
+    );
+
+    const body = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.equal(body.success, true);
+
+    assert.equal(capturedFilter.approvalStatus, undefined);
+    assert.equal(capturedFilter.isActive, false);
+    assert.equal(capturedFilter.deletedAt, null);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+// 24. Invalid category IDs are rejected.
+test("GET /api/admin/vendors returns 400 for an invalid category ID", async (t) => {
+  mockAuthentication(t);
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/admin/vendors?categoryId=invalid-id`,
+      {
+        headers: {
+          Authorization: "Bearer valid-test-token",
+        },
+      }
+    );
+
+    const body = await response.json();
+
+    assert.equal(response.status, 400);
     assert.equal(body.success, false);
   } finally {
     await closeServer(server);

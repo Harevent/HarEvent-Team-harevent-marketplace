@@ -18,6 +18,7 @@ const vendorDashboardRoutes = require("./routes/vendorDashboard");
 const adminVendorRoutes = require("./routes/adminVendors");
 const subscriptionPlanRoutes = require("./routes/subscriptionPlans");
 const adminSubscriptionRoutes = require("./routes/adminSubscriptions");
+const adminCustomerRoutes = require("./routes/adminCustomers");
 
 const app = express();
 
@@ -84,9 +85,12 @@ app.use("/api/enquiries", enquiryRoutes);
 app.use("/api/vendor/enquiries", vendorEnquiryRoutes);
 app.use("/api/vendor/bookings", vendorBookingRoutes);
 app.use("/api/vendor/dashboard", vendorDashboardRoutes);
+
+// Admin routes
 app.use("/api/admin/vendors", adminVendorRoutes);
-app.use("/api/subscription-plans", subscriptionPlanRoutes);
+app.use("/api/admin/customers", adminCustomerRoutes);
 app.use("/api/admin/subscriptions", adminSubscriptionRoutes);
+app.use("/api/subscription-plans", subscriptionPlanRoutes);
 
 // Handle unknown routes
 app.use((req, res) => {

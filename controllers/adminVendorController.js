@@ -4,11 +4,22 @@ const Vendor = require("../models/Vendor");
 const SubscriptionPlan = require("../models/SubscriptionPlan");
 const VendorSubscription = require("../models/VendorSubscription");
 
-// GET: List vendor applications.
+// Escape special regex characters for safe text searching.
+function escapeRegex(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+// GET: List and filter vendor app lications.
 async function getVendorApplications(req, res, next) {
   try {
     const {
       status = "pending",
+      search,
+      city,
+      state,
+      categoryId,
+      eventTypeId,
+      isActive,
       page = 1,
       limit = 10,
     } = req.query;
@@ -16,8 +27,9 @@ async function getVendorApplications(req, res, next) {
     const pageNumber = Number(page);
     const limitNumber = Number(limit);
 
+    // Validate status and pagination.
     if (
-      !["pending", "approved", "rejected"].includes(status) ||
+      !["pending", "approved", "rejected", "all"].includes(status) ||
       !Number.isInteger(pageNumber) ||
       pageNumber < 1 ||
       !Number.isInteger(limitNumber) ||
@@ -30,10 +42,80 @@ async function getVendorApplications(req, res, next) {
       });
     }
 
+    // Validate category and event type IDs.
+    if (
+      (categoryId && !mongoose.isValidObjectId(categoryId)) ||
+      (eventTypeId && !mongoose.isValidObjectId(eventTypeId))
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid category ID or event type ID.",
+      });
+    }
+
+    // Validate active status.
+    if (
+      isActive !== undefined &&
+      !["true", "false"].includes(isActive)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "isActive must be true or false.",
+      });
+    }
+
+    // Build vendor query.
     const filter = {
-      approvalStatus: status,
       deletedAt: null,
     };
+
+    if (status !== "all") {
+      filter.approvalStatus = status;
+    }
+
+    // Search by business name or public Vendor ID.
+    if (search && search.trim()) {
+      const searchRegex = {
+        $regex: escapeRegex(search.trim()),
+        $options: "i",
+      };
+
+      filter.$or = [
+        { businessName: searchRegex },
+        { publicVendorId: searchRegex },
+      ];
+    }
+
+    // Filter by city.
+    if (city && city.trim()) {
+      filter["location.city"] = {
+        $regex: escapeRegex(city.trim()),
+        $options: "i",
+      };
+    }
+
+    // Filter by state.
+    if (state && state.trim()) {
+      filter["location.state"] = {
+        $regex: escapeRegex(state.trim()),
+        $options: "i",
+      };
+    }
+
+    // Filter by category.
+    if (categoryId) {
+      filter.categoryIds = categoryId;
+    }
+
+    // Filter by event type.
+    if (eventTypeId) {
+      filter.eventTypeIds = eventTypeId;
+    }
+
+    // Filter active or inactive vendors.
+    if (isActive !== undefined) {
+      filter.isActive = isActive === "true";
+    }
 
     const skip = (pageNumber - 1) * limitNumber;
 
@@ -56,6 +138,15 @@ async function getVendorApplications(req, res, next) {
       page: pageNumber,
       limit: limitNumber,
       totalPages: Math.ceil(total / limitNumber),
+      filters: {
+        status,
+        search: search || null,
+        city: city || null,
+        state: state || null,
+        categoryId: categoryId || null,
+        eventTypeId: eventTypeId || null,
+        isActive: isActive ?? null,
+      },
       data: vendors,
     });
   } catch (error) {
@@ -122,7 +213,6 @@ async function approveVendor(req, res, next) {
     let subscription;
 
     await session.withTransaction(async () => {
-      // Find the pending vendor.
       const vendor = await Vendor.findOne({
         _id: id,
         approvalStatus: "pending",
@@ -133,7 +223,6 @@ async function approveVendor(req, res, next) {
         throw new Error("VENDOR_NOT_PENDING");
       }
 
-      // Find the configured active Basic plan.
       const basicPlan = await SubscriptionPlan.findOne({
         name: "BASIC",
         isActive: true,
@@ -143,11 +232,11 @@ async function approveVendor(req, res, next) {
         throw new Error("BASIC_PLAN_NOT_CONFIGURED");
       }
 
-      // Prevent a duplicate active subscription.
-      const existingActiveSubscription = await VendorSubscription.findOne({
-        vendorId: vendor._id,
-        status: "active",
-      }).session(session);
+      const existingActiveSubscription =
+        await VendorSubscription.findOne({
+          vendorId: vendor._id,
+          status: "active",
+        }).session(session);
 
       if (existingActiveSubscription) {
         throw new Error("ACTIVE_SUBSCRIPTION_EXISTS");
@@ -157,7 +246,6 @@ async function approveVendor(req, res, next) {
       const expiresAt = new Date(approvedAt);
       expiresAt.setUTCFullYear(expiresAt.getUTCFullYear() + 1);
 
-      // Approve the vendor.
       vendor.approvalStatus = "approved";
       vendor.isActive = true;
       vendor.rejectionReason = null;
@@ -166,7 +254,6 @@ async function approveVendor(req, res, next) {
 
       await vendor.save({ session });
 
-      // Activate an existing pending Basic subscription, if present.
       const pendingSubscription =
         await VendorSubscription.findOneAndUpdate(
           {
@@ -185,36 +272,38 @@ async function approveVendor(req, res, next) {
             new: true,
             runValidators: true,
             session,
-          },
+          }
         );
 
       if (pendingSubscription) {
         subscription = pendingSubscription;
       } else {
-        // Create a Basic subscription if no pending request exists.
         const selectedCategoryIds = vendor.categoryIds;
 
-        const priceBreakdown = selectedCategoryIds.map((categoryId) => ({
-          categoryId,
-          amount: 0,
-          currency: basicPlan.currency || "INR",
-        }));
-
-        const [createdSubscription] = await VendorSubscription.create(
-          [
-            {
-              vendorId: vendor._id,
-              planId: basicPlan._id,
-              selectedCategoryIds,
-              priceBreakdown,
-              finalAmount: 0,
-              status: "active",
-              startsAt: approvedAt,
-              expiresAt,
-            },
-          ],
-          { session },
+        const priceBreakdown = selectedCategoryIds.map(
+          (categoryId) => ({
+            categoryId,
+            amount: 0,
+            currency: basicPlan.currency || "INR",
+          })
         );
+
+        const [createdSubscription] =
+          await VendorSubscription.create(
+            [
+              {
+                vendorId: vendor._id,
+                planId: basicPlan._id,
+                selectedCategoryIds,
+                priceBreakdown,
+                finalAmount: 0,
+                status: "active",
+                startsAt: approvedAt,
+                expiresAt,
+              },
+            ],
+            { session }
+          );
 
         subscription = createdSubscription;
       }
@@ -312,7 +401,7 @@ async function rejectVendor(req, res, next) {
       {
         new: true,
         runValidators: true,
-      },
+      }
     );
 
     if (!vendor) {
@@ -339,9 +428,85 @@ async function rejectVendor(req, res, next) {
   }
 }
 
+// GET: Vendor dashboard statistics.
+async function getVendorDashboardStats(req, res, next) {
+  try {
+    const now = new Date();
+    const thirtyDaysAgo = new Date(now);
+    thirtyDaysAgo.setDate(now.getDate() - 30);
+
+    const baseFilter = {
+      deletedAt: null,
+    };
+
+    const [
+      totalVendors,
+      pendingVendors,
+      approvedVendors,
+      rejectedVendors,
+      activeVendors,
+      inactiveVendors,
+      newVendors,
+    ] = await Promise.all([
+      Vendor.countDocuments(baseFilter),
+
+      Vendor.countDocuments({
+        ...baseFilter,
+        approvalStatus: "pending",
+      }),
+
+      Vendor.countDocuments({
+        ...baseFilter,
+        approvalStatus: "approved",
+      }),
+
+      Vendor.countDocuments({
+        ...baseFilter,
+        approvalStatus: "rejected",
+      }),
+
+      Vendor.countDocuments({
+        ...baseFilter,
+        isActive: true,
+      }),
+
+      Vendor.countDocuments({
+        ...baseFilter,
+        isActive: false,
+      }),
+
+      Vendor.countDocuments({
+        ...baseFilter,
+        createdAt: {
+          $gte: thirtyDaysAgo,
+          $lte: now,
+        },
+      }),
+    ]);
+
+    return res.status(200).json({
+      success: true,
+      message: "Vendor dashboard statistics fetched successfully.",
+      data: {
+        totalVendors,
+        pendingVendors,
+        approvedVendors,
+        rejectedVendors,
+        activeVendors,
+        inactiveVendors,
+        newVendors,
+        newVendorsPeriod: "Last 30 days",
+      },
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
 module.exports = {
   getVendorApplications,
   getVendorApplicationById,
   approveVendor,
   rejectVendor,
+  getVendorDashboardStats,
 };
