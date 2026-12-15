@@ -1,8 +1,11 @@
+import { useState } from "react";
 import {
   ArrowUpRight,
   Check,
   Clock,
   Eye,
+  Hash,
+  Info,
   Lightbulb,
   MapPin,
   ShieldCheck,
@@ -10,7 +13,9 @@ import {
 import { useVendorDashboard } from "./VendorDashboardContext";
 
 export default function DashboardHome() {
-  const { CalendarIcon, Crown, MessageSquare, PRO_TIPS, STATUS_BADGE_CLASS, Store, account, activePlan, completionChecklist, completionPercent, enquiries, goToSection, handleAddReminder, handleSelectLead, kycVerified, pendingEnquiryCount, reminderDraft, reminderError, reminders, setPreviewModalOpen, setReminderDraft, setReminderError, setReminders, upcomingThreeMonthEvents, visibleCustomerServices } = useVendorDashboard();
+  const { CalendarIcon, Crown, MessageSquare, PRO_TIPS, STATUS_BADGE_CLASS, Store, account, activePlan, completionChecklist, completionPercent, enquiries, goToSection, handleSelectLead, pendingEnquiryCount, setPreviewModalOpen, upcomingThreeMonthEvents, visibleCustomerServices } = useVendorDashboard();
+  const [verificationInfoOpen, setVerificationInfoOpen] = useState(false);
+
   return (
 <div className="space-y-6">
               {/* Asymmetric Split Executive Header */}
@@ -39,23 +44,68 @@ export default function DashboardHome() {
                           <h2 className="mt-0.5 text-[24px] font-bold leading-snug tracking-tight text-[#0D1B2A] sm:text-[26px]">
                             {account.businessName}
                           </h2>
+                          {account.vendorId && (
+                            <p className="mt-1.5">
+                              <span className="vd-badge-pending inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11.5px] font-bold tracking-wide">
+                                <Hash size={11} />
+                                Vendor ID: {account.vendorId}
+                              </span>
+                            </p>
+                          )}
                         </div>
                       </div>
 
-                      <span
-                        className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-semibold ${
-                          kycVerified
-                            ? "vd-badge-accepted"
-                            : "border border-[#778DA9]/45 bg-[#F4F5F3] text-[#1B263B]"
-                        }`}
-                      >
-                        <ShieldCheck size={13} />
-                        {kycVerified ? "Verified Listing" : "KYC Pending"}
-                      </span>
+                      <div className="relative flex items-center gap-1.5">
+                        <span
+                          className="vd-badge-pending inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-semibold"
+                        >
+                          <ShieldCheck size={13} />
+                          Under Review
+                        </span>
+                        <div
+                          className="relative"
+                          onMouseEnter={() => setVerificationInfoOpen(true)}
+                          onMouseLeave={() => setVerificationInfoOpen(false)}
+                          onFocus={() => setVerificationInfoOpen(true)}
+                          onBlur={() => setVerificationInfoOpen(false)}
+                        >
+                          <button
+                            type="button"
+                            aria-label="About verification status"
+                            aria-expanded={verificationInfoOpen}
+                            aria-describedby="verification-status-tip"
+                            onClick={() => setVerificationInfoOpen(true)}
+                            className="flex h-6 w-6 items-center justify-center rounded-full border border-[#D7DBE3] bg-white text-[#415A77] shadow-[0_1px_2px_rgba(13,27,42,0.06)] transition-colors duration-150 hover:border-[#415A77] hover:bg-[#F4F5F3] hover:text-[#0D1B2A] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#415A77]/40"
+                          >
+                            <Info size={13} strokeWidth={2.25} />
+                          </button>
+                          <div
+                            id="verification-status-tip"
+                            role="tooltip"
+                            className={`absolute right-0 top-full z-40 mt-2.5 w-64 origin-top-right rounded-xl border border-[#E0E1DD] bg-white p-3.5 text-left shadow-[0_16px_36px_rgba(13,27,42,0.16)] transition-all duration-150 ${
+                              verificationInfoOpen
+                                ? "visible translate-y-0 scale-100 opacity-100"
+                                : "invisible translate-y-1 scale-95 opacity-0"
+                            }`}
+                          >
+                            <span className="absolute -top-1 right-2.5 h-2.5 w-2.5 rotate-45 border-l border-t border-[#E0E1DD] bg-white" />
+                            <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#778DA9]">
+                              Review status
+                            </p>
+                            <p className="mt-1 text-[13px] font-bold text-[#0D1B2A]">
+                              Under Review
+                            </p>
+                            <p className="mt-1 text-[12px] leading-relaxed text-[#415A77]">
+                              The HarEvent team is reviewing your profile. Once approved, this status will change.
+                            </p>
+                          </div>
+                        </div>
+                      </div>
                     </div>
 
                     <p className="mt-3.5 text-[14px] leading-relaxed text-[#415A77]">
-                      {account.description}
+                      {account.description ||
+                        `Bespoke event styling and seamless on-day execution for weddings and celebrations across ${account.cities.join(", ")}.`}
                     </p>
 
                     <div className="mt-3 flex flex-wrap items-center gap-3 text-[13px] font-medium text-[#778DA9]">
@@ -378,91 +428,6 @@ export default function DashboardHome() {
                 </section>
               </div>
 
-              {/* Reminders + Pro Tips */}
-              <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-                {/* Reminders Widget */}
-                <section className="vd-card p-5 sm:p-6 xl:col-span-5">
-                  <div className="mb-4">
-                    <p className="text-[12px] font-bold uppercase tracking-[0.12em] text-[#778DA9]">
-                      REMINDERS
-                    </p>
-                    <h3 className="mt-1 text-[18px] font-bold text-[#0D1B2A]">
-                      Follow-ups &amp; Event Notes
-                    </h3>
-                  </div>
-
-                  <form onSubmit={handleAddReminder} className="space-y-2.5">
-                    <div className="flex flex-col gap-2 sm:flex-row">
-                      <input
-                        type="text"
-                        placeholder="Add reminder (e.g. Call bride family)"
-                        value={reminderDraft.title}
-                        onChange={(e) => {
-                          setReminderDraft({
-                            ...reminderDraft,
-                            title: e.target.value,
-                          });
-                          setReminderError("");
-                        }}
-                        className={`vd-input h-10 min-w-0 flex-1 px-3 ${
-                          reminderError ? "is-error" : ""
-                        }`}
-                      />
-                      <input
-                        type="text"
-                        placeholder="When (e.g. Tomorrow)"
-                        value={reminderDraft.dueDate}
-                        onChange={(e) =>
-                          setReminderDraft({
-                            ...reminderDraft,
-                            dueDate: e.target.value,
-                          })
-                        }
-                        className="vd-input h-10 px-3 sm:w-36"
-                      />
-                      <button
-                        type="submit"
-                        className="vd-btn-primary h-10 shrink-0 px-4"
-                      >
-                        Add
-                      </button>
-                    </div>
-                    {reminderError && (
-                      <p className="vd-error-text">{reminderError}</p>
-                    )}
-                  </form>
-
-                  <div className="mt-4 space-y-2.5">
-                    {reminders.map((rem) => (
-                      <div
-                        key={rem.id}
-                        className="vd-card-soft flex items-center justify-between gap-2 p-3"
-                      >
-                        <div>
-                          <p className="text-[14px] font-medium text-[#0D1B2A]">
-                            {rem.title}
-                          </p>
-                          <p className="text-[12px] text-[#778DA9]">
-                            {rem.dueDate}
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setReminders((prev) =>
-                              prev.filter((r) => r.id !== rem.id),
-                            )
-                          }
-                          className="rounded p-1.5 text-[#778DA9] hover:text-[#0D1B2A]"
-                          aria-label="Complete reminder"
-                        >
-                          <Check size={15} />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                </section>
-
                 {/* Pro Tips for Best Customer Inquiries */}
                 <section className="vd-card p-5 sm:p-6 xl:col-span-7">
                   <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
@@ -478,29 +443,51 @@ export default function DashboardHome() {
                     <button
                       type="button"
                       onClick={() => goToSection("account", "details")}
-                      className="text-[13px] font-semibold text-[#1B263B] hover:underline"
+                      className="inline-flex items-center gap-1 text-[13px] font-semibold text-[#1B263B] hover:underline"
                     >
-                      Optimize Profile →
+                      Optimize Profile
+                      <ArrowUpRight size={14} />
                     </button>
                   </div>
 
                   <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-                    {PRO_TIPS.map((tip, idx) => (
-                      <div key={tip.title} className="vd-card-soft p-4">
-                        <span className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-[#1B263B] text-[12px] font-bold tabular-nums text-[#E0E1DD]">
-                          0{idx + 1}
-                        </span>
-                        <h4 className="mt-2 text-[14px] font-semibold leading-snug text-[#0D1B2A]">
-                          {tip.title}
-                        </h4>
-                        <p className="mt-1 text-[13px] leading-relaxed text-[#415A77]">
-                          {tip.detail}
-                        </p>
-                      </div>
-                    ))}
+                    {PRO_TIPS.map((tip, idx) => {
+                      const TipIcon = tip.icon;
+
+                      return (
+                        <button
+                          key={tip.title}
+                          type="button"
+                          onClick={() => goToSection(tip.nav, tip.subTab)}
+                          className="group flex h-full flex-col rounded-xl border border-[#E0E1DD] bg-white p-4 text-left transition duration-150 hover:-translate-y-0.5 hover:border-[#778DA9] hover:shadow-[0_10px_24px_rgba(13,27,42,0.08)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#415A77]/35"
+                        >
+                          <div className="flex items-start justify-between gap-3">
+                            <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#F4F5F3] text-[#1B263B] ring-1 ring-[#E0E1DD]">
+                              <TipIcon size={18} />
+                            </span>
+                            <span className="text-[12px] font-bold tabular-nums text-[#778DA9]">
+                              0{idx + 1}
+                            </span>
+                          </div>
+                          <h4 className="mt-4 text-[15px] font-semibold leading-snug text-[#0D1B2A]">
+                            {tip.title}
+                          </h4>
+                          <p className="mt-1.5 flex-1 text-[13px] leading-relaxed text-[#415A77]">
+                            {tip.detail}
+                          </p>
+                          <span className="mt-4 inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#1B263B]">
+                            {tip.action}
+                            <ArrowUpRight
+                              size={14}
+                              className="transition-transform duration-150 group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
+                            />
+                          </span>
+                        </button>
+                      );
+                    })}
                   </div>
                 </section>
-              </div>
+             
             </div>
   );
 }

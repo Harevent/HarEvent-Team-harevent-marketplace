@@ -12,6 +12,7 @@ import {
   Menu,
   MessageSquare,
   Phone,
+  ShieldCheck,
   Store,
   X,
 } from "lucide-react";
@@ -161,6 +162,13 @@ export default function VendorDashboard() {
   const brochurePdfInputRef = useRef(null);
 
   const nextThreeMonths = useMemo(() => getNextThreeMonths(), []);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.classList.add("vd-scrollbar-hidden");
+
+    return () => root.classList.remove("vd-scrollbar-hidden");
+  }, []);
 
   // Navigation & UI state
   const [activeNav, setActiveNav] = useState("dashboard");
@@ -2098,38 +2106,53 @@ export default function VendorDashboard() {
         {/* ================================================================= */}
         <aside className={`vd-sidebar ${mobileMenuOpen ? "is-open" : ""}`}>
           <div className="p-3">
-            <div className="flex items-center justify-between gap-2 rounded-xl border border-[#415A77]/35 bg-[#1B263B]/80 p-3">
-              <div className="flex min-w-0 items-center gap-2.5">
-                <div className="h-10 w-10 shrink-0 overflow-hidden rounded-lg border border-[#415A77]/50 bg-[#0D1B2A]">
-                  {account.profilePhoto ? (
-                    <img
-                      src={account.profilePhoto}
-                      alt={account.businessName}
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <div className="flex h-full w-full items-center justify-center text-[14px] font-bold text-[#E0E1DD]">
-                      {account.businessName.slice(0, 1).toUpperCase()}
-                    </div>
-                  )}
+            <div className="rounded-xl border border-[#415A77]/35 bg-[#1B263B]/80 p-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <div className="h-10 w-10 shrink-0 overflow-hidden rounded-lg border border-[#415A77]/50 bg-[#0D1B2A]">
+                    {account.profilePhoto ? (
+                      <img
+                        src={account.profilePhoto}
+                        alt={account.businessName}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center text-[14px] font-bold text-[#E0E1DD]">
+                        {account.businessName.slice(0, 1).toUpperCase()}
+                      </div>
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="truncate text-[14px] font-semibold text-white">
+                      {account.businessName}
+                    </p>
+                    <p className="truncate text-[12px] text-[#778DA9]">
+                      {account.category}
+                    </p>
+                    {account.vendorId && (
+                      <p className="truncate text-[12px] text-[#778DA9]">
+                        {account.vendorId}
+                      </p>
+                    )}
+                  </div>
                 </div>
-                <div className="min-w-0">
-                  <p className="truncate text-[14px] font-semibold text-white">
-                    {account.businessName}
-                  </p>
-                  <p className="truncate text-[12px] text-[#778DA9]">
-                    {account.category}
-                  </p>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="vd-mobile-only rounded p-1 text-[#778DA9] hover:text-white"
+                  aria-label="Close menu"
+                >
+                  <X size={16} />
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => setMobileMenuOpen(false)}
-                className="vd-mobile-only rounded p-1 text-[#778DA9] hover:text-white"
-                aria-label="Close menu"
-              >
-                <X size={16} />
-              </button>
+              {account.vendorId && (
+                <span
+                  className="mt-2.5 inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold tracking-wide vd-badge-pending"
+                >
+                  <ShieldCheck size={11} />
+                  Under Review
+                </span>
+              )}
             </div>
           </div>
 

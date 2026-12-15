@@ -1,10 +1,81 @@
-import { MessageSquare, Phone, Search, Send } from "lucide-react";
+import {
+  Clock,
+  Hash,
+  MapPin,
+  MessageSquare,
+  Phone,
+  Search,
+  Send,
+  ShieldCheck,
+} from "lucide-react";
 import { useVendorDashboard } from "./VendorDashboardContext";
 
 export default function LeadsSection() {
-  const { STATUS_BADGE_CLASS, activeLead, digitsOnly, filteredEnquiries, handleSelectLead, handleSendInquiryReply, handleUpdateLeadStatus, leadFilter, leadSearch, replyDraft, replyError, setLeadFilter, setLeadSearch, setReplyDraft, setReplyError } = useVendorDashboard();
+  const { STATUS_BADGE_CLASS, account, activeLead, digitsOnly, filteredEnquiries, handleSelectLead, handleSendInquiryReply, handleUpdateLeadStatus, leadFilter, leadSearch, replyDraft, replyError, setLeadFilter, setLeadSearch, setReplyDraft, setReplyError } = useVendorDashboard();
   return (
 <div className="space-y-4">
+              <div className="vd-card p-4 sm:p-5">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-3.5">
+                    <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-[#E0E1DD] bg-[#1B263B]">
+                      {account.profilePhoto ? (
+                        <img
+                          src={account.profilePhoto}
+                          alt={account.businessName}
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center text-[20px] font-bold text-[#E0E1DD]">
+                          {account.businessName.slice(0, 1).toUpperCase()}
+                        </div>
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-[12px] font-bold uppercase tracking-[0.1em] text-[#778DA9]">
+                        {account.category}
+                      </p>
+                      <h2 className="break-words text-[21px] font-bold leading-snug text-[#0D1B2A] sm:text-[24px]">
+                        {account.businessName}
+                      </h2>
+                      {account.vendorId && (
+                        <span className="mt-1.5 vd-badge-pending inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11.5px] font-bold tracking-wide">
+                          <Hash size={11} />
+                          Vendor ID: {account.vendorId}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <span className="vd-badge-pending inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-semibold">
+                    <ShieldCheck size={13} />
+                    Under Review
+                  </span>
+                </div>
+
+                {account.description && (
+                  <p className="mt-3.5 text-[14px] leading-relaxed text-[#415A77]">
+                    {account.description}
+                  </p>
+                )}
+
+                <div className="mt-3 flex flex-wrap items-center gap-3 text-[13px] font-medium text-[#778DA9]">
+                  {account.cities?.length > 0 && (
+                    <span className="inline-flex items-center gap-1.5 text-[#1B263B]">
+                      <MapPin size={14} className="text-[#415A77]" />
+                      {account.cities.join(", ")}
+                    </span>
+                  )}
+                  {account.cities?.length > 0 &&
+                    account.typicalResponseTime && <span>·</span>}
+                  {account.typicalResponseTime && (
+                    <span className="inline-flex items-center gap-1.5 text-[#1B263B]">
+                      <Clock size={14} className="text-[#415A77]" />
+                      Replies {account.typicalResponseTime.toLowerCase()}
+                    </span>
+                  )}
+                </div>
+              </div>
+
               <div className="vd-card grid min-h-[580px] grid-cols-1 overflow-hidden xl:grid-cols-12">
                 <div className="flex flex-col border-b border-[#E0E1DD] xl:col-span-5 xl:border-b-0 xl:border-r">
                   <div className="space-y-3 border-b border-[#E0E1DD] p-4">

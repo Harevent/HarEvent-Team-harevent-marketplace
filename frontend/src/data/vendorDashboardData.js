@@ -1,6 +1,7 @@
 import {
   BarChart3,
   Calendar as CalendarIcon,
+  Clock3,
   Crown,
   FileText,
   Image as ImageIcon,
@@ -340,21 +341,36 @@ export const PRO_TIPS = [
     title: "Keep your typical response time under 6 hours",
     detail:
       "Couples and planners shortlist faster when they know they will receive a quote within a few hours.",
+    icon: Clock3,
+    action: "Update response time",
+    nav: "account",
+    subTab: "details",
   },
   {
     title: "Publish at least 4 event photos & 1 PDF brochure",
     detail:
       "Profiles with authentic work photos and transparent rate cards convert more browsing visitors into direct enquiries.",
+    icon: ImageIcon,
+    action: "Manage media",
+    nav: "account",
+    subTab: "media",
   },
   {
     title: "Highlight clear services for customer pages",
     detail:
       "Select your core offerings under Account Manage → Services so hosts find exact matches quickly.",
+    icon: Layers,
+    action: "Manage services",
+    nav: "account",
+    subTab: "services",
   },
   {
     title: "Update booked & blocked dates across the next 3 months",
     detail:
       "An accurate availability calendar prevents date clashes and improves enquiry quality.",
+    icon: CalendarIcon,
+    action: "Open calendar",
+    nav: "bookings",
   },
 ];
 
@@ -390,6 +406,7 @@ export const INITIAL_ACCOUNT = {
   businessName: "",
   ownerName: "",
   category: "",
+  vendorId: "HEV-01",
   profilePhoto: "",
   typicalResponseTime: "Within 6 hours",
   mobile: "",

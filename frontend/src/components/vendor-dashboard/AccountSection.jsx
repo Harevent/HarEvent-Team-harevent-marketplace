@@ -135,15 +135,7 @@ export default function AccountSection() {
                   {completionPercent}% Complete
                 </h2>
               </div>
-              {profileChangeStatus?.status === "pending" && (
-                <div className="profile-change-pending">
-                  <strong>Profile changes pending approval</strong>
-                  <p>
-                    Your submitted changes are awaiting admin review. Your
-                    current approved profile remains unchanged until approval.
-                  </p>
-                </div>
-              )}
+              
               {/* Next Account Details section continues here */}
               <span className="rounded-full border border-[#E0E1DD] bg-[#F4F5F3] px-3 py-1 text-[13px] font-semibold text-[#1B263B]">
                 {kycVerified ? "KYC PAN Verified" : "PAN Document Mandatory"}
