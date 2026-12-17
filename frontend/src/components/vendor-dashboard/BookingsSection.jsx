@@ -1,6 +1,14 @@
 import { History } from "lucide-react";
 import { useVendorDashboard } from "./VendorDashboardContext";
 
+// Calendar availability states map to the same status terms used in Booking
+// History, so "Booked" always reads as "Confirmed" everywhere.
+const CALENDAR_STATE_LABELS = {
+  booked: "Confirmed",
+  blocked: "Blocked",
+  available: "Available",
+};
+
 export default function BookingsSection() {
   const { BOOKING_HISTORY_BADGE, activeMonthKey, activeMonthMeta, blockDateInput, blockError, blockReasonInput, bookingHistoryFilter, currentMonthSchedule, filteredBookingHistory, handleBlockSpecificDate, handleCycleCalendarDay, monthGridCells, nextThreeMonths, setActiveMonthKey, setBlockDateInput, setBlockError, setBlockReasonInput, setBookingHistoryFilter, upcomingThreeMonthEvents } = useVendorDashboard();
   return (
@@ -39,11 +47,11 @@ export default function BookingsSection() {
                   <div className="mb-3 flex flex-wrap gap-4 text-[13px] text-[#415A77]">
                     <span className="flex items-center gap-1.5">
                       <span className="h-3.5 w-3.5 rounded border border-[#0D1B2A] bg-[#1B263B]" />
-                      Booked Date
+                      Confirmed (Booked)
                     </span>
                     <span className="flex items-center gap-1.5">
                       <span className="h-3.5 w-3.5 rounded border border-[#778DA9] bg-[#E0E1DD]" />
-                      Blocked Date
+                      Blocked (Unavailable)
                     </span>
                     <span className="flex items-center gap-1.5">
                       <span className="h-3.5 w-3.5 rounded border border-[#E0E1DD] bg-white" />
@@ -87,7 +95,7 @@ export default function BookingsSection() {
                           </span>
                           {state !== "available" && (
                             <span className="w-full truncate text-[10px] font-medium capitalize sm:text-[11px]">
-                              {state}
+                              {CALENDAR_STATE_LABELS[state] || state}
                             </span>
                           )}
                         </button>
@@ -158,7 +166,7 @@ export default function BookingsSection() {
                                 : "vd-badge-rejected"
                             }`}
                           >
-                            {ev.state}
+                            {CALENDAR_STATE_LABELS[ev.state] || ev.state}
                           </span>
                         </div>
                       ))}
@@ -179,8 +187,9 @@ export default function BookingsSection() {
                         Booking History
                       </h2>
                       <p className="text-[13px] text-[#778DA9]">
-                        Complete record of confirmed, past completed, and
-                        cancelled bookings.
+                        Confirmed dates from the calendar appear here as
+                        Confirmed bookings, alongside past Completed and
+                        Cancelled events.
                       </p>
                     </div>
                   </div>

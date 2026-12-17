@@ -1,32 +1,11 @@
 import { auth } from "../firebase";
-import { signInWithCustomToken, onAuthStateChanged } from "firebase/auth";
+import { signInWithCustomToken } from "firebase/auth";
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
 
 if (!API_BASE_URL) {
   throw new Error("VITE_API_BASE_URL is not configured.");
 }
-const waitForFirebaseUser = () => {
-  if (auth.currentUser) {
-    return Promise.resolve(auth.currentUser);
-  }
-
-  return new Promise((resolve, reject) => {
-    let unsubscribe = () => {};
-
-    unsubscribe = onAuthStateChanged(
-      auth,
-      (user) => {
-        unsubscribe();
-        resolve(user);
-      },
-      (error) => {
-        unsubscribe();
-        reject(error);
-      },
-    );
-  });
-};
 /**
  * Make a public request to HarEvent backend.
  * Used before the user has authenticated with Firebase.
@@ -462,6 +441,54 @@ export const uploadVendorDocument = async (documentType, file) => {
     method: "POST",
     body: formData,
   });
+};
+
+/**
+ * Open an uploaded business document (PAN / GST / business license).
+ * Returns a blob object URL suitable for window.open.
+ *
+ * GET /api/vendors/me/documents/:documentType/view
+ */
+export const getVendorDocumentView = async (documentType) => {
+  await auth.authStateReady();
+
+  const user = auth.currentUser;
+
+  if (!user) {
+    throw new Error("Authentication required. Please sign in again.");
+  }
+
+  const token = await user.getIdToken();
+
+  const response = await fetch(
+    `${API_BASE_URL.replace(/\/$/, "")}/vendors/me/documents/${encodeURIComponent(documentType)}/view`,
+    {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    },
+  );
+
+  if (!response.ok) {
+    throw new Error("Unable to open document.");
+  }
+
+  return URL.createObjectURL(await response.blob());
+};
+
+/**
+ * Delete an uploaded business document.
+ *
+ * DELETE /api/vendors/me/documents/:documentType
+ */
+export const deleteVendorDocument = async (documentType) => {
+  return apiRequest(
+    `/vendors/me/documents/${encodeURIComponent(documentType)}`,
+    {
+      method: "DELETE",
+    },
+  );
 };
 
 // Upload portfolio photo or video.

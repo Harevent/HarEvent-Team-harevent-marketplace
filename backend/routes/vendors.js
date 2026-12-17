@@ -25,6 +25,8 @@ const {
   uploadVendorProfilePhoto,
   deleteVendorProfilePhoto,
   uploadVendorDocument,
+  viewVendorDocument,
+  deleteVendorDocument,
 } = require("../controllers/vendorUploadController");
 // Multer configuration for file uploads.
 const {
@@ -111,6 +113,24 @@ router.post(
   requireRole("vendor"),
   vendorDocumentUpload.single("file"),
   uploadVendorDocument,
+);
+
+// VENDOR: View an uploaded business document inline.
+router.get(
+  "/me/documents/:documentType/view",
+  verifyFirebaseToken,
+  requireAuth,
+  requireRole("vendor"),
+  viewVendorDocument,
+);
+
+// VENDOR: Delete an uploaded business document.
+router.delete(
+  "/me/documents/:documentType",
+  verifyFirebaseToken,
+  requireAuth,
+  requireRole("vendor"),
+  deleteVendorDocument,
 );
 // VENDOR: Get own dashboard data.
 router.get(

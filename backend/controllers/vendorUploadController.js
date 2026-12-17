@@ -612,11 +612,15 @@ async function uploadMyBrochure(req, res, next) {
       uploadedAt: new Date(),
     };
 
+    let savedBrochure;
+
     if (vendor) {
       vendor.brochures.push(brochure);
+      savedBrochure = vendor.brochures[vendor.brochures.length - 1];
       await vendor.save();
     } else {
       onboarding.brochures.push(brochure);
+      savedBrochure = onboarding.brochures[onboarding.brochures.length - 1];
       await onboarding.save();
     }
 
@@ -625,7 +629,7 @@ async function uploadMyBrochure(req, res, next) {
     return res.status(201).json({
       success: true,
       message: "Brochure uploaded successfully.",
-      data: { brochure },
+      data: { brochure: savedBrochure },
     });
   } catch (error) {
     if (uploadedPublicId && !savedToDatabase) {
@@ -813,10 +817,158 @@ async function deleteMyBrochure(req, res, next) {
   }
 }
 
+const VENDOR_DOCUMENT_TYPES = ["pan", "gst", "businessLicense"];
+
+const DOCUMENT_CONTENT_TYPES = {
+  pdf: "application/pdf",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  png: "image/png",
+};
+
+// View an uploaded business document (PAN / GST / business license) inline.
+async function viewVendorDocument(req, res, next) {
+  try {
+    const { documentType } = req.params;
+
+    if (!VENDOR_DOCUMENT_TYPES.includes(documentType)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid document type.",
+      });
+    }
+
+    const vendor = await Vendor.findOne({ userId: req.user.userId });
+
+    const onboarding = vendor
+      ? null
+      : await VendorOnboarding.findOne({ userId: req.user.userId });
+
+    if (!vendor && !onboarding) {
+      return res.status(404).json({
+        success: false,
+        message: "Vendor profile or onboarding application not found.",
+      });
+    }
+
+    const document = (vendor ? vendor.documents : onboarding.documents)?.[
+      documentType
+    ];
+
+    if (!document || !document.publicId) {
+      return res.status(404).json({
+        success: false,
+        message: "Document not found.",
+      });
+    }
+
+    const fileUrl = cloudinary.url(document.publicId, {
+      resource_type: "raw",
+      type: "authenticated",
+      sign_url: true,
+      secure: true,
+    });
+
+    const response = await fetch(fileUrl);
+
+    if (!response.ok || !response.body) {
+      return res.status(502).json({
+        success: false,
+        message: "Unable to retrieve document.",
+      });
+    }
+
+    const extension = (document.originalName || "")
+      .split(".")
+      .pop()
+      ?.toLowerCase();
+
+    res.status(200);
+    res.setHeader(
+      "Content-Type",
+      DOCUMENT_CONTENT_TYPES[extension] || "application/octet-stream",
+    );
+    res.setHeader(
+      "Content-Disposition",
+      `inline; filename="${document.originalName || `document.${extension || "pdf"}`}"`,
+    );
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Cache-Control", "private, no-store");
+
+    Readable.fromWeb(response.body).pipe(res);
+  } catch (error) {
+    return next(error);
+  }
+}
+
+// Delete an uploaded business document (PAN / GST / business license).
+async function deleteVendorDocument(req, res, next) {
+  try {
+    const { documentType } = req.params;
+
+    if (!VENDOR_DOCUMENT_TYPES.includes(documentType)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid document type.",
+      });
+    }
+
+    const vendor = await Vendor.findOne({ userId: req.user.userId });
+
+    const onboarding = vendor
+      ? null
+      : await VendorOnboarding.findOne({ userId: req.user.userId });
+
+    if (!vendor && !onboarding) {
+      return res.status(404).json({
+        success: false,
+        message: "Vendor profile or onboarding application not found.",
+      });
+    }
+
+    const target = vendor || onboarding;
+    const document = target.documents?.[documentType];
+
+    if (!document || !document.publicId) {
+      return res.status(404).json({
+        success: false,
+        message: "Document not found.",
+      });
+    }
+
+    const publicId = document.publicId;
+
+    document.publicId = "";
+    document.secureUrl = "";
+    document.originalName = "";
+    document.uploadedAt = null;
+
+    await target.save();
+
+    await cloudinary.uploader
+      .destroy(publicId, {
+        resource_type: "raw",
+        type: "authenticated",
+      })
+      .catch((error) => {
+        console.error("Document cleanup failed:", error.message);
+      });
+
+    return res.status(200).json({
+      success: true,
+      message: "Document deleted successfully.",
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
 module.exports = {
   uploadVendorProfilePhoto,
   deleteVendorProfilePhoto,
   uploadVendorDocument,
+  viewVendorDocument,
+  deleteVendorDocument,
   uploadVendorPortfolioMedia,
   getMyPortfolioMedia,
   deleteMyPortfolioMedia,

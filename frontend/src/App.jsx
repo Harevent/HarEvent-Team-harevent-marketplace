@@ -147,15 +147,14 @@ function App() {
     <BrowserRouter>
       <>
         <Toaster
-          position="top-center"
+          position="top-right"
           reverseOrder={false}
           gutter={12}
           containerStyle={{
             top: "24px",
-            left: "50%",
-            transform: "translateX(-50%)",
+            right: "24px",
             bottom: "auto",
-            right: "auto",
+            left: "auto",
             zIndex: 99999,
           }}
           toastOptions={{

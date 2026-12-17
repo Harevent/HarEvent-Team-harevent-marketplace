@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import toast from "react-hot-toast";
 import {
   Bell,
   Check,
-  CheckCircle2,
   ChevronDown,
   Eye,
   Headphones,
@@ -44,6 +44,8 @@ import {
   uploadVendorProfilePhoto,
   deleteVendorProfilePhoto,
   uploadVendorDocument,
+  getVendorDocumentView,
+  deleteVendorDocument,
   uploadVendorPortfolioMedia,
   getMyPortfolioMedia,
   deleteMyPortfolioMedia,
@@ -182,7 +184,18 @@ export default function VendorDashboard() {
   const [notifPopoverOpen, setNotifPopoverOpen] = useState(false);
   const notifMenuRef = useRef(null);
   const [previewModalOpen, setPreviewModalOpen] = useState(false);
-  const [toast, setToast] = useState("");
+  // Side toasts (react-hot-toast): success / error variants.
+  const setToast = useCallback((message, variant = "success") => {
+    if (!message) return;
+
+    if (variant === "error") {
+      toast.error(message);
+    } else if (variant === "info") {
+      toast(message);
+    } else {
+      toast.success(message);
+    }
+  }, []);
 
   // Dashboard Reminders
   const [reminders, setReminders] = useState(INITIAL_REMINDERS);
@@ -291,16 +304,18 @@ export default function VendorDashboard() {
             onboarding?.typicalResponseTime || "Within 6 hours",
 
           // Fields not yet supplied by the backend
-          addressLine: profile.addressLine || "",
-          pincode: profile.pincode || "",
-          startingPrice: profile.startingPrice ?? "",
-          experienceYears: profile.experienceYears ?? "",
-          description: profile.description || "",
+          addressLine: profile.addressLine || "Shop No. 4, MG Road, Camp",
+          pincode: profile.pincode || "411001",
+          startingPrice: profile.startingPrice || "25000",
+          experienceYears: profile.experienceYears || "2 years",
+          description:
+            profile.description ||
+            "HarEvent verified wedding and event management vendor offering end-to-end planning, decor, catering coordination, and on-site hospitality.",
 
           // Optional contact channels
-          website: profile.website || "",
-          instagram: profile.instagram || "",
-          facebook: profile.facebook || "",
+          website: profile.website || "https://weddingpvtltd.in",
+          instagram: profile.instagram || "https://instagram.com/weddingpvtltd",
+          facebook: profile.facebook || "https://facebook.com/weddingpvtltd",
         }));
 
         // Load services according to the vendor's approval stage.
@@ -489,7 +504,7 @@ export default function VendorDashboard() {
   }, []);
 
   const [accountErrors, setAccountErrors] = useState({});
-  const [locationLoading, setLocationLoading] = useState(false);
+  const [, setLocationLoading] = useState(false);
   const [availableStates, setAvailableStates] = useState([]);
   const [availableDistricts, setAvailableDistricts] = useState([]);
   const [availableSubdistricts, setAvailableSubdistricts] = useState([]);
@@ -503,14 +518,14 @@ export default function VendorDashboard() {
         setAvailableStates(states || []);
       } catch (error) {
         console.error("Failed to load states:", error);
-        toast.error("Unable to load states.");
+        setToast("Unable to load states.", "error");
       } finally {
         setLocationLoading(false);
       }
     };
 
     loadStates();
-  }, []);
+  }, [setToast]);
 
   useEffect(() => {
     const loadDistricts = async () => {
@@ -535,7 +550,7 @@ export default function VendorDashboard() {
         setAvailableDistricts(districts || []);
       } catch (error) {
         console.error("Failed to load districts:", error);
-        toast.error("Unable to load districts.");
+        setToast("Unable to load districts.", "error");
       } finally {
         setLocationLoading(false);
       }
@@ -544,7 +559,7 @@ export default function VendorDashboard() {
     if (availableStates.length > 0) {
       loadDistricts();
     }
-  }, [account.state, availableStates]);
+  }, [account.state, availableStates, setToast]);
   useEffect(() => {
     const searchSubdistricts = async () => {
       if (!account.addressCity?.trim() || !account.state || !account.district) {
@@ -604,7 +619,7 @@ export default function VendorDashboard() {
   const [services, setServices] = useState([]);
   const [customServiceName, setCustomServiceName] = useState("");
   const [serviceError, setServiceError] = useState("");
-  const [servicesSaving, setServicesSaving] = useState(false);
+  const [, setServicesSaving] = useState(false);
   // Keep the latest service state and serialize automatic saves.
   const servicesRef = useRef([]);
   const servicesSaveQueueRef = useRef(Promise.resolve());
@@ -625,6 +640,7 @@ export default function VendorDashboard() {
   const [brochureTitle, setBrochureTitle] = useState("");
   const [brochureFile, setBrochureFile] = useState(null);
   const [brochureError, setBrochureError] = useState("");
+  const [brochureUploading, setBrochureUploading] = useState(false);
 
   // Leads & Inquiry
   const [enquiries, setEnquiries] = useState(INITIAL_ENQUIRIES);
@@ -693,12 +709,6 @@ export default function VendorDashboard() {
     };
   }, [notifPopoverOpen]);
 
-  useEffect(() => {
-    if (!toast) return undefined;
-    const timer = setTimeout(() => setToast(""), 3200);
-    return () => clearTimeout(timer);
-  }, [toast]);
-
   // Dynamic Profile Completion Breakdown
   const mandatoryPanUploaded = documents.some(
     (d) => d.id === "doc-pan" && d.status === "Uploaded",
@@ -737,7 +747,7 @@ export default function VendorDashboard() {
       },
       {
         id: "contacts",
-        label: "Customer Contact Channels",
+        label: "Business Contact Details",
         done: contactComplete,
         how: "Verify 10-digit contact & WhatsApp numbers, email, website & social links.",
         targetNav: "account",
@@ -888,13 +898,14 @@ export default function VendorDashboard() {
     setAccountErrors(nextErrors);
 
     if (hasErrors(nextErrors)) {
-      setToast("Please fix the highlighted fields in Account Details.");
+      setToast("Please fix the highlighted fields in Account Details.", "error");
       return;
     }
 
     if (!mandatoryPanUploaded) {
       setToast(
         "Owner PAN / Identity Proof is mandatory under Business Documents.",
+        "error",
       );
       return;
     }
@@ -932,6 +943,7 @@ export default function VendorDashboard() {
       setToast(
         error.message ||
           "Unable to submit your profile changes. Please try again.",
+        "error",
       );
     }
   }
@@ -1058,7 +1070,7 @@ export default function VendorDashboard() {
     } catch (error) {
       if (saveVersion === servicesSaveVersionRef.current) {
         setServiceError(error.message || "Failed to update services.");
-        setToast("Unable to save service changes.");
+        setToast("Unable to save service changes.", "error");
       }
     } finally {
       if (saveVersion === servicesSaveVersionRef.current) {
@@ -1167,7 +1179,7 @@ export default function VendorDashboard() {
     setPackageErrors(nextErrors);
 
     if (hasErrors(nextErrors)) {
-      setToast("Please fix the highlighted package fields.");
+      setToast("Please fix the highlighted package fields.", "error");
       return;
     }
 
@@ -1245,7 +1257,7 @@ export default function VendorDashboard() {
       setPackageErrors({});
     } catch (error) {
       console.error("Failed to save package:", error);
-      setToast(error.message || "Unable to save package.");
+      setToast(error.message || "Unable to save package.", "error");
     } finally {
       setPackagesSaving(false);
     }
@@ -1284,7 +1296,7 @@ export default function VendorDashboard() {
       setToast("Package deleted successfully.");
     } catch (error) {
       console.error("Failed to delete package:", error);
-      setToast(error.message || "Unable to delete package.");
+      setToast(error.message || "Unable to delete package.", "error");
     }
   }
 
@@ -1324,7 +1336,7 @@ export default function VendorDashboard() {
       );
     } catch (error) {
       console.error("Failed to update package publication:", error);
-      setToast(error.message || "Unable to update package status.");
+      setToast(error.message || "Unable to update package status.", "error");
     }
   }
 
@@ -1353,9 +1365,9 @@ export default function VendorDashboard() {
       setBusinessVideo(video || null);
     } catch (error) {
       console.error("Portfolio media loading failed:", error);
-      setToast(error.message || "Unable to load portfolio media.");
+      setToast(error.message || "Unable to load portfolio media.", "error");
     }
-  }, []);
+  }, [setToast]);
 
   // Load saved brochures from the backend.
   const loadMyBrochures = useCallback(async () => {
@@ -1377,9 +1389,9 @@ export default function VendorDashboard() {
       setBrochures(items);
     } catch (error) {
       console.error("Brochure loading failed:", error);
-      setToast(error.message || "Unable to load brochures.");
+      setToast(error.message || "Unable to load brochures.", "error");
     }
-  }, []);
+  }, [setToast]);
 
   // Upload portfolio photos to the backend.
   async function handleUploadMediaPhotos(event) {
@@ -1401,7 +1413,7 @@ export default function VendorDashboard() {
         `${files.length} ${files.length === 1 ? "photo" : "photos"} uploaded successfully.`,
       );
     } catch (error) {
-      setToast(error.message || "Unable to upload photos.");
+      setToast(error.message || "Unable to upload photos.", "error");
     } finally {
       event.target.value = "";
     }
@@ -1423,7 +1435,7 @@ export default function VendorDashboard() {
 
       setToast(`Video uploaded successfully: ${file.name}`);
     } catch (error) {
-      setToast(error.message || "Unable to upload video.");
+      setToast(error.message || "Unable to upload video.", "error");
     } finally {
       event.target.value = "";
     }
@@ -1445,18 +1457,16 @@ export default function VendorDashboard() {
 
       setToast("Portfolio media deleted successfully.");
     } catch (error) {
-      setToast(error.message || "Unable to delete portfolio media.");
+      setToast(error.message || "Unable to delete portfolio media.", "error");
     }
   }
-  // Load saved portfolio media when the dashboard opens.
+  // Load saved portfolio media and brochures when the dashboard opens.
   useEffect(() => {
-    loadPortfolioMedia();
-  }, [loadPortfolioMedia]);
-
-  // Load saved brochures when the dashboard opens.
-  useEffect(() => {
-    loadMyBrochures();
-  }, [loadMyBrochures]);
+    (async () => {
+      await loadPortfolioMedia();
+      await loadMyBrochures();
+    })();
+  }, [loadPortfolioMedia, loadMyBrochures]);
 
   // Real File Picker Upload for PDF Brochures
   async function handleSelectBrochurePdf(event) {
@@ -1465,6 +1475,7 @@ export default function VendorDashboard() {
 
     if (file.type !== "application/pdf") {
       setBrochureError("Please select a PDF file.");
+      setToast("Please select a PDF file.", "error");
       event.target.value = "";
       return;
     }
@@ -1475,6 +1486,7 @@ export default function VendorDashboard() {
 
     try {
       setBrochureError("");
+      setBrochureUploading(true);
 
       const response = await uploadVendorBrochure(file, title);
 
@@ -1497,11 +1509,14 @@ export default function VendorDashboard() {
 
       setBrochureFile(null);
       setBrochureTitle("");
-      event.target.value = "";
 
-      setToast("PDF brochure uploaded successfully.");
+      setToast("PDF uploaded successfully.");
     } catch (error) {
       setBrochureError(error.message || "Brochure upload failed.");
+      setToast(error.message || "Brochure upload failed.", "error");
+    } finally {
+      setBrochureUploading(false);
+      event.target.value = "";
     }
   }
 
@@ -1520,7 +1535,35 @@ export default function VendorDashboard() {
       setToast("Brochure deleted successfully.");
     } catch (error) {
       console.error("Failed to delete brochure:", error);
-      setToast(error.message || "Unable to delete brochure.");
+      setToast(error.message || "Unable to delete brochure.", "error");
+    }
+  }
+
+  async function handleDeleteDocument(doc) {
+    try {
+      const response = await deleteVendorDocument(doc.documentType);
+
+      if (!response?.success) {
+        throw new Error(response?.message || "Unable to delete document.");
+      }
+
+      setDocuments((prev) =>
+        prev.map((item) =>
+          item.id === doc.id
+            ? {
+                ...item,
+                fileName: "",
+                fileUrl: "",
+                status: item.mandatory ? "Required" : "Optional",
+              }
+            : item,
+        ),
+      );
+
+      setToast(`${doc.label} deleted.`);
+    } catch (error) {
+      console.error("Failed to delete document:", error);
+      setToast(error.message || "Unable to delete document.", "error");
     }
   }
 
@@ -1724,6 +1767,7 @@ export default function VendorDashboard() {
     brochureFile,
     brochurePdfInputRef,
     brochureTitle,
+    brochureUploading,
     brochures,
     businessVideo,
     campaigns,
@@ -1839,9 +1883,11 @@ export default function VendorDashboard() {
     setUploadingDocument,
     showDistrictSuggestions,
     showStateSuggestions,
-    toast,
     upcomingThreeMonthEvents,
     uploadVendorDocument,
+    getVendorDocumentView,
+    deleteVendorDocument,
+    handleDeleteDocument,
     uploadVendorProfilePhoto,
     deleteVendorProfilePhoto,
     uploadVendorBrochure,
@@ -2052,7 +2098,7 @@ export default function VendorDashboard() {
                   </div>
                 </div>
 
-                {/* Customer Contact Channels & Brochures */}
+                {/* Business Contact Details & Brochures */}
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div className="vd-card-soft p-4">
                     <h3 className="text-[15px] font-bold text-[#0D1B2A]">
@@ -2423,25 +2469,6 @@ export default function VendorDashboard() {
               </button>
             </div>
           </header>
-
-          {/* Inline Toast Banner */}
-          {toast && (
-            <div
-              role="status"
-              className="mx-4 mt-4 flex items-center justify-between rounded-xl border border-[#778DA9]/40 bg-[#1B263B] px-4 py-2.5 text-[14px] font-medium text-[#E0E1DD] sm:mx-6"
-            >
-              <span className="flex items-center gap-2">
-                <CheckCircle2 size={16} className="text-[#E0E1DD]" /> {toast}
-              </span>
-              <button
-                type="button"
-                onClick={() => setToast("")}
-                className="text-[#778DA9] hover:text-white"
-              >
-                <X size={15} />
-              </button>
-            </div>
-          )}
 
           {/* Workspace Content */}
           <main className="vd-content">

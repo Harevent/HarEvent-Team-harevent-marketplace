@@ -1,11 +1,13 @@
 import {
   Check,
   Clock,
+  Eye,
   FileCheck2,
   FileText,
   Globe,
   Image as ImageIcon,
   Layers,
+  Loader2,
   Mail,
   MapPin,
   MessageSquare,
@@ -31,6 +33,7 @@ export default function AccountSection() {
     availableSubdistricts,
     brochureError,
     brochurePdfInputRef,
+    brochureUploading,
     brochures,
     businessVideo,
     cityDraft,
@@ -48,6 +51,8 @@ export default function AccountSection() {
     handleRemoveCustomService,
     handleSaveAccountDetails,
     handleSavePackage,
+    handleDeleteDocument,
+    getVendorDocumentView,
     handleSelectBrochurePdf,
     handleDeleteBrochure,
     getMyBrochurePdf,
@@ -60,10 +65,8 @@ export default function AccountSection() {
     packageErrors,
     packageForm,
     packages,
-    profileChangeStatus,
     publishedPackages,
     resolveIndianSubdistrict,
-    selectedPlanId,
     serviceError,
     services,
     setAccount,
@@ -71,7 +74,6 @@ export default function AccountSection() {
     setAccountTab,
     setAvailableDistricts,
     setAvailableSubdistricts,
-    setBrochures,
     setBusinessVideo,
     setCityDraft,
     setCityError,
@@ -87,13 +89,9 @@ export default function AccountSection() {
     setUploadingDocument,
     showDistrictSuggestions,
     showStateSuggestions,
-    toast,
     uploadVendorDocument,
     uploadingDocument,
     visibleCustomerServices,
-    brochureTitle,
-    handleAddBrochure,
-    setBrochureTitle,
   } = useVendorDashboard();
   return (
     <div className="space-y-5">
@@ -136,7 +134,13 @@ export default function AccountSection() {
               </div>
               
               {/* Next Account Details section continues here */}
-              <span className="rounded-full border border-[#E0E1DD] bg-[#F4F5F3] px-3 py-1 text-[13px] font-semibold text-[#1B263B]">
+              <span
+                className={`rounded-full px-3 py-1 text-[13px] font-semibold ${
+                  completionPercent === 100
+                    ? "vd-badge-accepted"
+                    : "bg-[#1B263B] text-white"
+                }`}
+              >
                 {kycVerified ? "KYC PAN Verified" : "PAN Document Mandatory"}
               </span>
             </div>
@@ -195,7 +199,7 @@ export default function AccountSection() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <label className="vd-btn-secondary h-9.5 cursor-pointer px-3.5">
+                <label className="vd-btn-primary h-9.5 cursor-pointer px-3.5">
                   <Upload size={14} />
                   <span>Upload Photo</span>
                   <input
@@ -222,7 +226,7 @@ export default function AccountSection() {
                         profilePhoto: "",
                       }))
                     }
-                    className="vd-btn-secondary h-9.5 px-3.5"
+                    className="vd-btn-danger h-9.5 px-3.5"
                   >
                     Remove
                   </button>
@@ -238,11 +242,12 @@ export default function AccountSection() {
                 </span>
                 <input
                   type="text"
+                  maxLength={60}
                   value={account.businessName}
                   onChange={(e) => {
                     setAccount({
                       ...account,
-                      businessName: e.target.value,
+                      businessName: e.target.value.slice(0, 60),
                     });
                     setAccountErrors((err) => ({
                       ...err,
@@ -264,11 +269,14 @@ export default function AccountSection() {
                 </span>
                 <input
                   type="text"
+                  maxLength={18}
                   value={account.ownerName}
                   onChange={(e) => {
                     setAccount({
                       ...account,
-                      ownerName: e.target.value,
+                      ownerName: e.target.value
+                        .replace(/[^a-zA-Z .'-]/g, "")
+                        .slice(0, 18),
                     });
                     setAccountErrors((err) => ({
                       ...err,
@@ -286,15 +294,34 @@ export default function AccountSection() {
 
               <label className="block">
                 <span className="text-[13px] font-semibold text-[#415A77]">
-                  Primary Vendor Category
+                  Years of Experience *
                 </span>
+
                 <input
                   type="text"
-                  value={account.category}
-                  readOnly
-                  disabled
-                  className="vd-input mt-1.5 h-10 cursor-not-allowed bg-[#F4F5F3] px-3 text-[#415A77]"
+                  value={account.experienceYears}
+                  placeholder="e.g. 1 month, 2 years, 2 years 4 months"
+                  onChange={(e) => {
+                    setAccount({
+                      ...account,
+                      experienceYears: e.target.value,
+                    });
+
+                    setAccountErrors((err) => ({
+                      ...err,
+                      experienceYears: "",
+                    }));
+                  }}
+                  className={`vd-input mt-1.5 h-10 px-3 ${
+                    accountErrors.experienceYears ? "is-error" : ""
+                  }`}
                 />
+
+                {accountErrors.experienceYears && (
+                  <p className="vd-error-text">
+                    {accountErrors.experienceYears}
+                  </p>
+                )}
               </label>
 
               {/* Typical Response Time — clean flex wrapper prevents clock icon overlap */}
@@ -352,34 +379,15 @@ export default function AccountSection() {
 
               <label className="block">
                 <span className="text-[13px] font-semibold text-[#415A77]">
-                  Years of Experience *
+                  Primary Vendor Category
                 </span>
-
                 <input
                   type="text"
-                  value={account.experienceYears}
-                  placeholder="e.g. 1 month, 2 years, 2 years 4 months"
-                  onChange={(e) => {
-                    setAccount({
-                      ...account,
-                      experienceYears: e.target.value,
-                    });
-
-                    setAccountErrors((err) => ({
-                      ...err,
-                      experienceYears: "",
-                    }));
-                  }}
-                  className={`vd-input mt-1.5 h-10 px-3 ${
-                    accountErrors.experienceYears ? "is-error" : ""
-                  }`}
+                  value={account.category}
+                  readOnly
+                  disabled
+                  className="vd-input mt-1.5 h-10 cursor-not-allowed bg-[#F4F5F3] px-3 text-[#415A77]"
                 />
-
-                {accountErrors.experienceYears && (
-                  <p className="vd-error-text">
-                    {accountErrors.experienceYears}
-                  </p>
-                )}
               </label>
             </div>
 
@@ -489,7 +497,7 @@ export default function AccountSection() {
                                   "Unable to resolve location:",
                                   error,
                                 );
-                                toast.error("Unable to select this location.");
+                                setToast("Unable to select this location.", "error");
                               }
                             }}
                             className="block w-full px-3 py-2 text-left hover:bg-gray-50"
@@ -754,12 +762,12 @@ export default function AccountSection() {
             </label>
           </div>
 
-          {/* CUSTOMER CONTACT CHANNELS (All strictly validated) */}
+          {/* BUSINESS CONTACT DETAILS (All strictly validated) */}
           <div className="vd-card p-6">
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-[#E0E1DD] pb-4">
               <div>
                 <h3 className="text-[19px] font-bold text-[#0D1B2A]">
-                  Customer Contact Channels
+                  Business Contact Details
                 </h3>
                 <p className="mt-0.5 text-[14px] text-[#778DA9]">
                   10-digit Indian phone numbers, valid email ID, and verified
@@ -998,33 +1006,26 @@ export default function AccountSection() {
                           {doc.mandatory ? "Mandatory" : "Optional"}
                         </span>
                       </div>
-                      <p className="mt-0.5 break-words text-[13px] text-[#778DA9]">
-                        {doc.fileName
-                          ? `Uploaded file: ${doc.fileName}`
-                          : doc.requiredNote}
-                      </p>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-2">
+                        <p className="break-words text-[13px] text-[#778DA9]">
+                          {doc.fileName || doc.requiredNote}
+                        </p>
+                        {doc.fileName && (
+                          <span className="text-[12px] font-semibold text-[#188B4B]">
+                            Uploaded
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2.5">
-                    <span
-                      className={`rounded px-2.5 py-0.5 text-[12px] font-semibold ${
-                        doc.status === "Uploaded"
-                          ? "vd-badge-accepted"
-                          : "vd-badge-pending"
-                      }`}
-                    >
-                      {doc.status}
-                    </span>
-
+                  <div className="flex items-center gap-2">
                     <label className="vd-btn-secondary h-9 cursor-pointer px-3.5">
                       <Upload size={14} />
                       <span>
                         {uploadingDocument === doc.documentType
                           ? "Uploading..."
-                          : doc.status === "Uploaded"
-                            ? "Replace"
-                            : "Upload"}
+                          : "Upload"}
                       </span>
                       <input
                         type="file"
@@ -1042,13 +1043,13 @@ export default function AccountSection() {
                           ];
 
                           if (!allowedTypes.includes(file.type)) {
-                            setToast("Please select a PDF, JPG, or PNG file.");
+                            setToast("Please select a PDF, JPG, or PNG file.", "error");
                             e.target.value = "";
                             return;
                           }
 
                           if (file.size > 10 * 1024 * 1024) {
-                            setToast("File size must not exceed 10 MB.");
+                            setToast("File size must not exceed 10 MB.", "error");
                             e.target.value = "";
                             return;
                           }
@@ -1085,6 +1086,7 @@ export default function AccountSection() {
                           } catch (error) {
                             setToast(
                               error.message || "Document upload failed.",
+                              "error",
                             );
                           } finally {
                             setUploadingDocument(null);
@@ -1093,6 +1095,51 @@ export default function AccountSection() {
                         }}
                       />
                     </label>
+
+                    {doc.fileName && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            const url = await getVendorDocumentView(
+                              doc.documentType,
+                            );
+                            const newTab = window.open(url, "_blank");
+
+                            if (!newTab) {
+                              URL.revokeObjectURL(url);
+                              setToast(
+                                "Please allow pop-ups to view the document.",
+                              );
+                              return;
+                            }
+
+                            newTab.opener = null;
+                          } catch (error) {
+                            setToast(
+                              error.message || "Unable to open document.",
+                              "error",
+                            );
+                          }
+                        }}
+                        title="View document"
+                        className="vd-btn-secondary h-9 px-3"
+                      >
+                        <Eye size={14} />
+                        <span>View</span>
+                      </button>
+                    )}
+
+                    {doc.fileName && (
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteDocument(doc)}
+                        title="Delete document"
+                        className="flex h-9 w-9 items-center justify-center rounded-lg border border-red-200 text-red-600 transition hover:border-red-300 hover:bg-red-50"
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    )}
                   </div>
                 </div>
               ))}
@@ -1147,7 +1194,7 @@ export default function AccountSection() {
                       <button
                         type="button"
                         onClick={() => handleRemoveCustomService(srv.id)}
-                        className="rounded p-1.5 text-[#778DA9] hover:text-[#0D1B2A]"
+                        className="rounded-lg border border-red-200 bg-red-50 p-1.5 text-red-600 transition hover:border-red-300 hover:bg-red-100 hover:text-red-700"
                         aria-label={`Remove ${srv.name}`}
                       >
                         <Trash2 size={15} />
@@ -1513,7 +1560,7 @@ export default function AccountSection() {
                         prev.filter((m) => m.id !== item.id),
                       )
                     }
-                    className="absolute right-2 top-2 rounded-md bg-white/95 p-1.5 text-[#0D1B2A] shadow-xs transition hover:text-red-600"
+                    className="absolute right-2 top-2 rounded-md border border-red-200 bg-white/95 p-1.5 text-red-600 shadow-xs transition hover:border-red-300 hover:bg-red-50 hover:text-red-700"
                     aria-label={`Remove ${item.title}`}
                   >
                     <Trash2 size={14} />
@@ -1562,7 +1609,7 @@ export default function AccountSection() {
                   <button
                     type="button"
                     onClick={() => setBusinessVideo(null)}
-                    className="vd-btn-secondary h-9.5 px-3"
+                    className="vd-btn-danger h-9.5 px-3"
                   >
                     Remove
                   </button>
@@ -1593,21 +1640,40 @@ export default function AccountSection() {
           </div>
 
           <div className="vd-card-soft mb-5 p-4">
-            <label className="flex min-h-[72px] w-full cursor-pointer items-center justify-center gap-3 rounded-xl border border-dashed border-[#778DA9] bg-[#F4F5F3] px-4 py-4 text-[#1B263B] transition hover:border-[#1B263B] hover:bg-[#EEF2F6]">
-              <Upload size={20} className="shrink-0" />
-              <span className="text-center">
-                <span className="block text-[15px] font-semibold">
-                  Upload PDF
-                </span>
-                <span className="block text-[13px] text-[#778DA9]">
-                  Choose a brochure or rate card
-                </span>
-              </span>
+            <label
+              className={`flex min-h-[72px] w-full flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed px-4 py-4 text-center text-[#1B263B] transition ${
+                brochureUploading
+                  ? "cursor-wait border-[#1B263B] bg-[#EEF2F6]"
+                  : "cursor-pointer border-[#778DA9] bg-[#F4F5F3] hover:border-[#1B263B] hover:bg-[#EEF2F6]"
+              }`}
+            >
+              {brochureUploading ? (
+                <>
+                  <Loader2 size={22} className="shrink-0 animate-spin" />
+                  <span className="block text-[15px] font-semibold">
+                    Uploading PDF...
+                  </span>
+                  <span className="block text-[13px] text-[#778DA9]">
+                    Please wait, this can take a few seconds
+                  </span>
+                </>
+              ) : (
+                <>
+                  <Upload size={22} className="shrink-0" />
+                  <span className="block text-[15px] font-semibold">
+                    Upload PDF
+                  </span>
+                  <span className="block text-[13px] text-[#778DA9]">
+                    Choose a brochure or rate card
+                  </span>
+                </>
+              )}
               <input
                 ref={brochurePdfInputRef}
                 type="file"
                 accept=".pdf,application/pdf"
                 className="sr-only"
+                disabled={brochureUploading}
                 onChange={handleSelectBrochurePdf}
               />
             </label>
@@ -1652,6 +1718,7 @@ export default function AccountSection() {
                       } catch (error) {
                         setToast(
                           error.message || "Unable to open brochure PDF.",
+                          "error",
                         );
                       }
                     }}
@@ -1665,7 +1732,7 @@ export default function AccountSection() {
                   <button
                     type="button"
                     onClick={() => handleDeleteBrochure(doc.id)}
-                    className="rounded p-1.5 text-[#778DA9] hover:text-[#0D1B2A]"
+                    className="rounded-lg border border-red-200 bg-red-50 p-1.5 text-red-600 transition hover:border-red-300 hover:bg-red-100 hover:text-red-700"
                     aria-label={`Remove ${doc.title}`}
                   >
                     <Trash2 size={15} />

@@ -25,6 +25,7 @@ export function validateBusinessName(value) {
 
   if (!name) return "Business name is required";
   if (name.length < 3) return "Business name must be at least 3 characters";
+  if (name.length > 60) return "Business name must not exceed 60 characters";
 
   return "";
 }
@@ -100,7 +101,7 @@ export function validateSignupForm({
   password,
   vendorMode,
   businessName,
-  serviceCategory,
+  eventCategory,
   acceptTerms,
 }) {
   const errors = {
