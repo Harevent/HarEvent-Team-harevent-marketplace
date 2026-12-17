@@ -1041,21 +1041,15 @@ export default function AccountSection() {
                       </span>
                       <input
                         type="file"
-                        accept=".pdf,.jpg,.jpeg,.png"
+                        accept=".pdf,application/pdf"
                         className="hidden"
                         disabled={uploadingDocument === doc.documentType}
                         onChange={async (e) => {
                           const file = e.target.files?.[0];
                           if (!file) return;
 
-                          const allowedTypes = [
-                            "application/pdf",
-                            "image/jpeg",
-                            "image/png",
-                          ];
-
-                          if (!allowedTypes.includes(file.type)) {
-                            setToast("Please select a PDF, JPG, or PNG file.", "error");
+                          if (file.type !== "application/pdf") {
+                            setToast("Documents must be PDF files.", "error");
                             e.target.value = "";
                             return;
                           }

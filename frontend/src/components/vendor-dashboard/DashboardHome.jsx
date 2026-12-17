@@ -13,7 +13,7 @@ import {
 import { useVendorDashboard } from "./VendorDashboardContext";
 
 export default function DashboardHome() {
-  const { CalendarIcon, Crown, MessageSquare, PRO_TIPS, STATUS_BADGE_CLASS, Store, account, activePlan, completionChecklist, completionPercent, enquiries, goToSection, handleSelectLead, pendingEnquiryCount, setPreviewModalOpen, upcomingThreeMonthEvents, visibleCustomerServices } = useVendorDashboard();
+  const { CalendarIcon, Crown, MessageSquare, PRO_TIPS, STATUS_BADGE_CLASS, Store, account, activePlan, completionChecklist, completionPercent, enquiries, goToSection, handleSelectLead, pendingEnquiryCount, setPreviewModalOpen } = useVendorDashboard();
   const [verificationInfoOpen, setVerificationInfoOpen] = useState(false);
 
   return (
@@ -199,33 +199,21 @@ export default function DashboardHome() {
                     </div>
                   </div>
 
-                  <div className="mt-5 grid grid-cols-1 gap-3 border-t border-[#415A77]/35 pt-4 sm:grid-cols-3">
+                  <div className="mt-5 grid grid-cols-1 gap-3 border-t border-[#415A77]/35 pt-4 sm:grid-cols-2">
+                    <div className="vd-hero-stat-cell">
+                      <p className="text-[12px] font-semibold uppercase tracking-wider text-[#778DA9]">
+                        Total Leads
+                      </p>
+                      <p className="mt-0.5 text-[20px] font-bold tabular-nums text-white">
+                        {enquiries.length}
+                      </p>
+                    </div>
                     <div className="vd-hero-stat-cell">
                       <p className="text-[12px] font-semibold uppercase tracking-wider text-[#778DA9]">
                         Pending
                       </p>
                       <p className="mt-0.5 text-[20px] font-bold tabular-nums text-white">
                         {pendingEnquiryCount}
-                      </p>
-                    </div>
-                    <div className="vd-hero-stat-cell">
-                      <p className="text-[12px] font-semibold uppercase tracking-wider text-[#778DA9]">
-                        Booked
-                      </p>
-                      <p className="mt-0.5 text-[20px] font-bold tabular-nums text-white">
-                        {
-                          upcomingThreeMonthEvents.filter(
-                            (ev) => ev.state === "booked",
-                          ).length
-                        }
-                      </p>
-                    </div>
-                    <div className="vd-hero-stat-cell">
-                      <p className="text-[12px] font-semibold uppercase tracking-wider text-[#778DA9]">
-                        Services
-                      </p>
-                      <p className="mt-0.5 text-[20px] font-bold tabular-nums text-white">
-                        {visibleCustomerServices.length}
                       </p>
                     </div>
                   </div>

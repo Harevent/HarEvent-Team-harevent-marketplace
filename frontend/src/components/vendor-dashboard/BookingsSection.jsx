@@ -2,15 +2,15 @@ import { History } from "lucide-react";
 import { useVendorDashboard } from "./VendorDashboardContext";
 
 // Calendar availability states map to the same status terms used in Booking
-// History, so "Booked" always reads as "Confirmed" everywhere.
+// History, so a booked date reads as "Booked" everywhere.
 const CALENDAR_STATE_LABELS = {
-  booked: "Confirmed",
+  booked: "Booked",
   blocked: "Blocked",
   available: "Available",
 };
 
 export default function BookingsSection() {
-  const { BOOKING_HISTORY_BADGE, activeMonthKey, activeMonthMeta, blockDateInput, blockError, blockReasonInput, bookingHistoryFilter, currentMonthSchedule, filteredBookingHistory, handleBlockSpecificDate, handleCycleCalendarDay, monthGridCells, nextThreeMonths, setActiveMonthKey, setBlockDateInput, setBlockError, setBlockReasonInput, setBookingHistoryFilter, upcomingThreeMonthEvents } = useVendorDashboard();
+  const { BOOKING_HISTORY_BADGE, CalendarIcon, activeMonthKey, activeMonthMeta, blockDateInput, blockError, blockReasonInput, bookingHistoryFilter, bookingHistoryRange, currentMonthSchedule, filteredBookingHistory, handleBlockSpecificDate, handleCycleCalendarDay, monthGridCells, nextThreeMonths, setActiveMonthKey, setBlockDateInput, setBlockError, setBlockReasonInput, setBookingHistoryFilter, setBookingHistoryRange, upcomingThreeMonthEvents } = useVendorDashboard();
   return (
 <div className="space-y-6">
               <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
@@ -47,7 +47,7 @@ export default function BookingsSection() {
                   <div className="mb-3 flex flex-wrap gap-4 text-[13px] text-[#415A77]">
                     <span className="flex items-center gap-1.5">
                       <span className="h-3.5 w-3.5 rounded border border-[#0D1B2A] bg-[#1B263B]" />
-                      Confirmed (Booked)
+                      Booked
                     </span>
                     <span className="flex items-center gap-1.5">
                       <span className="h-3.5 w-3.5 rounded border border-[#778DA9] bg-[#E0E1DD]" />
@@ -137,7 +137,7 @@ export default function BookingsSection() {
                       type="submit"
                       className="vd-btn-primary h-10 w-full"
                     >
-                      Block Selected Date
+                      Blocked
                     </button>
                   </form>
 
@@ -187,63 +187,93 @@ export default function BookingsSection() {
                         Booking History
                       </h2>
                       <p className="text-[13px] text-[#778DA9]">
-                        Confirmed dates from the calendar appear here as
-                        Confirmed bookings, alongside past Completed and
-                        Cancelled events.
+                        Booked and blocked dates from your calendar.
                       </p>
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap gap-1.5">
-                    {["All", "Confirmed", "Completed", "Cancelled"].map(
-                      (st) => (
-                        <button
-                          key={st}
-                          type="button"
-                          onClick={() => setBookingHistoryFilter(st)}
-                          className={`rounded-lg px-3 py-1.5 text-[13px] font-medium transition ${
-                            bookingHistoryFilter === st
-                              ? "bg-[#1B263B] text-white"
-                              : "border border-[#E0E1DD] bg-white text-[#415A77] hover:border-[#778DA9]"
-                          }`}
-                        >
-                          {st}
-                        </button>
-                      ),
-                    )}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {["All", "Booked", "Blocked"].map((st) => (
+                      <button
+                        key={st}
+                        type="button"
+                        onClick={() => setBookingHistoryFilter(st)}
+                        className={`rounded-lg px-3 py-1.5 text-[13px] font-medium transition ${
+                          bookingHistoryFilter === st
+                            ? "bg-[#1B263B] text-white"
+                            : "border border-[#E0E1DD] bg-white text-[#415A77] hover:border-[#778DA9]"
+                        }`}
+                      >
+                        {st}
+                      </button>
+                    ))}
+
+                    <span className="mx-1 hidden h-6 w-px bg-[#E0E1DD] sm:block" />
+
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="date"
+                        aria-label="From date"
+                        value={bookingHistoryRange.from}
+                        onChange={(e) =>
+                          setBookingHistoryRange((prev) => ({
+                            ...prev,
+                            from: e.target.value,
+                          }))
+                        }
+                        className="vd-input h-8 w-[138px] px-2 text-[12.5px]"
+                      />
+                      <span className="text-[13px] text-[#778DA9]">to</span>
+                      <input
+                        type="date"
+                        aria-label="To date"
+                        value={bookingHistoryRange.to}
+                        onChange={(e) =>
+                          setBookingHistoryRange((prev) => ({
+                            ...prev,
+                            to: e.target.value,
+                          }))
+                        }
+                        className="vd-input h-8 w-[138px] px-2 text-[12.5px]"
+                      />
+                    </div>
                   </div>
                 </div>
 
-                <div className="divide-y divide-[#E0E1DD]">
-                  {filteredBookingHistory.map((bk) => (
-                    <div
-                      key={bk.id}
-                      className="flex flex-col justify-between gap-3 px-5 py-4 hover:bg-[#F8F9F8] sm:flex-row sm:items-center"
-                    >
-                      <div className="space-y-1">
-                        <div className="flex flex-wrap items-center gap-2.5">
-                          <span className="text-[12px] font-bold uppercase tracking-wider text-[#778DA9]">
-                            {bk.id}
-                          </span>
-                          <span className="text-[15px] font-bold text-[#0D1B2A]">
-                            {bk.clientName}
-                          </span>
-                          <span
-                            className={`rounded px-2.5 py-0.5 text-[12px] font-semibold ${BOOKING_HISTORY_BADGE[bk.status]}`}
-                          >
-                            {bk.status}
-                          </span>
-                        </div>
-                        <p className="text-[14px] text-[#415A77]">
-                          {bk.eventType} · {bk.city} ·{" "}
-                          <span className="font-medium tabular-nums text-[#0D1B2A]">
-                            {bk.eventDate}
-                          </span>
-                        </p>
-                        <p className="text-[13px] text-[#778DA9]">{bk.notes}</p>
-                      </div>
+                <div className="overflow-x-auto">
+                  <div className="min-w-[560px]">
+                    <div className="grid grid-cols-[140px_130px_1fr] gap-3 border-b border-[#E0E1DD] bg-[#F4F5F3] px-5 py-2.5 text-[11.5px] font-bold uppercase tracking-wider text-[#778DA9]">
+                      <span>Date</span>
+                      <span>Status</span>
+                      <span>Reason</span>
                     </div>
-                  ))}
+
+                    {filteredBookingHistory.length === 0 ? (
+                      <p className="px-5 py-8 text-center text-[14px] text-[#778DA9]">
+                        No bookings found for the selected filter.
+                      </p>
+                    ) : (
+                      <div className="divide-y divide-[#E0E1DD]">
+                        {filteredBookingHistory.map((bk) => (
+                          <div
+                            key={bk.id}
+                            className="grid grid-cols-[140px_130px_1fr] items-center gap-3 px-5 py-3.5 text-[14px] hover:bg-[#F8F9F8]"
+                          >
+                            <span className="flex items-center gap-2 tabular-nums text-[#0D1B2A]">
+                              <CalendarIcon size={15} className="text-[#778DA9]" />
+                              {bk.eventDate}
+                            </span>
+                            <span
+                              className={`w-fit rounded px-2.5 py-0.5 text-[12px] font-semibold ${BOOKING_HISTORY_BADGE[bk.status]}`}
+                            >
+                              {bk.status}
+                            </span>
+                            <span className="text-[#415A77]">{bk.notes}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </div>
               </section>
             </div>

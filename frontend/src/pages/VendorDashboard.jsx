@@ -659,6 +659,11 @@ export default function VendorDashboard() {
   const [blockReasonInput, setBlockReasonInput] = useState("");
   const [blockError, setBlockError] = useState("");
   const [bookingHistoryFilter, setBookingHistoryFilter] = useState("All");
+  // Optional date range (from / to) so the vendor can review any period.
+  const [bookingHistoryRange, setBookingHistoryRange] = useState({
+    from: "",
+    to: "",
+  });
 
   // Ad Management
   const [campaigns, setCampaigns] = useState(INITIAL_CAMPAIGNS);
@@ -842,11 +847,20 @@ export default function VendorDashboard() {
   );
 
   const filteredBookingHistory = useMemo(() => {
-    if (bookingHistoryFilter === "All") return INITIAL_BOOKING_HISTORY;
-    return INITIAL_BOOKING_HISTORY.filter(
-      (b) => b.status === bookingHistoryFilter,
-    );
-  }, [bookingHistoryFilter]);
+    const { from, to } = bookingHistoryRange;
+
+    return INITIAL_BOOKING_HISTORY.filter((booking) => {
+      if (
+        bookingHistoryFilter !== "All" &&
+        booking.status !== bookingHistoryFilter
+      ) {
+        return false;
+      }
+      if (from && booking.eventDate < from) return false;
+      if (to && booking.eventDate > to) return false;
+      return true;
+    });
+  }, [bookingHistoryFilter, bookingHistoryRange]);
 
   function goToSection(navId, subTab) {
     setActiveNav(navId);
@@ -1760,6 +1774,8 @@ export default function VendorDashboard() {
     blockError,
     blockReasonInput,
     bookingHistoryFilter,
+    bookingHistoryRange,
+    setBookingHistoryRange,
     brochureError,
     brochureFile,
     brochurePdfInputRef,

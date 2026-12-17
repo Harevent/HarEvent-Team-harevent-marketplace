@@ -119,9 +119,8 @@ export const STATUS_BADGE_CLASS = {
 };
 
 export const BOOKING_HISTORY_BADGE = {
-  Completed: "vd-badge-accepted",
-  Confirmed: "vd-badge-viewed",
-  Cancelled: "vd-badge-rejected",
+  Booked: "vd-badge-accepted",
+  Blocked: "vd-badge-rejected",
 };
 
 export const SUPPORT_INFO = {
@@ -310,7 +309,7 @@ export const INITIAL_BOOKING_HISTORY = [
     eventType: "25th Anniversary Terrace Dinner",
     city: "Mumbai",
     eventDate: "2027-01-09",
-    status: "Confirmed",
+    status: "Booked",
     notes: "Candlelight canopy & fresh jasmine runners",
   },
   {
@@ -319,7 +318,7 @@ export const INITIAL_BOOKING_HISTORY = [
     eventType: "Wedding Mandap Setup",
     city: "Pune",
     eventDate: "2026-11-22",
-    status: "Completed",
+    status: "Booked",
     notes: "Marigold & ivory outdoor mandap at Koregaon Park",
   },
   {
@@ -328,7 +327,7 @@ export const INITIAL_BOOKING_HISTORY = [
     eventType: "Silver Jubilee Celebration",
     city: "Mumbai",
     eventDate: "2026-10-14",
-    status: "Completed",
+    status: "Booked",
     notes: "Floral dining centrepieces & entrance arch",
   },
   {
@@ -337,8 +336,8 @@ export const INITIAL_BOOKING_HISTORY = [
     eventType: "Annual Gala Stage Decor",
     city: "Pune",
     eventDate: "2026-09-19",
-    status: "Cancelled",
-    notes: "Event postponed by client due to venue change",
+    status: "Blocked",
+    notes: "Blocked by vendor for warehouse inventory check",
   },
 ];
 

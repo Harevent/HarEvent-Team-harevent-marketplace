@@ -27,7 +27,9 @@ const vendorDocumentUpload = multer({
     const allowedTypes = ["application/pdf"];
 
     if (!allowedTypes.includes(file.mimetype)) {
-      return cb(new Error("Documents must be PDF files"));
+      const error = new Error("Documents must be PDF files");
+      error.status = 400;
+      return cb(error);
     }
 
     cb(null, true);
