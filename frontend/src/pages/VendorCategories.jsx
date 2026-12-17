@@ -14,6 +14,7 @@ import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import EventVendorChecklistModal from "../components/EventVendorChecklistModal";
 import Footer from "../components/Footer";
 import Navbar from "../components/Navbar";
+import SearchableSelect from "../components/SearchableSelect";
 import { VendorCard } from "../components/Card";
 import {
   eventCategories,
@@ -1085,21 +1086,25 @@ function VendorDirectory({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-                  <label className="flex h-10 items-center gap-2 rounded-lg border border-[#E8DDE2] bg-white px-3 text-sm text-[#61515A]">
-                    <ArrowDownWideNarrow size={16} className="text-[#81717A]" />
+                  <div className="flex h-10 items-center gap-2 rounded-lg border border-[#E8DDE2] bg-white px-3 text-sm text-[#61515A]">
+                    <ArrowDownWideNarrow size={16} className="shrink-0 text-[#81717A]" />
 
-                    <span className="sr-only">Sort vendor results</span>
-
-                    <select
+                    <SearchableSelect
+                      searchable={false}
+                      showSearchIcon={false}
+                      variant="inline"
                       value={sortOrder}
-                      onChange={(event) => setSortOrder(event.target.value)}
-                      className="bg-transparent outline-none accent-[#D4145A]"
-                    >
-                      <option value="recommended">Recommended</option>
-                      <option value="price-low">Price: low to high</option>
-                      <option value="price-high">Price: high to low</option>
-                    </select>
-                  </label>
+                      onChange={setSortOrder}
+                      ariaLabel="Sort vendor results"
+                      containerClassName="w-40"
+                      dropdownClassName="min-w-[190px]"
+                      options={[
+                        { value: "recommended", label: "Recommended" },
+                        { value: "price-low", label: "Price: low to high" },
+                        { value: "price-high", label: "Price: high to low" },
+                      ]}
+                    />
+                  </div>
 
                   {subcategories.length > 0 && (
                     <details

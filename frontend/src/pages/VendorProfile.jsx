@@ -29,6 +29,8 @@ import {
 
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
+import SearchableSelect from "../components/SearchableSelect";
+import CitySearchSelect from "../components/CitySearchSelect";
 import { getVendorById } from "../data/vendors";
 import {
   getVendorListingBySlug,
@@ -67,13 +69,21 @@ const tabs = [
   "Gallery",
 ];
 
-const eventTypes = [
-  "Wedding",
-  "Reception",
-  "Pre-Wedding",
-  "Birthday",
-  "Corporate",
-  "Other",
+const guestOptions = [
+  "Below 50",
+  "50 - 100",
+  "100 - 250",
+  "250 - 500",
+  "500 - 1000",
+  "1000+",
+];
+
+const budgetOptions = [
+  "Below ₹50,000",
+  "₹50,000 - ₹1 Lakh",
+  "₹1 Lakh - ₹3 Lakh",
+  "₹3 Lakh - ₹5 Lakh",
+  "Above ₹5 Lakh",
 ];
 
 const verificationItems = [
@@ -89,7 +99,7 @@ function QuoteForm({ vendor, onSubmit }) {
     email: "",
     phone: "",
     date: "",
-    eventType: "Wedding",
+    city: "",
     guests: "",
     budget: "",
     requirements: "",
@@ -129,6 +139,10 @@ function QuoteForm({ vendor, onSubmit }) {
       next.guests = "Select guests.";
     }
 
+    if (!data.city.trim()) {
+      next.city = "Select or enter city.";
+    }
+
     setErrors(next);
 
     if (Object.keys(next).length === 0) {
@@ -144,9 +158,10 @@ function QuoteForm({ vendor, onSubmit }) {
           Free enquiry
         </span>
 
+        <h2 className="he-quote-title">{vendor.fullName}</h2>
+
         <p>
-          Share a few details and {vendor.fullName} will get back
-          with a tailored quote.
+          Share a few details to get a tailored quote for your event.
         </p>
       </div>
 
@@ -170,60 +185,49 @@ function QuoteForm({ vendor, onSubmit }) {
               )}
             </label>
 
-            <label className="he-field">
+            <div className="he-field">
               <span>Guests</span>
-              <select
+              <SearchableSelect
+                searchable={false}
+                showSearchIcon={false}
                 value={data.guests}
-                onChange={(e) => update("guests", e.target.value)}
-              >
-                <option value="">Select guests</option>
-                <option>Below 50</option>
-                <option>50 - 100</option>
-                <option>100 - 250</option>
-                <option>250 - 500</option>
-                <option>500 - 1000</option>
-                <option>1000+</option>
-              </select>
+                onChange={(value) => update("guests", value)}
+                options={guestOptions}
+                placeholder="Select guests"
+                ariaLabel="Guests"
+              />
               {errors.guests && (
                 <small className="he-error">{errors.guests}</small>
               )}
-            </label>
-          </div>
-
-          <div className="he-event-picker">
-            <span className="he-field-label">Event type</span>
-
-            <div className="he-event-chips">
-              {eventTypes.map((type) => (
-                <button
-                  type="button"
-                  key={type}
-                  className={
-                    data.eventType === type ? "is-active" : ""
-                  }
-                  aria-pressed={data.eventType === type}
-                  onClick={() => update("eventType", type)}
-                >
-                  {type}
-                </button>
-              ))}
             </div>
           </div>
 
-          <label className="he-field">
+          <div className="he-field">
+            <span>City</span>
+            <CitySearchSelect
+              value={data.city}
+              onChange={(value) => update("city", value)}
+              priorityCities={vendor.cities || []}
+              placeholder="Search or select city"
+              ariaLabel="City"
+            />
+            {errors.city && (
+              <small className="he-error">{errors.city}</small>
+            )}
+          </div>
+
+          <div className="he-field">
             <span>Budget</span>
-            <select
+            <SearchableSelect
+              searchable={false}
+              showSearchIcon={false}
               value={data.budget}
-              onChange={(e) => update("budget", e.target.value)}
-            >
-              <option value="">Select budget</option>
-              <option>Below ₹50,000</option>
-              <option>₹50,000 - ₹1 Lakh</option>
-              <option>₹1 Lakh - ₹3 Lakh</option>
-              <option>₹3 Lakh - ₹5 Lakh</option>
-              <option>Above ₹5 Lakh</option>
-            </select>
-          </label>
+              onChange={(value) => update("budget", value)}
+              options={budgetOptions}
+              placeholder="Select budget"
+              ariaLabel="Budget"
+            />
+          </div>
 
         </div>
 

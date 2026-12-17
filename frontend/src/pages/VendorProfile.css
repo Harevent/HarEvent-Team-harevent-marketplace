@@ -1965,7 +1965,14 @@
   gap: 18px;
 }
 
-.he-quote-card,
+.he-quote-card {
+  border: 1px solid #eadce1;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 14px 32px rgba(65, 22, 40, 0.06);
+  overflow: visible;
+}
+
 .he-sidebar-card,
 .he-contact-card {
   border: 1px solid #eadce1;
@@ -1986,7 +1993,9 @@
 .he-quote-intro {
   position: relative;
 
-  padding: 20px 22px 17px;
+  padding: 20px 22px 18px;
+  margin: -1px -1px 0;
+  border-radius: 20px 20px 0 0;
 
   overflow: hidden;
 
@@ -2042,13 +2051,29 @@
   text-transform: uppercase;
 }
 
+.he-quote-title {
+  position: relative;
+  z-index: 1;
+
+  margin: 10px 0 4px;
+
+  color: #ffffff;
+
+  font:
+    600 16.5px/1.35
+    "Poppins",
+    sans-serif;
+
+  letter-spacing: -0.01em;
+}
+
 .he-quote-intro p {
   position: relative;
   z-index: 1;
 
   margin: 0;
 
-  color: rgba(255, 255, 255, 0.66);
+  color: rgba(255, 255, 255, 0.78);
 
   font-size: 12.5px;
   line-height: 1.5;

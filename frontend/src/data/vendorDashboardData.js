@@ -586,7 +586,7 @@ export function createInitialCalendarMap(nextThreeMonths) {
       22: { state: "blocked", note: "Warehouse inventory check" },
     },
     [nextThreeMonths[1].key]: {
-      9: { state: "booked", note: "Nair 25th Anniversary (Confirmed)" },
+      9: { state: "booked", note: "Nair 25th Anniversary (Booked)" },
       14: { state: "blocked", note: "Team holiday" },
     },
     [nextThreeMonths[2].key]: {

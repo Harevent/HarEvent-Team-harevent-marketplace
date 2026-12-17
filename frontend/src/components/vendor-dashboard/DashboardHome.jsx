@@ -13,8 +13,12 @@ import {
 import { useVendorDashboard } from "./VendorDashboardContext";
 
 export default function DashboardHome() {
-  const { CalendarIcon, Crown, MessageSquare, PRO_TIPS, STATUS_BADGE_CLASS, Store, account, activePlan, completionChecklist, completionPercent, enquiries, goToSection, handleSelectLead, pendingEnquiryCount, setPreviewModalOpen } = useVendorDashboard();
+  const { CalendarIcon, Crown, INITIAL_PROFILE_VIEW_GROUPS, MessageSquare, PRO_TIPS, STATUS_BADGE_CLASS, Store, account, activePlan, completionChecklist, completionPercent, enquiries, goToSection, handleSelectLead, pendingEnquiryCount, setPreviewModalOpen } = useVendorDashboard();
   const [verificationInfoOpen, setVerificationInfoOpen] = useState(false);
+  const totalViewCount = INITIAL_PROFILE_VIEW_GROUPS.reduce(
+    (sum, group) => sum + group.viewers.length,
+    0,
+  );
 
   return (
 <div className="space-y-6">
@@ -199,7 +203,7 @@ export default function DashboardHome() {
                     </div>
                   </div>
 
-                  <div className="mt-5 grid grid-cols-1 gap-3 border-t border-[#415A77]/35 pt-4 sm:grid-cols-2">
+                  <div className="mt-5 grid grid-cols-1 gap-3 border-t border-[#415A77]/35 pt-4 sm:grid-cols-3">
                     <div className="vd-hero-stat-cell">
                       <p className="text-[12px] font-semibold uppercase tracking-wider text-[#778DA9]">
                         Total Leads
@@ -214,6 +218,14 @@ export default function DashboardHome() {
                       </p>
                       <p className="mt-0.5 text-[20px] font-bold tabular-nums text-white">
                         {pendingEnquiryCount}
+                      </p>
+                    </div>
+                    <div className="vd-hero-stat-cell">
+                      <p className="text-[12px] font-semibold uppercase tracking-wider text-[#778DA9]">
+                        View Count
+                      </p>
+                      <p className="mt-0.5 text-[20px] font-bold tabular-nums text-white">
+                        {totalViewCount}
                       </p>
                     </div>
                   </div>

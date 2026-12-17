@@ -9,7 +9,6 @@ export default function LeadsInquiryTab() {
     filteredEnquiries,
     handleSelectLead,
     handleSendInquiryReply,
-    handleUpdateLeadStatus,
     leadFilter,
     leadSearch,
     replyDraft,
@@ -178,44 +177,6 @@ export default function LeadsInquiryTab() {
                 {activeLead.notes}
               </p>
             </div>
-
-            <div>
-              <p className="text-[12px] font-bold uppercase tracking-wider text-[#778DA9]">
-                Lead Status
-              </p>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {["Pending", "Viewed", "Accepted", "Rejected"].map((st) => (
-                  <button
-                    key={st}
-                    type="button"
-                    onClick={() => handleUpdateLeadStatus(activeLead.id, st)}
-                    className={`rounded-lg border px-3.5 py-1.5 text-[13.5px] font-medium transition ${
-                      activeLead.status === st
-                        ? "border-[#0D1B2A] bg-[#0D1B2A] text-white"
-                        : "border-[#E0E1DD] bg-white text-[#415A77] hover:border-[#778DA9]"
-                    }`}
-                  >
-                    {st}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {activeLead.replies.length > 0 && (
-              <div className="space-y-2">
-                {activeLead.replies.map((r) => (
-                  <div
-                    key={r.id}
-                    className="rounded-lg border border-[#778DA9]/40 bg-[#F4F5F3] p-3.5 text-[14px]"
-                  >
-                    <p className="text-[#0D1B2A]">{r.text}</p>
-                    <span className="mt-1 block text-[12px] text-[#415A77]">
-                      Sent {r.timestamp}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
 
             <form
               onSubmit={handleSendInquiryReply}

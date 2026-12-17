@@ -999,15 +999,6 @@ export default function VendorDashboard() {
     }
   }
 
-  function handleUpdateLeadStatus(id, nextStatus) {
-    setEnquiries((prev) =>
-      prev.map((entry) =>
-        entry.id === id ? { ...entry, status: nextStatus } : entry,
-      ),
-    );
-    setToast(`Inquiry ${id} updated to ${nextStatus}.`);
-  }
-
   function handleSendInquiryReply(event) {
     event.preventDefault();
     if (!activeLead) return;
@@ -1816,7 +1807,6 @@ export default function VendorDashboard() {
     handleDeleteBrochure,
     handleSelectLead,
     handleSendInquiryReply,
-    handleUpdateLeadStatus,
     handleTogglePublishPackage,
     handleToggleService,
     handleUploadMediaPhotos,
