@@ -240,6 +240,7 @@ test("GET /api/admin/customers allows a super_admin to list customers", async (t
   }
 });
 
+
 // 6. Customer listing supports search and location filters.
 test("GET /api/admin/customers supports search, city, state and status filters", async (t) => {
   mockAuthentication(t);
@@ -250,6 +251,11 @@ test("GET /api/admin/customers supports search, city, state and status filters",
   t.mock.method(User, "find", (filter) => {
     capturedUserFilter = filter;
     return createQuery([{ _id: adminUserId }]);
+  });
+
+  // Mock public Customer ID lookup.
+  t.mock.method(Customer, "findOne", () => {
+    return createQuery(null);
   });
 
   t.mock.method(Customer, "find", (filter) => {
@@ -268,7 +274,7 @@ test("GET /api/admin/customers supports search, city, state and status filters",
         headers: {
           Authorization: "Bearer valid-test-token",
         },
-      },
+      }
     );
 
     const body = await response.json();
@@ -282,17 +288,17 @@ test("GET /api/admin/customers supports search, city, state and status filters",
 
     assert.equal(
       capturedUserFilter.$or[0].fullName.source,
-      "Test Customer",
+      "Test Customer"
     );
 
     assert.equal(
       capturedCustomerFilter.city.source,
-      "^Mumbai$",
+      "^Mumbai$"
     );
 
     assert.equal(
       capturedCustomerFilter.state.source,
-      "^Maharashtra$",
+      "^Maharashtra$"
     );
   } finally {
     await closeServer(server);
@@ -300,19 +306,20 @@ test("GET /api/admin/customers supports search, city, state and status filters",
 });
 
 
-
-
 test("GET /api/admin/customers searches by Customer ID", async (t) => {
   mockAuthentication(t);
 
-  const customerUserId = "507f1f77bcf86cd799439088";
+  const customerId = "507f1f77bcf86cd799439088";
+  const customerUserId = "507f1f77bcf86cd799439089";
 
   let capturedCustomerFilter;
 
-  t.mock.method(User, "find", () => {
-    return createQuery([]);
-  });
+  t.mock.method(User, "find", () => createQuery([]));
 
+  // Mock public Customer ID lookup.
+  t.mock.method(Customer, "findOne", () => createQuery(null));
+
+  // Mock MongoDB Customer _id lookup.
   t.mock.method(Customer, "findById", (id) => {
     assert.equal(id.toString(), customerId);
 
@@ -322,8 +329,8 @@ test("GET /api/admin/customers searches by Customer ID", async (t) => {
     });
   });
 
+  // Mock customer account lookup.
   t.mock.method(User, "findOne", (filter) => {
-    // Authentication middleware lookup
     if (filter.firebaseUid) {
       return Promise.resolve({
         _id: adminUserId,
@@ -334,7 +341,6 @@ test("GET /api/admin/customers searches by Customer ID", async (t) => {
       });
     }
 
-    // Customer ID lookup in controller
     assert.equal(filter._id, customerUserId);
     assert.equal(filter.role, "customer");
 
@@ -850,6 +856,7 @@ test("GET /api/admin/customers/stats returns 403 for a vendor", async (t) => {
   }
 });
 
+
 test("GET /api/admin/customers/stats forwards database errors", async (t) => {
   mockAuthentication(t);
 
@@ -875,6 +882,51 @@ test("GET /api/admin/customers/stats forwards database errors", async (t) => {
   }
 });
 
+test("GET /api/admin/customers/stats/cities returns city-wise customer counts for admin", async (t) => {
+  mockAuthentication(t);
+
+  const expectedCityStats = [
+    { city: "Mumbai", totalCustomers: 120 },
+    { city: "Pune", totalCustomers: 85 },
+  ];
+
+  let capturedPipeline;
+
+  t.mock.method(Customer, "aggregate", async (pipeline) => {
+    capturedPipeline = pipeline;
+    return expectedCityStats;
+  });
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/admin/customers/stats/cities`,
+      {
+        headers: {
+          Authorization: "Bearer valid-test-token",
+        },
+      }
+    );
+
+    const body = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.equal(body.success, true);
+    assert.equal(body.count, 2);
+    assert.deepEqual(body.data, expectedCityStats);
+
+    assert.ok(Array.isArray(capturedPipeline));
+    assert.ok(
+      capturedPipeline.some((stage) => stage.$lookup)
+    );
+    assert.ok(
+      capturedPipeline.some((stage) => stage.$group)
+    );
+  } finally {
+    await closeServer(server);
+  }
+});
 
  // Admin Customer Profile Editing Tests
 
@@ -1163,6 +1215,153 @@ test("PATCH /api/admin/customers/:id returns 403 for a customer", async (t) => {
         body: JSON.stringify({
           city: "Mumbai",
         }),
+      }
+    );
+
+    assert.equal(response.status, 403);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+
+
+// CSV export: Admin can download customer records.
+test("GET /api/admin/customers/export downloads customer CSV", async (t) => {
+  mockAuthentication(t);
+
+  const customer = {
+    _id: customerId,
+    publicCustomerId: "HEC00001",
+    city: "Mumbai",
+    state: "Maharashtra",
+    userId: {
+      fullName: "Test Customer",
+      email: "customer@example.com",
+      phoneNumber: "+911234567890",
+      accountStatus: "active",
+      createdAt: new Date("2026-12-01T10:00:00.000Z"),
+    },
+  };
+
+  t.mock.method(User, "find", () =>
+    createQuery([{ _id: adminUserId }])
+  );
+
+  t.mock.method(Customer, "find", () =>
+    createQuery([customer])
+  );
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/admin/customers/export`,
+      {
+        headers: {
+          Authorization: "Bearer valid-test-token",
+        },
+      }
+    );
+
+    const csv = await response.text();
+
+    assert.equal(response.status, 200);
+    assert.match(
+      response.headers.get("content-type"),
+      /text\/csv/
+    );
+    assert.match(
+      response.headers.get("content-disposition"),
+      /harevent-customers\.csv/
+    );
+
+    assert.ok(csv.includes('"Public Customer ID"'));
+    assert.match(csv, /Public Customer ID/);
+    assert.match(csv, /MongoDB Customer ID/);
+    assert.match(csv, /Name/);
+    assert.match(csv, /Email/);
+    assert.match(csv, /Mobile/);
+    assert.match(csv, /City/);
+    assert.match(csv, /State/);
+    assert.match(csv, /Account Status/);
+    assert.match(csv, /Registration Date/);
+
+    assert.match(csv, /HEC00001/);
+    assert.match(csv, /Test Customer/);
+    assert.match(csv, /customer@example\.com/);
+    assert.match(csv, /Mumbai/);
+    assert.match(csv, /Maharashtra/);
+    assert.match(csv, /active/);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+// CSV export applies customer search and location/status filters.
+test("GET /api/admin/customers/export applies customer filters", async (t) => {
+  mockAuthentication(t);
+
+  let capturedUserFilter;
+  let capturedCustomerFilter;
+
+  t.mock.method(User, "find", (filter) => {
+    capturedUserFilter = filter;
+    return createQuery([{ _id: adminUserId }]);
+  });
+
+  t.mock.method(Customer, "find", (filter) => {
+    capturedCustomerFilter = filter;
+    return createQuery([]);
+  });
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/admin/customers/export?city=Mumbai&state=Maharashtra&status=active`,
+      {
+        headers: {
+          Authorization: "Bearer valid-test-token",
+        },
+      }
+    );
+
+    const csv = await response.text();
+
+    assert.equal(response.status, 200);
+    assert.match(csv, /Public Customer ID/);
+
+    assert.equal(capturedUserFilter.role, "customer");
+    assert.equal(capturedUserFilter.accountStatus, "active");
+
+    assert.equal(
+      capturedCustomerFilter.city.test("Mumbai"),
+      true
+    );
+
+    assert.equal(
+      capturedCustomerFilter.state.test("Maharashtra"),
+      true
+    );
+  } finally {
+    await closeServer(server);
+  }
+});
+
+// Non-admin users cannot export customer records.
+test("GET /api/admin/customers/export returns 403 for a customer", async (t) => {
+  mockAuthentication(t, "customer");
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/admin/customers/export`,
+      {
+        headers: {
+          Authorization: "Bearer valid-test-token",
+        },
       }
     );
 

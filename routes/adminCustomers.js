@@ -10,7 +10,9 @@ const { requireRole } = require("../middleware/requireRole");
 
 const {
   getCustomerStats,
+  getCustomerCityStats,
   getAllCustomers,
+  exportCustomers,
   getCustomerById,
   updateCustomerProfile,
   updateCustomerStatus,
@@ -27,8 +29,14 @@ router.use(
 // GET /api/admin/customers
 router.get("/", getAllCustomers);
 
+// GET /api/admin/customers/stats/cities
+router.get("/stats/cities", getCustomerCityStats);
+
 // GET /api/admin/customers/stats
 router.get("/stats", getCustomerStats);
+
+// GET /api/admin/customers/export
+router.get("/export", exportCustomers);
 
 // GET /api/admin/customers/:id
 router.get("/:id", getCustomerById);
