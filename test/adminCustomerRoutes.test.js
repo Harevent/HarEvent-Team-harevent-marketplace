@@ -722,3 +722,452 @@ test("PATCH /api/admin/customers/:id/activate returns 409 for an active customer
     await closeServer(server);
   }
 });
+
+ // Customer dashboard statistics tests
+
+test("GET /api/admin/customers/stats returns dashboard statistics for admin", async (t) => {
+  mockAuthentication(t);
+
+  const capturedFilters = [];
+
+  const expectedCounts = [120, 95, 12, 35];
+  let callIndex = 0;
+
+  t.mock.method(User, "countDocuments", async (filter) => {
+    capturedFilters.push(filter);
+    return expectedCounts[callIndex++];
+  });
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/admin/customers/stats`,
+      {
+        headers: {
+          Authorization: "Bearer valid-test-token",
+        },
+      }
+    );
+
+    const body = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.equal(body.success, true);
+
+    assert.deepEqual(body.data, {
+      totalCustomers: 120,
+      activeCustomers: 95,
+      newCustomersLast7Days: 12,
+      newCustomersLast30Days: 35,
+    });
+
+    assert.equal(capturedFilters.length, 4);
+    assert.ok(capturedFilters.every(
+      (filter) => filter.role === "customer"
+    ));
+
+    assert.equal(capturedFilters[1].accountStatus, "active");
+
+    const now = Date.now();
+
+    const sevenDayRange = capturedFilters[2].createdAt;
+    const thirtyDayRange = capturedFilters[3].createdAt;
+
+    assert.ok(sevenDayRange.$gte instanceof Date);
+    assert.ok(sevenDayRange.$lte instanceof Date);
+    assert.ok(thirtyDayRange.$gte instanceof Date);
+    assert.ok(thirtyDayRange.$lte instanceof Date);
+
+    assert.ok(
+      Math.abs((sevenDayRange.$lte - sevenDayRange.$gte) - 7 * 24 * 60 * 60 * 1000) < 1000
+    );
+
+    assert.ok(
+      Math.abs((thirtyDayRange.$lte - thirtyDayRange.$gte) - 30 * 24 * 60 * 60 * 1000) < 1000
+    );
+
+    assert.ok(Math.abs(sevenDayRange.$lte.getTime() - now) < 5000);
+    assert.ok(Math.abs(thirtyDayRange.$lte.getTime() - now) < 5000);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+test("GET /api/admin/customers/stats returns 401 without authentication", async () => {
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/admin/customers/stats`
+    );
+
+    assert.equal(response.status, 401);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+test("GET /api/admin/customers/stats returns 403 for a customer", async (t) => {
+  mockAuthentication(t, "customer");
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/admin/customers/stats`,
+      {
+        headers: {
+          Authorization: "Bearer valid-test-token",
+        },
+      }
+    );
+
+    assert.equal(response.status, 403);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+test("GET /api/admin/customers/stats returns 403 for a vendor", async (t) => {
+  mockAuthentication(t, "vendor");
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/admin/customers/stats`,
+      {
+        headers: {
+          Authorization: "Bearer valid-test-token",
+        },
+      }
+    );
+
+    assert.equal(response.status, 403);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+test("GET /api/admin/customers/stats forwards database errors", async (t) => {
+  mockAuthentication(t);
+
+  t.mock.method(User, "countDocuments", async () => {
+    throw new Error("Database error");
+  });
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/admin/customers/stats`,
+      {
+        headers: {
+          Authorization: "Bearer valid-test-token",
+        },
+      }
+    );
+
+    assert.equal(response.status, 500);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+
+ // Admin Customer Profile Editing Tests
+
+test("PATCH /api/admin/customers/:id updates customer profile fields", async (t) => {
+  mockAuthentication(t);
+
+  let userSaved = false;
+  let customerSaved = false;
+
+  const user = {
+    _id: adminUserId,
+    fullName: "Old Name",
+    email: "customer@example.com",
+    phoneNumber: "+911234567890",
+    accountStatus: "active",
+    save: async function () {
+      userSaved = true;
+    },
+  };
+
+  const customer = {
+    _id: customerId,
+    city: "Pune",
+    state: "Maharashtra",
+    profileImageUrl: "https://example.com/old.jpg",
+    userId: user,
+    save: async function () {
+      customerSaved = true;
+    },
+    toObject: function () {
+      return {
+        _id: this._id,
+        city: this.city,
+        state: this.state,
+        profileImageUrl: this.profileImageUrl,
+        userId: this.userId,
+      };
+    },
+  };
+
+  t.mock.method(Customer, "findById", () => ({
+    populate: async () => customer,
+  }));
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/admin/customers/${customerId}`,
+      {
+        method: "PATCH",
+        headers: {
+          Authorization: "Bearer valid-test-token",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          fullName: "Rahul Sharma",
+          city: "Mumbai",
+          state: "Maharashtra",
+        }),
+      }
+    );
+
+    const body = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.equal(body.success, true);
+    assert.equal(body.data.userId.fullName, "Rahul Sharma");
+    assert.equal(body.data.city, "Mumbai");
+    assert.equal(userSaved, true);
+    assert.equal(customerSaved, true);
+
+    // Read-only fields remain unchanged.
+    assert.equal(body.data.userId.email, "customer@example.com");
+    assert.equal(body.data.userId.phoneNumber, "+911234567890");
+  } finally {
+    await closeServer(server);
+  }
+});
+
+test("PATCH /api/admin/customers/:id updates profile image", async (t) => {
+  mockAuthentication(t);
+
+  const customer = {
+    _id: customerId,
+    city: "Mumbai",
+    userId: {
+      _id: adminUserId,
+      fullName: "Test Customer",
+      email: "customer@example.com",
+      phoneNumber: "+911234567890",
+      accountStatus: "active",
+      save: async () => {},
+    },
+    save: async function () {},
+    toObject: function () {
+      return {
+        _id: this._id,
+        city: this.city,
+        profileImageUrl: this.profileImageUrl,
+        userId: this.userId,
+      };
+    },
+  };
+
+  t.mock.method(Customer, "findById", () => ({
+    populate: async () => customer,
+  }));
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/admin/customers/${customerId}`,
+      {
+        method: "PATCH",
+        headers: {
+          Authorization: "Bearer valid-test-token",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          profileImageUrl: "https://example.com/profile.jpg",
+        }),
+      }
+    );
+
+    const body = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.equal(body.data.profileImageUrl, "https://example.com/profile.jpg");
+  } finally {
+    await closeServer(server);
+  }
+});
+
+test("PATCH /api/admin/customers/:id rejects email and mobile updates", async (t) => {
+  mockAuthentication(t);
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    for (const field of ["email", "phoneNumber"]) {
+      const response = await fetch(
+        `${baseUrl}/api/admin/customers/${customerId}`,
+        {
+          method: "PATCH",
+          headers: {
+            Authorization: "Bearer valid-test-token",
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            [field]: field === "email"
+              ? "new@example.com"
+              : "+919876543210",
+          }),
+        }
+      );
+
+      const body = await response.json();
+
+      assert.equal(response.status, 400);
+      assert.equal(body.success, false);
+    }
+  } finally {
+    await closeServer(server);
+  }
+});
+
+test("PATCH /api/admin/customers/:id rejects an empty request", async (t) => {
+  mockAuthentication(t);
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/admin/customers/${customerId}`,
+      {
+        method: "PATCH",
+        headers: {
+          Authorization: "Bearer valid-test-token",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({}),
+      }
+    );
+
+    assert.equal(response.status, 400);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+test("PATCH /api/admin/customers/:id returns 404 when customer is missing", async (t) => {
+  mockAuthentication(t);
+
+  t.mock.method(Customer, "findById", () => ({
+    populate: async () => null,
+  }));
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/admin/customers/${customerId}`,
+      {
+        method: "PATCH",
+        headers: {
+          Authorization: "Bearer valid-test-token",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          city: "Mumbai",
+        }),
+      }
+    );
+
+    assert.equal(response.status, 404);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+test("PATCH /api/admin/customers/:id returns 400 for invalid customer ID", async (t) => {
+  mockAuthentication(t);
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/admin/customers/invalid-id`,
+      {
+        method: "PATCH",
+        headers: {
+          Authorization: "Bearer valid-test-token",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          city: "Mumbai",
+        }),
+      }
+    );
+
+    assert.equal(response.status, 400);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+test("PATCH /api/admin/customers/:id returns 401 without authentication", async () => {
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/admin/customers/${customerId}`,
+      {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          city: "Mumbai",
+        }),
+      }
+    );
+
+    assert.equal(response.status, 401);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+test("PATCH /api/admin/customers/:id returns 403 for a customer", async (t) => {
+  mockAuthentication(t, "customer");
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/admin/customers/${customerId}`,
+      {
+        method: "PATCH",
+        headers: {
+          Authorization: "Bearer valid-test-token",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          city: "Mumbai",
+        }),
+      }
+    );
+
+    assert.equal(response.status, 403);
+  } finally {
+    await closeServer(server);
+  }
+});

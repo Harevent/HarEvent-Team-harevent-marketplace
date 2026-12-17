@@ -9,11 +9,12 @@ const { requireAuth } = require("../middleware/requireAuth");
 const { requireRole } = require("../middleware/requireRole");
 
 const {
+  getCustomerStats,
   getAllCustomers,
   getCustomerById,
+  updateCustomerProfile,
   updateCustomerStatus,
 } = require("../controllers/adminCustomerController");
-
 const router = express.Router();
 
 // All Admin Customer routes require authentication.
@@ -25,6 +26,9 @@ router.use(
 
 // GET /api/admin/customers
 router.get("/", getAllCustomers);
+
+// GET /api/admin/customers/stats
+router.get("/stats", getCustomerStats);
 
 // GET /api/admin/customers/:id
 router.get("/:id", getCustomerById);
@@ -52,5 +56,7 @@ router.patch("/:id/unblock", (req, res, next) => {
   req.body = { action: "unblock" };
   updateCustomerStatus(req, res, next);
 });
+// PATCH /api/admin/customers/:id
+router.patch("/:id", updateCustomerProfile);
 
 module.exports = router;

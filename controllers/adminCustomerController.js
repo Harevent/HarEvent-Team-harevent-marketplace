@@ -1,8 +1,66 @@
-
+const {
+  adminCustomerUpdateSchema,
+} = require("../validators/adminCustomerValidator");
 const mongoose = require("mongoose");
 const User = require("../models/User");
 const Customer = require("../models/Customer");
 const Enquiry = require("../models/Enquiry");
+
+
+// GET /api/admin/customers/stats
+// Get customer dashboard statistics.
+async function getCustomerStats(req, res, next) {
+  try {
+    const now = new Date();
+
+    const sevenDaysAgo = new Date(now);
+    sevenDaysAgo.setDate(now.getDate() - 7);
+
+    const thirtyDaysAgo = new Date(now);
+    thirtyDaysAgo.setDate(now.getDate() - 30);
+
+    const customerFilter = {
+      role: "customer",
+    };
+
+    const [
+      totalCustomers,
+      activeCustomers,
+      newCustomersLast7Days,
+      newCustomersLast30Days,
+    ] = await Promise.all([
+      User.countDocuments(customerFilter),
+
+      User.countDocuments({
+        ...customerFilter,
+        accountStatus: "active",
+      }),
+
+      User.countDocuments({
+        ...customerFilter,
+        createdAt: { $gte: sevenDaysAgo, $lte: now },
+      }),
+
+      User.countDocuments({
+        ...customerFilter,
+        createdAt: { $gte: thirtyDaysAgo, $lte: now },
+      }),
+    ]);
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        totalCustomers,
+        activeCustomers,
+        newCustomersLast7Days,
+        newCustomersLast30Days,
+      },
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
 
 // GET /api/admin/customers
 // List customers with search, filters and pagination.
@@ -229,6 +287,86 @@ async function getCustomerById(req, res, next) {
   }
 }
 
+
+// PATCH /api/admin/customers/:id
+// Admin updates editable customer profile fields.
+async function updateCustomerProfile(req, res, next) {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid customer ID.",
+      });
+    }
+
+    const validation = adminCustomerUpdateSchema.safeParse(req.body);
+
+    if (!validation.success) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid customer profile data.",
+        errors: validation.error.issues.map((issue) => ({
+          field: issue.path.join("."),
+          message: issue.message,
+        })),
+      });
+    }
+
+    const updates = validation.data;
+
+    const customer = await Customer.findById(id).populate({
+      path: "userId",
+      match: {
+        role: "customer",
+      },
+      select: "fullName email phoneNumber accountStatus",
+    });
+
+    if (!customer || !customer.userId) {
+      return res.status(404).json({
+        success: false,
+        message: "Customer not found.",
+      });
+    }
+
+    // Update full name in the User model.
+    if (Object.prototype.hasOwnProperty.call(updates, "fullName")) {
+      customer.userId.fullName = updates.fullName;
+      await customer.userId.save();
+    }
+
+    // Update customer-specific fields in the Customer model.
+    const customerFields = ["city", "state", "profileImageUrl"];
+
+    let customerChanged = false;
+
+    for (const field of customerFields) {
+      if (Object.prototype.hasOwnProperty.call(updates, field)) {
+        customer[field] = updates[field];
+        customerChanged = true;
+      }
+    }
+
+    if (customerChanged) {
+      await customer.save();
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Customer profile updated successfully.",
+      data: {
+        ...customer.toObject(),
+        userId: customer.userId,
+      },
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+
 // PATCH /api/admin/customers/:id/:action
 // Activate, deactivate, block or unblock a customer.
 async function updateCustomerStatus(req, res, next) {
@@ -342,7 +480,9 @@ async function updateCustomerStatus(req, res, next) {
 }
 
 module.exports = {
+  getCustomerStats,
   getAllCustomers,
   getCustomerById,
+  updateCustomerProfile,
   updateCustomerStatus,
 };
