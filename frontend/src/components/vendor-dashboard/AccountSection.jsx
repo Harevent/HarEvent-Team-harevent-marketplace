@@ -5,6 +5,7 @@ import {
   FileText,
   Globe,
   Image as ImageIcon,
+  Layers,
   Mail,
   MapPin,
   MessageSquare,
@@ -32,7 +33,6 @@ export default function AccountSection() {
     brochurePdfInputRef,
     brochures,
     businessVideo,
-    categoriesLoading,
     cityDraft,
     cityError,
     completionPercent,
@@ -90,7 +90,6 @@ export default function AccountSection() {
     toast,
     uploadVendorDocument,
     uploadingDocument,
-    vendorCategories,
     visibleCustomerServices,
     brochureTitle,
     handleAddBrochure,
@@ -289,29 +288,13 @@ export default function AccountSection() {
                 <span className="text-[13px] font-semibold text-[#415A77]">
                   Primary Vendor Category
                 </span>
-                <select
+                <input
+                  type="text"
                   value={account.category}
-                  onChange={(e) =>
-                    setAccount((prev) => ({
-                      ...prev,
-                      category: e.target.value,
-                    }))
-                  }
-                  disabled={categoriesLoading}
-                  className="vd-input mt-1.5 h-10 px-3"
-                >
-                  <option value="">
-                    {categoriesLoading
-                      ? "Loading categories..."
-                      : "Select Primary Vendor Category"}
-                  </option>
-
-                  {vendorCategories.map((category) => (
-                    <option key={category._id} value={category.name}>
-                      {category.name}
-                    </option>
-                  ))}
-                </select>
+                  readOnly
+                  disabled
+                  className="vd-input mt-1.5 h-10 cursor-not-allowed bg-[#F4F5F3] px-3 text-[#415A77]"
+                />
               </label>
 
               {/* Typical Response Time — clean flex wrapper prevents clock icon overlap */}
@@ -399,6 +382,25 @@ export default function AccountSection() {
                 )}
               </label>
             </div>
+
+
+              {/* Subcategories */}
+                    <div className="mt-5">
+                      <span className="text-[13px] font-semibold text-[#415A77]">
+                        Subcategories
+                      </span>
+                      <div className="mt-2 flex flex-wrap items-center gap-2">
+                        {(account.subcategories || []).map((subcategory) => (
+                          <span
+                            key={subcategory}
+                            className="inline-flex items-center gap-1.5 rounded-md border border-[#D5D8D4] bg-white px-3 py-1 text-[13px] font-medium text-[#0D1B2A]"
+                          >
+                            <Layers size={13} className="text-[#415A77]" />
+                            {subcategory}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
 
             {/* Structured Business Address: Street, City, District, State, PIN Code */}
             <div className="mt-6 border-t border-[#E0E1DD] pt-5">

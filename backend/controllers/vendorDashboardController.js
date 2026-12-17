@@ -43,6 +43,18 @@ async function getVendorDashboard(req, res, next) {
       onboarding.primaryCategoryId = primaryCategory?._id?.toString() || null;
     }
 
+    const subcategoryIds =
+      onboarding?.subcategoryIds?.map((id) => id.toString()) || [];
+    const subcategories =
+      subcategoryIds.length > 0
+        ? await Category.find({
+            _id: { $in: subcategoryIds },
+            isActive: true,
+          })
+            .select("name")
+            .lean()
+        : [];
+
     if (!user || !onboarding) {
       return res.status(404).json({
         success: false,
@@ -56,6 +68,7 @@ async function getVendorDashboard(req, res, next) {
       businessName: onboarding.businessName || "",
       ownerName: user.fullName || "",
       category: onboarding.serviceCategory || "",
+      subcategories: subcategories.map((subcategory) => subcategory.name),
 
       contactNumber: user.phoneNumber || "",
       contactEmail: user.email || "",

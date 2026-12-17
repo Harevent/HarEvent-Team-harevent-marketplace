@@ -84,8 +84,10 @@ import {
   INITIAL_PASSWORD_FORM,
   INITIAL_PACKAGE_FORM,
   INITIAL_PRIVACY,
+  INITIAL_PROFILE_VIEW_GROUPS,
   INITIAL_REMINDERS,
   INITIAL_REMINDER_DRAFT,
+  LEAD_SUB_ITEMS,
   MEMBERSHIP_PLANS,
   NAV_GROUPS,
   PAGE_TITLES,
@@ -174,6 +176,8 @@ export default function VendorDashboard() {
   const [activeNav, setActiveNav] = useState("dashboard");
   const [accountTab, setAccountTab] = useState("details");
   const [accountMenuOpen, setAccountMenuOpen] = useState(true);
+  const [leadTab, setLeadTab] = useState("enquiries");
+  const [leadMenuOpen, setLeadMenuOpen] = useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [notifPopoverOpen, setNotifPopoverOpen] = useState(false);
   const notifMenuRef = useRef(null);
@@ -261,6 +265,10 @@ export default function VendorDashboard() {
           businessName: profile.businessName || "",
           ownerName: profile.ownerName || "",
           category: profile.category || "",
+          subcategories: Array.isArray(profile.subcategories) &&
+          profile.subcategories.length > 0
+            ? profile.subcategories
+            : prev.subcategories,
 
           // Contact details
           mobile: contactDigits,
@@ -838,6 +846,10 @@ export default function VendorDashboard() {
     if (navId === "account") {
       setAccountMenuOpen(true);
       if (subTab) setAccountTab(subTab);
+    }
+    if (navId === "leads") {
+      setLeadMenuOpen(true);
+      if (subTab) setLeadTab(subTab);
     }
     setMobileMenuOpen(false);
   }
@@ -1686,6 +1698,8 @@ export default function VendorDashboard() {
     BOOKING_HISTORY_BADGE,
     CalendarIcon,
     Crown,
+    INITIAL_PROFILE_VIEW_GROUPS,
+    LEAD_SUB_ITEMS,
     MEMBERSHIP_PLANS,
     MessageSquare,
     PRO_TIPS,
@@ -1745,6 +1759,7 @@ export default function VendorDashboard() {
     handleDeleteBrochure,
     handleSelectLead,
     handleSendInquiryReply,
+    handleUpdateLeadStatus,
     handleTogglePublishPackage,
     handleToggleService,
     handleUploadMediaPhotos,
@@ -1753,6 +1768,7 @@ export default function VendorDashboard() {
     kycVerified,
     leadFilter,
     leadSearch,
+    leadTab,
     mediaItems,
     monthGridCells,
     newAdForm,
@@ -1800,6 +1816,7 @@ export default function VendorDashboard() {
     setDocuments,
     setLeadFilter,
     setLeadSearch,
+    setLeadTab,
     setMediaItems,
     setNewAdForm,
     setNotifications,
@@ -2166,13 +2183,24 @@ export default function VendorDashboard() {
                     const isActive = activeNav === item.id;
 
                     if (item.hasSubmenu) {
+                      const isLeads = item.id === "leads";
+                      const menuOpen = isLeads ? leadMenuOpen : accountMenuOpen;
+                      const subItems = isLeads
+                        ? LEAD_SUB_ITEMS
+                        : ACCOUNT_SUB_ITEMS;
+                      const activeSubTab = isLeads ? leadTab : accountTab;
+
                       return (
                         <div key={item.id} className="space-y-0.5">
                           <button
                             type="button"
                             onClick={() => {
-                              setAccountMenuOpen((o) => !o);
-                              setActiveNav("account");
+                              if (isLeads) {
+                                setLeadMenuOpen((o) => !o);
+                              } else {
+                                setAccountMenuOpen((o) => !o);
+                              }
+                              setActiveNav(item.id);
                             }}
                             className={`vd-nav-item ${isActive ? "is-active" : ""}`}
                           >
@@ -2180,27 +2208,34 @@ export default function VendorDashboard() {
                               <Icon size={16} className="shrink-0" />
                               <span className="truncate">{item.label}</span>
                             </span>
-                            <ChevronDown
-                              size={15}
-                              className={`shrink-0 transition-transform ${
-                                accountMenuOpen ? "rotate-180" : ""
-                              }`}
-                            />
+                            <span className="flex shrink-0 items-center gap-1.5">
+                              {isLeads && pendingEnquiryCount > 0 && (
+                                <span className="rounded-full bg-[#dc2626] px-2 py-0.5 text-[12px] font-semibold tabular-nums text-white">
+                                  {pendingEnquiryCount}
+                                </span>
+                              )}
+                              <ChevronDown
+                                size={15}
+                                className={`transition-transform ${
+                                  menuOpen ? "rotate-180" : ""
+                                }`}
+                              />
+                            </span>
                           </button>
 
-                          {accountMenuOpen && (
+                          {menuOpen && (
                             <div className="ml-3 space-y-0.5 border-l border-[#1B263B] pl-2.5 pt-0.5">
-                              {ACCOUNT_SUB_ITEMS.map((sub) => {
+                              {subItems.map((sub) => {
                                 const SubIcon = sub.icon;
                                 const subActive =
-                                  activeNav === "account" &&
-                                  accountTab === sub.id;
+                                  activeNav === item.id &&
+                                  activeSubTab === sub.id;
                                 return (
                                   <button
                                     key={sub.id}
                                     type="button"
                                     onClick={() =>
-                                      goToSection("account", sub.id)
+                                      goToSection(item.id, sub.id)
                                     }
                                     className={`vd-subnav-item ${
                                       subActive ? "is-active" : ""
@@ -2230,17 +2265,6 @@ export default function VendorDashboard() {
                           <Icon size={16} className="shrink-0" />
                           <span className="truncate">{item.label}</span>
                         </span>
-                        {item.id === "leads" && pendingEnquiryCount > 0 && (
-                          <span
-                            className={`rounded-full px-2 py-0.5 text-[12px] font-semibold tabular-nums ${
-                              isActive
-                                ? "bg-[#0D1B2A] text-[#E0E1DD]"
-                                : "bg-[#415A77] text-white"
-                            }`}
-                          >
-                            {pendingEnquiryCount}
-                          </span>
-                        )}
                       </button>
                     );
                   })}

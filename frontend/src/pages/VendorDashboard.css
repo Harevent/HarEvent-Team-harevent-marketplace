@@ -727,40 +727,27 @@
 }
 
 /* ---------- Membership Plan Cards ----------
-   Basic  → calm steel-slate, Gold → warm gold, Platinum → deep navy with
-   a platinum accent. Each card gets an accent strip, tinted badge,
-   accent price/check marks and a soft hover lift. */
+   Badge pill → bold tier title → tick list. Basic gets a slate border,
+   Gold an orange border, Platinum a dark navy surface. Each card lifts
+   softly on hover. */
 .vd-plan-card {
   position: relative;
-  overflow: hidden;
-  --plan-accent: #415a77;
-  --plan-strip: linear-gradient(90deg, #415a77 0%, #778da9 100%);
-  --plan-badge-bg: #eef2f6;
-  --plan-badge-border: #cfd9e4;
+  --plan-accent: #1b263b;
+  --plan-badge-bg: #e4e7ea;
+  --plan-badge-border: #d2d6db;
   --plan-badge-text: #33475f;
+  --plan-check: #1b263b;
+  border: 2px solid var(--plan-accent);
+  border-radius: 14px;
+  background-color: #ffffff;
   transition:
-    border-color 0.18s ease,
-    transform 0.18s ease;
-}
-
-.vd-plan-card::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto;
-  height: 3px;
-  background: var(--plan-strip);
+    transform 0.18s ease,
+    box-shadow 0.18s ease;
 }
 
 .vd-plan-card:hover {
   transform: translateY(-2px);
-  border-color: var(--plan-accent);
   box-shadow: 0 16px 34px rgba(13, 27, 42, 0.09);
-}
-
-.vd-plan-card.is-current {
-  box-shadow:
-    0 0 0 2px var(--plan-accent),
-    0 16px 34px rgba(13, 27, 42, 0.09);
 }
 
 .vd-plan-badge {
@@ -769,7 +756,7 @@
   border: 1px solid var(--plan-badge-border);
   border-radius: 9999px;
   background-color: var(--plan-badge-bg);
-  padding: 2px 10px;
+  padding: 3px 12px;
   font-size: 11.5px;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -787,7 +774,7 @@
 }
 
 .vd-plan-check {
-  color: var(--plan-accent);
+  color: var(--plan-check);
 }
 
 .vd-plan-current {
@@ -799,44 +786,34 @@
   color: #778da9;
 }
 
-/* Basic — single calm slate accent (default variables above) */
+/* Basic — slate border + grey badge (default variables above) */
 .vd-plan-card--basic {
-  background: linear-gradient(180deg, #ffffff 0%, #f7f9fb 100%);
+  --plan-accent: #1b263b;
 }
 
-/* Gold — warm gold accents on a soft ivory surface */
+/* Gold — orange border + warm amber badge */
 .vd-plan-card--gold {
-  --plan-accent: #b45309;
-  --plan-strip: linear-gradient(90deg, #b45309 0%, #f59e0b 55%, #fbbf24 100%);
+  --plan-accent: #ea580c;
   --plan-badge-bg: #fef3c7;
-  --plan-badge-border: #fcd34d;
-  --plan-badge-text: #92400e;
-  background: linear-gradient(180deg, #ffffff 0%, #fffbeb 100%);
-  border-color: #f0e2c8;
+  --plan-badge-border: #fdba74;
+  --plan-badge-text: #b45309;
+  --plan-check: #ea580c;
 }
 
-/* Platinum — dark navy surface with a cool platinum accent */
+/* Platinum — dark navy surface with light accents */
 .vd-plan-card--platinum {
-  --plan-accent: #c7d2e0;
-  --plan-strip: linear-gradient(90deg, #415a77 0%, #e0e1dd 50%, #415a77 100%);
-  --plan-badge-bg: rgba(224, 225, 221, 0.14);
-  --plan-badge-border: rgba(224, 225, 221, 0.4);
-  --plan-badge-text: #e0e1dd;
-  border-color: #1b263b;
-  background: linear-gradient(150deg, #0d1b2a 0%, #1b263b 100%);
+  --plan-accent: #1b263b;
+  --plan-badge-bg: #e0e1dd;
+  --plan-badge-border: #e0e1dd;
+  --plan-badge-text: #0d1b2a;
+  --plan-check: #c7d2e0;
+  background: #0d1b2a;
   box-shadow: 0 18px 40px rgba(13, 27, 42, 0.18);
   color: #e0e1dd;
 }
 
 .vd-plan-card--platinum:hover {
-  border-color: #415a77;
   box-shadow: 0 22px 48px rgba(13, 27, 42, 0.28);
-}
-
-.vd-plan-card--platinum.is-current {
-  box-shadow:
-    0 0 0 2px #e0e1dd,
-    0 22px 48px rgba(13, 27, 42, 0.28);
 }
 
 .vd-plan-card--platinum .vd-plan-name {
@@ -846,10 +823,6 @@
 .vd-plan-card--platinum .vd-plan-features {
   border-top-color: rgba(224, 225, 221, 0.18);
   color: #dbe3ec;
-}
-
-.vd-plan-card--platinum .vd-plan-check {
-  color: #b9c6d6;
 }
 
 .vd-plan-card--platinum .vd-plan-current {

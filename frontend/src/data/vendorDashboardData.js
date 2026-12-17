@@ -3,6 +3,7 @@ import {
   Calendar as CalendarIcon,
   Clock3,
   Crown,
+  Eye,
   FileText,
   Image as ImageIcon,
   LayoutDashboard,
@@ -22,6 +23,11 @@ export const ACCOUNT_SUB_ITEMS = [
   { id: "packages", label: "Packages", icon: Package },
   { id: "media", label: "Media", icon: ImageIcon },
   { id: "brochures", label: "Brochures", icon: FileText },
+];
+
+export const LEAD_SUB_ITEMS = [
+  { id: "enquiries", label: "Leads & Inquiry", icon: MessageSquare },
+  { id: "views", label: "View Count", icon: Eye },
 ];
 
 export const INITIAL_DOCUMENTS = [
@@ -71,7 +77,12 @@ export const NAV_GROUPS = [
         icon: Store,
         hasSubmenu: true,
       },
-      { id: "leads", label: "Leads and Inquiry", icon: MessageSquare },
+      {
+        id: "leads",
+        label: "Leads and Inquiry",
+        icon: MessageSquare,
+        hasSubmenu: true,
+      },
       { id: "bookings", label: "Bookings and Calendar", icon: CalendarIcon },
       { id: "plans", label: "Membership and Plans", icon: Crown },
     ],
@@ -171,6 +182,109 @@ export const INITIAL_ENQUIRIES = [
         id: "r1",
         text: "Shared revised floral canopy layout. Date confirmed on calendar.",
         timestamp: "3d ago",
+      },
+    ],
+  },
+];
+
+export const INITIAL_PROFILE_VIEW_GROUPS = [
+  {
+    day: "Today",
+    dateLabel: "Thu, 17 Dec, 2026",
+    range: "today",
+    viewers: [
+      {
+        id: "pv-1",
+        name: "Ananya Deshmukh",
+        phone: "9820451230",
+        city: "Pune",
+        source: "Search results",
+        time: "10:42 AM",
+      },
+      {
+        id: "pv-2",
+        name: "Rohan Kulkarni",
+        phone: "9765088412",
+        city: "Pune",
+        source: "Category listing",
+        time: "11:18 AM",
+      },
+      {
+        id: "pv-3",
+        name: "Sneha Patil",
+        phone: "9890214455",
+        city: "Mumbai",
+        source: "Direct profile link",
+        time: "1:05 PM",
+      },
+      {
+        id: "pv-4",
+        name: "Arjun Mehta",
+        phone: "9920147788",
+        city: "Pune",
+        source: "Search results",
+        time: "4:36 PM",
+      },
+    ],
+  },
+  {
+    day: "Yesterday",
+    dateLabel: "Wed, 16 Dec, 2026",
+    range: "yesterday",
+    viewers: [
+      {
+        id: "pv-5",
+        name: "Meera Joshi",
+        phone: "9812345670",
+        city: "Pune",
+        source: "Search results",
+        time: "9:14 AM",
+      },
+      {
+        id: "pv-6",
+        name: "Kabir Shah",
+        phone: "9845012398",
+        city: "Mumbai",
+        source: "Category listing",
+        time: "2:48 PM",
+      },
+    ],
+  },
+  {
+    day: "Tue, 15 Dec, 2026",
+    dateLabel: "Tue, 15 Dec, 2026",
+    range: "last7days",
+    viewers: [
+      {
+        id: "pv-7",
+        name: "Pooja Iyer",
+        phone: "9887766554",
+        city: "Mumbai",
+        source: "Search results",
+        time: "11:20 AM",
+      },
+      {
+        id: "pv-8",
+        name: "Sameer Kadam",
+        phone: "9765432109",
+        city: "Pune",
+        source: "Category listing",
+        time: "5:40 PM",
+      },
+    ],
+  },
+  {
+    day: "Mon, 14 Dec, 2026",
+    dateLabel: "Mon, 14 Dec, 2026",
+    range: "last7days",
+    viewers: [
+      {
+        id: "pv-9",
+        name: "Ishaan Verma",
+        phone: "9988771122",
+        city: "Pune",
+        source: "Direct profile link",
+        time: "3:12 PM",
       },
     ],
   },
@@ -406,6 +520,11 @@ export const INITIAL_ACCOUNT = {
   businessName: "",
   ownerName: "",
   category: "",
+  subcategories: [
+    "Mandap Decoration",
+    "Floral Installations",
+    "Stage & Entrance Decor",
+  ],
   vendorId: "HEV-01",
   profilePhoto: "",
   typicalResponseTime: "Within 6 hours",
