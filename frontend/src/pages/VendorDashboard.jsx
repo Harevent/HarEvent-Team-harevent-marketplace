@@ -300,22 +300,19 @@ export default function VendorDashboard() {
 
           // Onboarding information
           profilePhoto: onboarding?.profilePhoto?.secureUrl || "",
-          typicalResponseTime:
-            onboarding?.typicalResponseTime || "Within 6 hours",
+          typicalResponseTime: onboarding?.typicalResponseTime || "",
 
           // Fields not yet supplied by the backend
-          addressLine: profile.addressLine || "Shop No. 4, MG Road, Camp",
-          pincode: profile.pincode || "411001",
-          startingPrice: profile.startingPrice || "25000",
-          experienceYears: profile.experienceYears || "2 years",
-          description:
-            profile.description ||
-            "HarEvent verified wedding and event management vendor offering end-to-end planning, decor, catering coordination, and on-site hospitality.",
+          addressLine: profile.addressLine || "",
+          pincode: profile.pincode || "",
+          startingPrice: profile.startingPrice || "",
+          experienceYears: profile.experienceYears || "",
+          description: profile.description || "",
 
           // Optional contact channels
-          website: profile.website || "https://weddingpvtltd.in",
-          instagram: profile.instagram || "https://instagram.com/weddingpvtltd",
-          facebook: profile.facebook || "https://facebook.com/weddingpvtltd",
+          website: profile.website || "",
+          instagram: profile.instagram || "",
+          facebook: profile.facebook || "",
         }));
 
         // Load services according to the vendor's approval stage.

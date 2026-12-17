@@ -340,6 +340,9 @@ export default function AccountSection() {
                       })
                     }
                   >
+                    <option value="" disabled>
+                      Select response time
+                    </option>
                     <option>Within 1 hour</option>
                     <option>Within 3 hours</option>
                     <option>Within 6 hours</option>
@@ -410,38 +413,149 @@ export default function AccountSection() {
                       </div>
                     </div>
 
-            {/* Structured Business Address: Street, City, District, State, PIN Code */}
+            {/* Structured Business Address: State, District, City, Street, PIN Code */}
             <div className="mt-6 border-t border-[#E0E1DD] pt-5">
               <h3 className="text-[16px] font-bold text-[#0D1B2A]">
                 Business Address
               </h3>
               <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                <label className="block sm:col-span-2">
+                {/* State */}
+                <label className="block">
                   <span className="text-[13px] font-semibold text-[#415A77]">
-                    Street / Area / Landmark *
+                    State *
                   </span>
-                  <input
-                    type="text"
-                    value={account.addressLine}
-                    onChange={(e) => {
-                      setAccount({
-                        ...account,
-                        addressLine: e.target.value,
-                      });
-                      setAccountErrors((err) => ({
-                        ...err,
-                        addressLine: "",
-                      }));
-                    }}
-                    className={`vd-input mt-1.5 h-10 px-3 ${
-                      accountErrors.addressLine ? "is-error" : ""
-                    }`}
-                  />
-                  {accountErrors.addressLine && (
-                    <p className="vd-error-text">{accountErrors.addressLine}</p>
+                  <div className="relative">
+                    <input
+                      type="text"
+                      value={account.state}
+                      placeholder="Select State"
+                      disabled={Boolean(account.addressCity?.trim())}
+                      onFocus={() => setShowStateSuggestions(true)}
+                      onChange={(e) => {
+                        setAccount((prev) => ({
+                          ...prev,
+                          state: e.target.value,
+                          district: "",
+                          addressCity: "",
+                        }));
+                        setAvailableDistricts([]);
+                        setAvailableSubdistricts([]);
+                        setAccountErrors((err) => ({
+                          ...err,
+                          state: "",
+                        }));
+                        setShowStateSuggestions(true);
+                      }}
+                      className={`vd-input mt-1.5 h-10 px-3 ${
+                        accountErrors.state ? "is-error" : ""
+                      }`}
+                    />
+
+                    {showStateSuggestions && !account.addressCity?.trim() && (
+                      <div className="absolute z-20 mt-1 max-h-52 w-full overflow-y-auto rounded-lg border bg-white shadow-lg">
+                        {availableStates
+                          .filter((item) =>
+                            item.name
+                              .toLowerCase()
+                              .includes(account.state.toLowerCase()),
+                          )
+                          .map((item) => (
+                            <button
+                              key={item.code}
+                              type="button"
+                              className="block w-full px-3 py-2 text-left hover:bg-gray-100"
+                              onClick={() => {
+                                setAccount((prev) => ({
+                                  ...prev,
+                                  state: item.name,
+                                  district: "",
+                                  addressCity: "",
+                                }));
+                                setAvailableDistricts([]);
+                                setAvailableSubdistricts([]);
+                                setShowStateSuggestions(false);
+                              }}
+                            >
+                              {item.name}
+                            </button>
+                          ))}
+                      </div>
+                    )}
+                  </div>
+                  {accountErrors.state && (
+                    <p className="vd-error-text">{accountErrors.state}</p>
                   )}
                 </label>
 
+                {/* District */}
+                <label className="block">
+                  <span className="text-[13px] font-semibold text-[#415A77]">
+                    District *
+                  </span>
+                  <div className="relative">
+                    <input
+                      type="text"
+                      value={account.district}
+                      placeholder="Select District"
+                      disabled={
+                        !account.state || Boolean(account.addressCity?.trim())
+                      }
+                      onFocus={() => setShowDistrictSuggestions(true)}
+                      onChange={(e) => {
+                        setAccount((prev) => ({
+                          ...prev,
+                          district: e.target.value,
+                          addressCity: "",
+                        }));
+                        setAvailableSubdistricts([]);
+                        setAccountErrors((err) => ({
+                          ...err,
+                          district: "",
+                        }));
+                        setShowDistrictSuggestions(true);
+                      }}
+                      className={`vd-input mt-1.5 h-10 px-3 ${
+                        accountErrors.district ? "is-error" : ""
+                      }`}
+                    />
+
+                    {showDistrictSuggestions &&
+                      account.state &&
+                      !account.addressCity?.trim() && (
+                        <div className="absolute z-20 mt-1 max-h-52 w-full overflow-y-auto rounded-lg border bg-white shadow-lg">
+                          {availableDistricts
+                            .filter((item) =>
+                              item.name
+                                .toLowerCase()
+                                .includes(account.district.toLowerCase()),
+                            )
+                            .map((item) => (
+                              <button
+                                key={item.code}
+                                type="button"
+                                className="block w-full px-3 py-2 text-left hover:bg-gray-100"
+                                onClick={() => {
+                                  setAccount((prev) => ({
+                                    ...prev,
+                                    district: item.name,
+                                    addressCity: "",
+                                  }));
+                                  setAvailableSubdistricts([]);
+                                  setShowDistrictSuggestions(false);
+                                }}
+                              >
+                                {item.name}
+                              </button>
+                            ))}
+                        </div>
+                      )}
+                  </div>
+                  {accountErrors.district && (
+                    <p className="vd-error-text">{accountErrors.district}</p>
+                  )}
+                </label>
+
+                {/* City / Town */}
                 <label className="block">
                   <span className="text-[13px] font-semibold text-[#415A77]">
                     City / Town *
@@ -519,138 +633,34 @@ export default function AccountSection() {
                   )}
                 </label>
 
-                {/* District */}
-                <label className="block">
-                  <span>District *</span>
-                  <div className="relative">
-                    <input
-                      type="text"
-                      value={account.district}
-                      placeholder="Select District"
-                      disabled={
-                        !account.state || Boolean(account.addressCity?.trim())
-                      }
-                      onFocus={() => setShowDistrictSuggestions(true)}
-                      onChange={(e) => {
-                        setAccount((prev) => ({
-                          ...prev,
-                          district: e.target.value,
-                          addressCity: "",
-                        }));
-                        setAvailableSubdistricts([]);
-                        setAccountErrors((err) => ({
-                          ...err,
-                          district: "",
-                        }));
-                        setShowDistrictSuggestions(true);
-                      }}
-                      className={`vd-input mt-1.5 h-10 px-3 ${
-                        accountErrors.district ? "is-error" : ""
-                      }`}
-                    />
-
-                    {showDistrictSuggestions &&
-                      account.state &&
-                      !account.addressCity?.trim() && (
-                        <div className="absolute z-20 mt-1 max-h-52 w-full overflow-y-auto rounded-lg border bg-white shadow-lg">
-                          {availableDistricts
-                            .filter((item) =>
-                              item.name
-                                .toLowerCase()
-                                .includes(account.district.toLowerCase()),
-                            )
-                            .map((item) => (
-                              <button
-                                key={item.code}
-                                type="button"
-                                className="block w-full px-3 py-2 text-left hover:bg-gray-100"
-                                onClick={() => {
-                                  setAccount((prev) => ({
-                                    ...prev,
-                                    district: item.name,
-                                    addressCity: "",
-                                  }));
-                                  setAvailableSubdistricts([]);
-                                  setShowDistrictSuggestions(false);
-                                }}
-                              >
-                                {item.name}
-                              </button>
-                            ))}
-                        </div>
-                      )}
-                  </div>
-                  {accountErrors.district && (
-                    <p className="vd-error-text">{accountErrors.district}</p>
+                {/* Street / Area / Landmark */}
+                <label className="block sm:col-span-2">
+                  <span className="text-[13px] font-semibold text-[#415A77]">
+                    Street / Area / Landmark *
+                  </span>
+                  <input
+                    type="text"
+                    value={account.addressLine}
+                    onChange={(e) => {
+                      setAccount({
+                        ...account,
+                        addressLine: e.target.value,
+                      });
+                      setAccountErrors((err) => ({
+                        ...err,
+                        addressLine: "",
+                      }));
+                    }}
+                    className={`vd-input mt-1.5 h-10 px-3 ${
+                      accountErrors.addressLine ? "is-error" : ""
+                    }`}
+                  />
+                  {accountErrors.addressLine && (
+                    <p className="vd-error-text">{accountErrors.addressLine}</p>
                   )}
                 </label>
 
-                {/* State */}
-                <label className="block">
-                  <span>State *</span>
-                  <div className="relative">
-                    <input
-                      type="text"
-                      value={account.state}
-                      placeholder="Select State"
-                      disabled={Boolean(account.addressCity?.trim())}
-                      onFocus={() => setShowStateSuggestions(true)}
-                      onChange={(e) => {
-                        setAccount((prev) => ({
-                          ...prev,
-                          state: e.target.value,
-                          district: "",
-                          addressCity: "",
-                        }));
-                        setAvailableDistricts([]);
-                        setAvailableSubdistricts([]);
-                        setAccountErrors((err) => ({
-                          ...err,
-                          state: "",
-                        }));
-                        setShowStateSuggestions(true);
-                      }}
-                      className={`vd-input mt-1.5 h-10 px-3 ${
-                        accountErrors.state ? "is-error" : ""
-                      }`}
-                    />
-
-                    {showStateSuggestions && !account.addressCity?.trim() && (
-                      <div className="absolute z-20 mt-1 max-h-52 w-full overflow-y-auto rounded-lg border bg-white shadow-lg">
-                        {availableStates
-                          .filter((item) =>
-                            item.name
-                              .toLowerCase()
-                              .includes(account.state.toLowerCase()),
-                          )
-                          .map((item) => (
-                            <button
-                              key={item.code}
-                              type="button"
-                              className="block w-full px-3 py-2 text-left hover:bg-gray-100"
-                              onClick={() => {
-                                setAccount((prev) => ({
-                                  ...prev,
-                                  state: item.name,
-                                  district: "",
-                                  addressCity: "",
-                                }));
-                                setAvailableDistricts([]);
-                                setAvailableSubdistricts([]);
-                                setShowStateSuggestions(false);
-                              }}
-                            >
-                              {item.name}
-                            </button>
-                          ))}
-                      </div>
-                    )}
-                  </div>
-                  {accountErrors.state && (
-                    <p className="vd-error-text">{accountErrors.state}</p>
-                  )}
-                </label>
-
+                {/* PIN Code */}
                 <label className="block">
                   <span className="text-[13px] font-semibold text-[#415A77]">
                     PIN Code *
@@ -1025,7 +1035,9 @@ export default function AccountSection() {
                       <span>
                         {uploadingDocument === doc.documentType
                           ? "Uploading..."
-                          : "Upload"}
+                          : doc.fileName
+                            ? "Replace"
+                            : "Upload"}
                       </span>
                       <input
                         type="file"

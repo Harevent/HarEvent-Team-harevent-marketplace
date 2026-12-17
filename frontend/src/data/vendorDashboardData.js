@@ -527,7 +527,7 @@ export const INITIAL_ACCOUNT = {
   ],
   vendorId: "HEV-01",
   profilePhoto: "",
-  typicalResponseTime: "Within 6 hours",
+  typicalResponseTime: "",
   mobile: "",
   whatsapp: "",
   email: "",
