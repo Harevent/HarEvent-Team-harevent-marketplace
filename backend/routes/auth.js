@@ -8,17 +8,8 @@ const LoginChallenge = require("../models/LoginChallenge");
 const { firebaseAuth } = require("../config/firebase");
 const { verifyFirebaseToken } = require("../middleware/firebaseAuth");
 const crypto = require("crypto");
-const nodemailer = require("nodemailer");
 const PasswordResetToken = require("../models/PasswordResetToken");
 const router = express.Router();
-
-const emailTransporter = nodemailer.createTransport({
-  service: "gmail",
-  auth: {
-    user: process.env.EMAIL_USER,
-    pass: process.env.EMAIL_APP_PASSWORD,
-  },
-});
 
 const E164_PHONE_PATTERN = /^\+[1-9]\d{1,14}$/;
 const LOGIN_CHALLENGE_DURATION_MS = 5 * 60 * 1000;
@@ -539,9 +530,8 @@ router.post("/forgot-password/email", async (req, res) => {
       return res.status(200).json({ message: genericMessage });
     }
     if (
+      !process.env.BREVO_API_KEY ||
       !process.env.EMAIL_USER ||
-      !process.env.EMAIL_APP_PASSWORD ||
-      !process.env.EMAIL_FROM ||
       !process.env.FRONTEND_URL
     ) {
       throw new Error("Password reset email configuration is incomplete.");
@@ -572,26 +562,51 @@ router.post("/forgot-password/email", async (req, res) => {
     const resetUrl = new URL("/reset-password", frontendUrl);
     resetUrl.searchParams.set("token", resetToken);
 
-    const emailResult = await emailTransporter.sendMail({
-      from: process.env.EMAIL_FROM,
-      to: normalizedEmail,
-      subject: "Reset your HarEvent password",
-      html: `
-    <div style="font-family: Arial, sans-serif; max-width: 520px; margin: auto;">
-      <h2>Reset your HarEvent password</h2>
-      <p>We received a request to reset your password.</p>
-      <p>Click the button below to choose a new password.</p>
-      <a
-        href="${resetUrl.toString()}"
-        style="display:inline-block;padding:12px 24px;background:#D4145A;color:white;text-decoration:none;border-radius:24px;"
-      >
-        Reset Password
-      </a>
-      <p>This link expires in 30 minutes and can only be used once.</p>
-      <p>If you did not request this, you can ignore this email.</p>
-    </div>
-  `,
+    const emailResponse = await fetch("https://api.brevo.com/v3/smtp/email", {
+      method: "POST",
+      headers: {
+        accept: "application/json",
+        "api-key": process.env.BREVO_API_KEY,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        sender: {
+          name: "Harevent",
+          email: process.env.EMAIL_USER,
+        },
+        to: [
+          {
+            email: normalizedEmail,
+          },
+        ],
+        subject: "Reset your HarEvent password",
+        htmlContent: `
+        <div style="font-family: Arial, sans-serif; max-width: 520px; margin: auto;">
+          <h2>Reset your HarEvent password</h2>
+          <p>We received a request to reset your password.</p>
+          <p>Click the button below to choose a new password.</p>
+          <a
+            href="${resetUrl.toString()}"
+            style="display:inline-block;padding:12px 24px;background:#D4145A;color:white;text-decoration:none;border-radius:24px;"
+          >
+            Reset Password
+          </a>
+          <p>This link expires in 30 minutes and can only be used once.</p>
+          <p>If you did not request this, you can ignore this email.</p>
+        </div>
+      `,
+      }),
     });
+
+    if (!emailResponse.ok) {
+      const errorDetails = await emailResponse.text();
+
+      console.error("Brevo API error:", emailResponse.status, errorDetails);
+
+      throw new Error("Brevo email delivery failed");
+    }
+
+    const emailResult = await emailResponse.json();
 
     return res.status(200).json({ message: genericMessage });
   } catch (error) {
