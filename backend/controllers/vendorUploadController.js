@@ -3,7 +3,6 @@ const { Readable } = require("stream");
 const Vendor = require("../models/Vendor");
 const cloudinary = require("../config/cloudinary");
 const uploadBuffer = require("../utils/cloudinaryUpload");
-const VendorProfileChange = require("../models/VendorProfileChange");
 const VendorOnboarding = require("../models/VendorOnboarding");
 // Upload a new profile photo for admin approval.
 
@@ -18,6 +17,23 @@ async function uploadVendorProfilePhoto(req, res, next) {
         message: "Please select a profile photo.",
       });
     }
+
+    if (
+      !["image/jpeg", "image/png", "image/webp"].includes(req.file.mimetype)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Only JPG, PNG, and WEBP profile photos are allowed.",
+      });
+    }
+    if (req.file.size > 5 * 1024 * 1024) {
+      return res.status(400).json({
+        success: false,
+        message: "Profile photo must be smaller than 5 MB.",
+      });
+    }
+
+    // Continue with onboarding lookup...
 
     const onboarding = await VendorOnboarding.findOne({
       userId: req.user.userId,
@@ -339,15 +355,6 @@ async function deleteVendorDocument(req, res, next) {
     }
 
     const document = onboarding.documents?.[documentType];
-    console.log("DELETE DOCUMENT DEBUG:", {
-      documentType,
-      onboardingFound: Boolean(onboarding),
-      documentKeys: onboarding.documents
-        ? Object.keys(onboarding.documents.toObject?.() || onboarding.documents)
-        : [],
-      documentFound: Boolean(document),
-      publicIdFound: Boolean(document?.publicId),
-    });
 
     if (!document?.publicId) {
       return res.status(404).json({
@@ -443,6 +450,13 @@ async function uploadVendorPortfolioMedia(req, res, next) {
       return res.status(404).json({
         success: false,
         message: "Vendor profile or onboarding application not found.",
+      });
+    }
+    if (!vendor && !["draft", "rejected"].includes(onboarding.status)) {
+      return res.status(409).json({
+        success: false,
+        message:
+          "Your application is locked because it has already been submitted for review.",
       });
     }
 
@@ -637,6 +651,13 @@ async function deleteMyPortfolioMedia(req, res, next) {
         message: "Vendor profile or onboarding application not found.",
       });
     }
+    if (!vendor && !["draft", "rejected"].includes(onboarding.status)) {
+      return res.status(409).json({
+        success: false,
+        message:
+          "Your application is locked because it has already been submitted for review.",
+      });
+    }
 
     const portfolioMedia = vendor
       ? vendor.portfolioMedia
@@ -728,6 +749,13 @@ async function uploadMyBrochure(req, res, next) {
       return res.status(404).json({
         success: false,
         message: "Vendor profile or onboarding application not found.",
+      });
+    }
+    if (!vendor && !["draft", "rejected"].includes(onboarding.status)) {
+      return res.status(409).json({
+        success: false,
+        message:
+          "Your application is locked because it has already been submitted for review.",
       });
     }
 
@@ -911,6 +939,13 @@ async function deleteMyBrochure(req, res, next) {
       return res.status(404).json({
         success: false,
         message: "Vendor profile or onboarding application not found.",
+      });
+    }
+    if (!vendor && !["draft", "rejected"].includes(onboarding.status)) {
+      return res.status(409).json({
+        success: false,
+        message:
+          "Your application is locked because it has already been submitted for review.",
       });
     }
 

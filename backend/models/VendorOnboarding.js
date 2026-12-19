@@ -76,6 +76,77 @@ const vendorOnboardingSchema = new mongoose.Schema(
       default: "Within 6 hours",
     },
 
+    ownerName: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+    addressLine: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+
+    pincode: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+
+    startingPrice: {
+      type: Number,
+      default: null,
+      min: 0,
+    },
+
+    experienceYears: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+
+    description: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+
+    whatsapp: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+
+    website: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+
+    instagram: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+
+    facebook: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+
+    contactPhone: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+
+    contactEmail: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+
     documents: {
       pan: {
         publicId: { type: String, default: "" },
@@ -192,6 +263,10 @@ const vendorOnboardingSchema = new mongoose.Schema(
       type: String,
       enum: ["draft", "pending", "under_review", "completed", "rejected"],
       default: "draft",
+    },
+    submittedAt: {
+      type: Date,
+      default: null,
     },
   },
   { timestamps: true },

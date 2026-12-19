@@ -3,6 +3,7 @@ const { randomUUID } = require("crypto");
 
 const User = require("../models/User");
 const Vendor = require("../models/Vendor");
+const VendorOnboarding = require("../models/VendorOnboarding");
 const Category = require("../models/Category");
 const EventType = require("../models/EventType");
 
@@ -343,6 +344,17 @@ async function getMyVendorProfile(req, res, next) {
 // PUT: Update the authenticated vendor's existing profile.
 async function updateMyVendorProfile(req, res, next) {
   try {
+    const onboarding = await VendorOnboarding.findOne({
+      userId: req.user.userId,
+    }).select("status");
+
+    if (onboarding && !["draft", "rejected"].includes(onboarding.status)) {
+      return res.status(409).json({
+        success: false,
+        message:
+          "Your application is locked because it has already been submitted for review.",
+      });
+    }
     // 1. Validate the update request.
     const validation = vendorUpdateSchema.safeParse(req.body);
 

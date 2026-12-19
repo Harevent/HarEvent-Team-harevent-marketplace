@@ -1,5 +1,24 @@
 const mongoose = require("mongoose");
 const VendorPackage = require("../models/VendorPackage");
+const VendorOnboarding = require("../models/VendorOnboarding");
+
+async function isPackageEditingLocked(req, res) {
+  const onboarding = await VendorOnboarding.findOne({
+    userId: req.user.userId,
+  }).select("status");
+
+  if (onboarding && !["draft", "rejected"].includes(onboarding.status)) {
+    res.status(409).json({
+      success: false,
+      message:
+        "Your application is locked because it has already been submitted for review.",
+    });
+
+    return true;
+  }
+
+  return false;
+}
 
 // GET: Fetch packages belonging to the authenticated user.
 async function getMyPackages(req, res, next) {
@@ -25,6 +44,7 @@ async function getMyPackages(req, res, next) {
 // POST: Create a package.
 async function createMyPackage(req, res, next) {
   try {
+    if (await isPackageEditingLocked(req, res)) return;
     const { name, price, inclusions } = req.body;
 
     const validationError = validatePackageInput({
@@ -64,6 +84,7 @@ async function createMyPackage(req, res, next) {
 // PUT: Update a package belonging to the authenticated user.
 async function updateMyPackage(req, res, next) {
   try {
+    if (await isPackageEditingLocked(req, res)) return;
     const { packageId } = req.params;
     const { name, price, inclusions } = req.body;
 
@@ -128,6 +149,7 @@ async function updateMyPackage(req, res, next) {
 // DELETE: Delete a package belonging to the authenticated user.
 async function deleteMyPackage(req, res, next) {
   try {
+    if (await isPackageEditingLocked(req, res)) return;
     const { packageId } = req.params;
 
     if (!mongoose.isValidObjectId(packageId)) {
@@ -161,6 +183,7 @@ async function deleteMyPackage(req, res, next) {
 // PATCH: Publish or unpublish a package.
 async function toggleMyPackagePublish(req, res, next) {
   try {
+    if (await isPackageEditingLocked(req, res)) return;
     const { packageId } = req.params;
     const { published } = req.body;
 

@@ -48,6 +48,20 @@ const userSchema = new mongoose.Schema(
       required: true,
       enum: ["customer", "vendor", "admin"],
     },
+
+    customerId: {
+      type: String,
+      unique: true,
+      sparse: true,
+      trim: true,
+    },
+    vendorId: {
+      type: String,
+      unique: true,
+      sparse: true,
+      trim: true,
+    },
+
     accountStatus: {
       type: String,
       required: true,

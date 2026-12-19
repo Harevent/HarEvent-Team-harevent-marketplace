@@ -436,6 +436,18 @@ export const getVendorDashboard = async () => {
 };
 
 /**
+ * Save vendor onboarding details without submitting for verification.
+ *
+ * PUT /api/vendors/me/onboarding/draft
+ */
+export const saveVendorOnboardingDraft = async (draftData) => {
+  return apiRequest("/vendors/me/onboarding/draft", {
+    method: "PUT",
+    body: JSON.stringify(draftData),
+  });
+};
+
+/**
  * Submit vendor profile changes for admin approval.
  *
  * POST /api/vendor/profile-change

@@ -5,6 +5,7 @@ const User = require("../models/User");
 const VendorOnboarding = require("../models/VendorOnboarding");
 const Category = require("../models/Category");
 const VendorService = require("../models/VendorService");
+const generatePublicId = require("../utils/generatePublicId");
 async function registerVendorOnboarding(req, res, next) {
   const {
     fullName,
@@ -181,6 +182,8 @@ async function registerVendorOnboarding(req, res, next) {
     let onboarding;
 
     await session.withTransaction(async () => {
+      const vendorId = await generatePublicId("HEV");
+
       const [user] = await User.create(
         [
           {
@@ -190,6 +193,7 @@ async function registerVendorOnboarding(req, res, next) {
             email: email.toLowerCase(),
             passwordHash,
             role: "vendor",
+            vendorId: vendorId,
             accountStatus: "active",
           },
         ],
@@ -211,13 +215,6 @@ async function registerVendorOnboarding(req, res, next) {
             // All active VendorService records.
             // First two are selected by default.
             services: defaultServices,
-
-            services: selectedSubcategories.map((item) => ({
-              id: item._id.toString(),
-              name: item.name,
-              showOnCustomerPage: true,
-              isCustom: false,
-            })),
 
             // Location selected from the suggestions
             city: city.trim(),
@@ -246,6 +243,7 @@ async function registerVendorOnboarding(req, res, next) {
       message: "Vendor account created. Login to your profile to continue.",
       data: {
         userId: registeredUser._id,
+        vendorId: registeredUser.vendorId,
         onboardingId: onboarding._id,
         fullName: registeredUser.fullName,
         email: registeredUser.email,
@@ -275,6 +273,102 @@ async function registerVendorOnboarding(req, res, next) {
     if (session) {
       await session.endSession();
     }
+  }
+}
+
+async function saveVendorOnboardingDraft(req, res, next) {
+  try {
+    const onboarding = await VendorOnboarding.findOne({
+      userId: req.user.userId,
+    });
+
+    if (!onboarding) {
+      return res.status(404).json({
+        success: false,
+        message: "Vendor onboarding profile not found.",
+      });
+    }
+
+    if (!["draft", "rejected"].includes(onboarding.status)) {
+      return res.status(400).json({
+        success: false,
+        message: "Your application can no longer be edited.",
+      });
+    }
+
+    const {
+      ownerName,
+      businessName,
+      mobile,
+      whatsapp,
+      email,
+      addressLine,
+      addressCity,
+      district,
+      state,
+      pincode,
+      cities,
+      startingPrice,
+      experienceYears,
+      description,
+      website,
+      instagram,
+      facebook,
+      typicalResponseTime,
+    } = req.body;
+
+    // Validate starting price.
+    const price = Number(startingPrice);
+
+    if (!Number.isFinite(price) || price <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Please enter a valid starting price.",
+      });
+    }
+
+    // Update onboarding draft.
+    onboarding.ownerName = ownerName?.trim() || "";
+    onboarding.businessName = businessName?.trim() || onboarding.businessName;
+    onboarding.contactPhone = mobile?.trim() || "";
+    onboarding.contactEmail = email?.trim().toLowerCase() || "";
+    onboarding.whatsapp = whatsapp?.trim() || "";
+
+    onboarding.addressLine = addressLine?.trim() || "";
+    onboarding.city = addressCity?.trim() || onboarding.city;
+    onboarding.district = district?.trim() || onboarding.district;
+    onboarding.state = state?.trim() || onboarding.state;
+    onboarding.pincode = pincode?.trim() || "";
+
+    if (Array.isArray(cities)) {
+      onboarding.serviceCities = cities;
+    }
+
+    onboarding.startingPrice = price;
+    onboarding.experienceYears = experienceYears?.trim() || "";
+    onboarding.description = description?.trim() || "";
+
+    onboarding.website = website?.trim() || "";
+    onboarding.instagram = instagram?.trim() || "";
+    onboarding.facebook = facebook?.trim() || "";
+
+    if (typicalResponseTime) {
+      onboarding.typicalResponseTime = typicalResponseTime;
+    }
+
+    // Saving a draft must never submit it for verification.
+    await onboarding.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Your business details have been saved successfully.",
+      data: {
+        onboardingId: onboarding._id,
+        status: onboarding.status,
+      },
+    });
+  } catch (error) {
+    return next(error);
   }
 }
 async function submitVendorOnboarding(req, res, next) {
@@ -311,7 +405,9 @@ async function submitVendorOnboarding(req, res, next) {
       });
     }
 
+    onboarding.submittedAt = new Date();
     onboarding.status = "pending";
+
     await onboarding.save();
 
     return res.status(200).json({
@@ -473,6 +569,7 @@ async function updateOnboardingServices(req, res, next) {
 
 module.exports = {
   registerVendorOnboarding,
+  saveVendorOnboardingDraft,
   submitVendorOnboarding,
   updateOnboardingServices,
   getOnboardingServices,

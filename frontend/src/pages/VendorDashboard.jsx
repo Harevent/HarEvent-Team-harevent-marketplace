@@ -63,6 +63,8 @@ import {
   updateMyVendorPackage,
   deleteMyVendorPackage,
   updateMyVendorPackagePublish,
+  saveVendorOnboardingDraft,
+  submitVendorOnboarding,
 } from "../services/api";
 import {
   getAllIndianStates,
@@ -228,7 +230,10 @@ export default function VendorDashboard() {
         const profile = response.data.profile;
 
         const backendDocuments =
-          response.data.onboarding?.documents || profile.documents || {};
+          profile.documents ||
+          response.data.vendor?.documents ||
+          response.data.onboarding?.documents ||
+          {};
 
         if (isMounted) {
           setDocuments(
@@ -244,6 +249,7 @@ export default function VendorDashboard() {
                     ? "Required"
                     : "Optional",
                 fileUrl: backendDoc.secureUrl || "",
+                verificationStatus: backendDoc.status || "not_submitted",
               };
             }),
           );
@@ -254,6 +260,12 @@ export default function VendorDashboard() {
         const onboardingMode = !response.data.vendor && Boolean(onboarding);
 
         setIsOnboarding(onboardingMode);
+        if (onboardingMode) {
+          const isPending = onboarding.status === "pending";
+
+          setIsVerificationSubmitted(isPending);
+          setIsAccountDetailsSaved(isPending);
+        }
 
         // Populate Account & Business Details from backend data.
         const contactDigits = String(profile.contactNumber || "")
@@ -264,6 +276,7 @@ export default function VendorDashboard() {
           ...prev,
 
           // Basic business details
+          vendorId: profile.vendorId || "",
           businessName: profile.businessName || "",
           ownerName: profile.ownerName || "",
           category: profile.category || "",
@@ -276,24 +289,24 @@ export default function VendorDashboard() {
           whatsapp: String(profile.whatsapp || contactDigits)
             .replace(/\D/g, "")
             .slice(-10),
-          email: profile.contactEmail || "",
+          email: profile.email || profile.contactEmail || "",
 
           // Location details
-          addressCity: profile.city || "",
+          addressLine: profile.addressLine || "",
+          addressCity: profile.addressCity || profile.city || "",
           district: profile.district || "",
           state: profile.state || "",
+          pincode: profile.pincode || "",
           cities: Array.isArray(profile.serviceCities)
             ? profile.serviceCities
             : [],
 
           // Onboarding information
-          profilePhoto: onboarding?.profilePhoto?.secureUrl || "",
+          profilePhoto: profile.profilePhoto || "",
           typicalResponseTime:
             onboarding?.typicalResponseTime || "Within 6 hours",
 
           // Fields not yet supplied by the backend
-          addressLine: profile.addressLine || "",
-          pincode: profile.pincode || "",
           startingPrice: profile.startingPrice ?? "",
           experienceYears: profile.experienceYears ?? "",
           description: profile.description || "",
@@ -636,6 +649,8 @@ export default function VendorDashboard() {
   const [cityError, setCityError] = useState("");
   const [documents, setDocuments] = useState([]);
 
+  const [isAccountDetailsSaved, setIsAccountDetailsSaved] = useState(false);
+  const [isVerificationSubmitted, setIsVerificationSubmitted] = useState(false);
   // Account Manage — Services (Service Name only, NO price / main-service label)
   const [services, setServices] = useState([]);
   const [customServiceName, setCustomServiceName] = useState("");
@@ -745,37 +760,57 @@ export default function VendorDashboard() {
 
   // Dynamic Profile Completion Breakdown
   const mandatoryPanUploaded = documents.some(
-    (d) => d.id === "doc-pan" && d.status === "Uploaded",
+    (d) => d.documentType === "pan" && d.status === "Uploaded",
   );
 
   const completionChecklist = useMemo(() => {
-    const detailsComplete = Boolean(
-      !validateBusinessName(account.businessName) &&
-      !validateName(account.ownerName, "Owner name") &&
-      account.profilePhoto &&
+    const businessDetailsComplete = Boolean(
+      account.businessName.trim() &&
+      account.ownerName.trim() &&
+      account.category.trim() &&
+      account.description.trim().length >= 20 &&
+      account.experienceYears !== "" &&
+      account.startingPrice !== "",
+    );
+
+    const locationComplete = Boolean(
       account.addressLine.trim() &&
       account.addressCity.trim() &&
       account.district.trim() &&
       account.state.trim() &&
       !validatePinCode(account.pincode) &&
-      account.description.trim().length >= 20,
+      account.cities.length > 0,
     );
+
     const contactComplete = Boolean(
       !validateEmail(account.email) &&
       !validatePhone(account.mobile) &&
       !validatePhone(account.whatsapp),
     );
+
     const servicesComplete =
       services.filter((s) => s.showOnCustomerPage).length >= 2;
+
+    const packagesComplete = packages.length >= 1;
+
     const mediaComplete = mediaItems.length >= 4;
+
     const brochureComplete = brochures.length >= 1;
 
     return [
       {
-        id: "details",
-        label: "Profile Photo, Address & About Business",
-        done: detailsComplete,
-        how: "Add business photo, street/district/state/PIN address, and About Our Business.",
+        id: "business",
+        label: "Business Information",
+        done: businessDetailsComplete,
+        how: "Add business name, owner, category, description, experience and starting price.",
+        targetNav: "account",
+        targetSubTab: "details",
+      },
+      {
+        id: "location",
+        label: "Business Location & Service Areas",
+        done: locationComplete,
+        how: "Complete address, city, district, state, PIN code and service cities.",
         targetNav: "account",
         targetSubTab: "details",
       },
@@ -783,7 +818,7 @@ export default function VendorDashboard() {
         id: "contacts",
         label: "Customer Contact Channels",
         done: contactComplete,
-        how: "Verify 10-digit contact & WhatsApp numbers, email, website & social links.",
+        how: "Add valid mobile, WhatsApp and business email.",
         targetNav: "account",
         targetSubTab: "details",
       },
@@ -796,26 +831,34 @@ export default function VendorDashboard() {
         targetSubTab: "services",
       },
       {
+        id: "packages",
+        label: "Service Packages & Pricing",
+        done: packagesComplete,
+        how: "Create at least 1 service package with pricing and inclusions.",
+        targetNav: "account",
+        targetSubTab: "packages",
+      },
+      {
         id: "media",
         label: "Portfolio Media Photos",
         done: mediaComplete,
-        how: "Upload at least 4 high-resolution event photos.",
+        how: "Upload at least 4 portfolio photos showcasing your work.",
         targetNav: "account",
         targetSubTab: "media",
       },
       {
         id: "brochures",
-        label: "Digital Brochures / PDF Rate Card",
+        label: "Digital Brochure / Rate Card",
         done: brochureComplete,
-        how: "Upload a PDF brochure so clients can view your service offerings.",
+        how: "Upload at least 1 PDF brochure or price catalog.",
         targetNav: "account",
         targetSubTab: "brochures",
       },
       {
         id: "docs",
-        label: "Mandatory Business Document (Owner PAN / ID)",
+        label: "Owner Identity Verification",
         done: mandatoryPanUploaded,
-        how: "Upload Owner PAN / Identity Proof under Business Documents.",
+        how: "Upload owner PAN or identity proof for verification.",
         targetNav: "account",
         targetSubTab: "details",
       },
@@ -824,6 +867,7 @@ export default function VendorDashboard() {
     account,
     mandatoryPanUploaded,
     services,
+    packages,
     mediaItems.length,
     brochures.length,
   ]);
@@ -833,7 +877,9 @@ export default function VendorDashboard() {
     return Math.round((doneCount / completionChecklist.length) * 100);
   }, [completionChecklist]);
 
-  const kycVerified = mandatoryPanUploaded;
+  const kycVerified = documents.some(
+    (d) => d.id === "doc-pan" && d.verificationStatus === "approved",
+  );
 
   const pendingEnquiryCount = useMemo(
     () => enquiries.filter((item) => item.status === "Pending").length,
@@ -952,7 +998,7 @@ export default function VendorDashboard() {
     }
 
     try {
-      const response = await submitVendorProfileChange({
+      const draftData = {
         businessName: account.businessName,
         ownerName: account.ownerName,
         category: account.category,
@@ -972,19 +1018,56 @@ export default function VendorDashboard() {
         instagram: account.instagram,
         facebook: account.facebook,
         typicalResponseTime: account.typicalResponseTime,
-      });
+      };
 
-      setProfileChangeStatus(response?.data || null);
+      if (isOnboarding) {
+        const response = await saveVendorOnboardingDraft(draftData);
+
+        setIsAccountDetailsSaved(true);
+
+        hotToast.success(
+          response?.message ||
+            "Your business details have been saved successfully.",
+        );
+      } else {
+        const response = await submitVendorProfileChange(draftData);
+
+        setProfileChangeStatus(response?.data || null);
+
+        hotToast.success(
+          response?.message ||
+            "Your profile changes have been submitted for admin approval.",
+        );
+      }
+    } catch (error) {
+      hotToast.error(
+        error?.response?.data?.message ||
+          error?.data?.message ||
+          "Unable to save your business details. Please try again.",
+      );
+    }
+  }
+
+  async function handleSubmitForVerification() {
+    if (!isAccountDetailsSaved) {
+      hotToast.error("Please save your business details first.");
+      return;
+    }
+
+    try {
+      const response = await submitVendorOnboarding();
+
+      setIsVerificationSubmitted(true);
 
       hotToast.success(
         response?.message ||
-          "Your profile changes have been submitted for admin approval.",
+          "Your application has been submitted for verification.",
       );
     } catch (error) {
       hotToast.error(
         error?.response?.data?.message ||
           error?.data?.message ||
-          "Unable to submit your profile changes. Please try again.",
+          "Unable to submit your application. Please try again.",
       );
     }
   }
@@ -1954,6 +2037,11 @@ export default function VendorDashboard() {
     handleUploadMediaPhotos,
     handleUploadMediaVideo,
     handleDeletePortfolioMedia,
+    handleSubmitForVerification,
+    isAccountDetailsSaved,
+    isOnboarding,
+    isVerificationSubmitted,
+    setIsAccountDetailsSaved,
     kycVerified,
     leadFilter,
     leadSearch,

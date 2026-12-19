@@ -3,6 +3,7 @@ const bcrypt = require("bcryptjs");
 
 const User = require("../models/User");
 const Customer = require("../models/Customer");
+const generatePublicId = require("../utils/generatePublicId");
 
 const {
   customerRegistrationSchema,
@@ -78,6 +79,8 @@ async function registerCustomer(req, res, next) {
     let registeredCustomer;
 
     await session.withTransaction(async () => {
+      const customerId = await generatePublicId("HEC");
+
       const [user] = await User.create(
         [
           {
@@ -87,6 +90,7 @@ async function registerCustomer(req, res, next) {
             email: email.toLowerCase(),
             passwordHash,
             role: "customer",
+            customerId: customerId,
             accountStatus: "active",
           },
         ],
@@ -106,7 +110,8 @@ async function registerCustomer(req, res, next) {
       message: "Customer registered successfully.",
       data: {
         userId: registeredUser._id,
-        customerId: registeredCustomer._id,
+        customerId: registeredUser.customerId,
+        customerProfileId: registeredCustomer._id,
         name: registeredUser.fullName,
         email: registeredUser.email,
         phoneNumber: registeredUser.phoneNumber,

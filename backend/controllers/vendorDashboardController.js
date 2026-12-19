@@ -18,7 +18,7 @@ async function getVendorDashboard(req, res, next) {
     const { userId, vendorId } = req.user;
 
     const [user, onboarding, vendor] = await Promise.all([
-      User.findById(userId).select("fullName email phoneNumber role"),
+      User.findById(userId).select("fullName email phoneNumber role vendorId"),
 
       VendorOnboarding.findOne({ userId }).lean(),
 
@@ -61,6 +61,7 @@ async function getVendorDashboard(req, res, next) {
       .sort({ name: 1 })
       .lean();
     const profile = {
+      vendorId: user.vendorId || "",
       businessName: onboarding.businessName || "",
       ownerName: user.fullName || "",
       category: onboarding.serviceCategory || "",
@@ -86,6 +87,34 @@ async function getVendorDashboard(req, res, next) {
 
       onboardingStatus: onboarding.status || "pending",
       approvalStatus: vendor?.approvalStatus || "pending",
+
+      // Profile completion fields
+      description: onboarding.description || "",
+      experienceYears: onboarding.experienceYears || "",
+      startingPrice: onboarding.startingPrice ?? "",
+
+      addressLine: onboarding.addressLine || "",
+      addressCity: onboarding.city || "",
+      pincode: onboarding.pincode || "",
+
+      mobile: onboarding.contactPhone || user.phoneNumber || "",
+      email: onboarding.contactEmail || user.email || "",
+      whatsapp: onboarding.whatsapp || "",
+
+      website: onboarding.website || "",
+      instagram: onboarding.instagram || "",
+      facebook: onboarding.facebook || "",
+
+      profilePhoto:
+        vendor?.profilePhoto?.secureUrl ||
+        onboarding.profilePhoto?.secureUrl ||
+        "",
+
+      portfolioMedia: vendor?.portfolioMedia || onboarding.portfolioMedia || [],
+
+      brochures: vendor?.brochures || onboarding.brochures || [],
+
+      documents: vendor?.documents || onboarding.documents || {},
     };
 
     const enquiryCounts = await Promise.all(

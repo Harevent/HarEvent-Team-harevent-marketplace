@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { useVendorDashboard } from "./VendorDashboardContext";
 import hotToast from "react-hot-toast";
+import { useState } from "react";
 
 export default function AccountSection() {
   const {
@@ -73,7 +74,8 @@ export default function AccountSection() {
     selectedPlanId,
     serviceError,
     services,
-    setAccount,
+    setAccount: setAccountState,
+    setIsAccountDetailsSaved,
     setAccountErrors,
     setAccountTab,
     setAvailableDistricts,
@@ -96,6 +98,8 @@ export default function AccountSection() {
     showStateSuggestions,
     toast,
     uploadVendorDocument,
+    uploadVendorProfilePhoto,
+    deleteVendorProfilePhoto,
     uploadingDocument,
     vendorCategories,
     visibleCustomerServices,
@@ -104,7 +108,18 @@ export default function AccountSection() {
     setBrochureTitle,
     showCitySuggestions,
     setShowCitySuggestions,
+    handleSubmitForVerification,
+    isAccountDetailsSaved,
+    isOnboarding,
+    isVerificationSubmitted,
   } = useVendorDashboard();
+
+  const setAccount = (updater) => {
+    setIsAccountDetailsSaved(false);
+    setAccountState(updater);
+  };
+  const isApplicationLocked = isOnboarding && isVerificationSubmitted;
+  const [profilePhotoUploading, setProfilePhotoUploading] = useState(false);
 
   return (
     <div className="space-y-5">
@@ -176,13 +191,31 @@ export default function AccountSection() {
                   All fields validate automatically before saving.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={handleSaveAccountDetails}
-                className="vd-btn-primary h-10 px-5"
-              >
-                <Check size={15} /> Save All Details
-              </button>
+              {isOnboarding && isVerificationSubmitted ? (
+                <button
+                  type="button"
+                  disabled
+                  className="vd-btn-primary h-10 px-5 opacity-60 cursor-not-allowed"
+                >
+                  <Check size={15} /> Submitted for Verification
+                </button>
+              ) : isOnboarding && isAccountDetailsSaved ? (
+                <button
+                  type="button"
+                  onClick={handleSubmitForVerification}
+                  className="vd-btn-primary h-10 px-5"
+                >
+                  <Check size={15} /> Submit for Verification
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleSaveAccountDetails}
+                  className="vd-btn-primary h-10 px-5"
+                >
+                  <Check size={15} /> Save All Details
+                </button>
+              )}
             </div>
 
             {/* Profile Photo Row */}
@@ -212,35 +245,106 @@ export default function AccountSection() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <label className="vd-btn-primary h-9.5 cursor-pointer px-3.5">
-                  <Upload size={14} />
-                  <span>Upload Photo</span>
+                <label
+                  className={`vd-btn-primary h-9.5 px-3.5 ${
+                    isApplicationLocked || profilePhotoUploading
+                      ? "pointer-events-none cursor-not-allowed opacity-60"
+                      : "cursor-pointer"
+                  }`}
+                >
+                  {profilePhotoUploading ? (
+                    <Loader2 size={14} className="animate-spin" />
+                  ) : (
+                    <Upload size={14} />
+                  )}
+
+                  <span>
+                    {profilePhotoUploading ? "Uploading..." : "Upload Photo"}
+                  </span>
+
                   <input
                     type="file"
-                    accept="image/*"
+                    accept="image/jpeg,image/png,image/webp"
                     className="hidden"
-                    onChange={(e) => {
+                    disabled={isApplicationLocked || profilePhotoUploading}
+                    onChange={async (e) => {
                       const file = e.target.files?.[0];
+
+                      // Allow selecting the same file again later.
+                      e.target.value = "";
+
                       if (!file) return;
-                      setAccount((prev) => ({
-                        ...prev,
-                        profilePhoto: URL.createObjectURL(file),
-                      }));
-                      hotToast.success(`Profile photo updated: ${file.name}`);
+
+                      if (!file.type.startsWith("image/")) {
+                        hotToast.error("Please select a valid image.");
+                        return;
+                      }
+
+                      if (file.size > 5 * 1024 * 1024) {
+                        hotToast.error(
+                          "Profile photo must be smaller than 5 MB.",
+                        );
+                        return;
+                      }
+
+                      try {
+                        setProfilePhotoUploading(true);
+
+                        const response = await uploadVendorProfilePhoto(file);
+                        const uploadedPhoto = response?.data?.profilePhoto;
+
+                        if (!uploadedPhoto?.secureUrl) {
+                          throw new Error(
+                            "Upload succeeded but no photo URL was returned.",
+                          );
+                        }
+
+                        setAccount((prev) => ({
+                          ...prev,
+                          profilePhoto: uploadedPhoto.secureUrl,
+                        }));
+
+                        hotToast.success(
+                          "Profile photo uploaded successfully.",
+                        );
+                      } catch (error) {
+                        hotToast.error(
+                          error.message || "Failed to upload profile photo.",
+                        );
+                      } finally {
+                        setProfilePhotoUploading(false);
+                      }
                     }}
                   />
                 </label>
+
                 {account.profilePhoto && (
                   <button
                     type="button"
-                    onClick={() =>
-                      setAccount((prev) => ({
-                        ...prev,
-                        profilePhoto: "",
-                      }))
-                    }
-                    className="vd-btn-danger h-9.5 px-3.5"
+                    disabled={isApplicationLocked || profilePhotoUploading}
+                    onClick={async () => {
+                      try {
+                        setProfilePhotoUploading(true);
+
+                        await deleteVendorProfilePhoto();
+
+                        setAccount((prev) => ({
+                          ...prev,
+                          profilePhoto: "",
+                        }));
+
+                        hotToast.success("Profile photo removed successfully.");
+                      } catch (error) {
+                        hotToast.error(
+                          error.message || "Failed to remove profile photo.",
+                        );
+                      } finally {
+                        setProfilePhotoUploading(false);
+                      }
+                    }}
+                    className="vd-btn-danger h-9.5 px-3.5 disabled:cursor-not-allowed disabled:opacity-60"
                   >
+                    <Trash2 size={14} />
                     Remove
                   </button>
                 )}
@@ -257,6 +361,7 @@ export default function AccountSection() {
                   type="text"
                   maxLength={60}
                   value={account.businessName}
+                  disabled={isApplicationLocked}
                   onChange={(e) => {
                     setAccount({
                       ...account,
@@ -284,6 +389,7 @@ export default function AccountSection() {
                   type="text"
                   maxLength={18}
                   value={account.ownerName}
+                  disabled={isApplicationLocked}
                   onChange={(e) => {
                     setAccount({
                       ...account,
@@ -311,6 +417,7 @@ export default function AccountSection() {
                 <input
                   type="text"
                   value={account.experienceYears}
+                  disabled={isApplicationLocked}
                   placeholder="e.g. 1 month, 2 years, 2 years 4 months"
                   onChange={(e) => {
                     setAccount({
@@ -344,6 +451,7 @@ export default function AccountSection() {
                   <Clock size={15} className="shrink-0 text-[#778DA9]" />
                   <select
                     value={account.typicalResponseTime}
+                    disabled={isApplicationLocked}
                     onChange={(e) =>
                       setAccount({
                         ...account,
@@ -371,6 +479,7 @@ export default function AccountSection() {
                   type="text"
                   inputMode="numeric"
                   value={account.startingPrice}
+                  disabled={isApplicationLocked}
                   onChange={(e) => {
                     setAccount({
                       ...account,
@@ -432,7 +541,7 @@ export default function AccountSection() {
                       type="text"
                       value={account.state}
                       placeholder="Select State"
-                      disabled={Boolean(account.addressCity?.trim())}
+                      disabled={isApplicationLocked}
                       onFocus={() => setShowStateSuggestions(true)}
                       onChange={(e) => {
                         setAccount((prev) => ({
@@ -454,36 +563,39 @@ export default function AccountSection() {
                       }`}
                     />
 
-                    {showStateSuggestions && !account.addressCity?.trim() && (
-                      <div className="absolute z-20 mt-1 max-h-52 w-full overflow-y-auto rounded-lg border bg-white shadow-lg">
-                        {availableStates
-                          .filter((item) =>
-                            item.name
-                              .toLowerCase()
-                              .includes(account.state.toLowerCase()),
-                          )
-                          .map((item) => (
-                            <button
-                              key={item.code}
-                              type="button"
-                              className="block w-full px-3 py-2 text-left hover:bg-gray-100"
-                              onClick={() => {
-                                setAccount((prev) => ({
-                                  ...prev,
-                                  state: item.name,
-                                  district: "",
-                                  addressCity: "",
-                                }));
-                                setAvailableDistricts([]);
-                                setAvailableSubdistricts([]);
-                                setShowStateSuggestions(false);
-                              }}
-                            >
-                              {item.name}
-                            </button>
-                          ))}
-                      </div>
-                    )}
+                    {!isApplicationLocked &&
+                      showStateSuggestions &&
+                      !account.addressCity?.trim() && (
+                        <div className="absolute z-20 mt-1 max-h-52 w-full overflow-y-auto rounded-lg border bg-white shadow-lg">
+                          {availableStates
+                            .filter((item) =>
+                              item.name
+                                .toLowerCase()
+                                .includes(account.state.toLowerCase()),
+                            )
+                            .map((item) => (
+                              <button
+                                key={item.code}
+                                type="button"
+                                className="block w-full px-3 py-2 text-left hover:bg-gray-100"
+                                disabled={isApplicationLocked}
+                                onClick={() => {
+                                  setAccount((prev) => ({
+                                    ...prev,
+                                    state: item.name,
+                                    district: "",
+                                    addressCity: "",
+                                  }));
+                                  setAvailableDistricts([]);
+                                  setAvailableSubdistricts([]);
+                                  setShowStateSuggestions(false);
+                                }}
+                              >
+                                {item.name}
+                              </button>
+                            ))}
+                        </div>
+                      )}
                   </div>
                   {accountErrors.state && (
                     <p className="vd-error-text">{accountErrors.state}</p>
@@ -498,9 +610,7 @@ export default function AccountSection() {
                       type="text"
                       value={account.district}
                       placeholder="Select District"
-                      disabled={
-                        !account.state || Boolean(account.addressCity?.trim())
-                      }
+                      disabled={isApplicationLocked || !account.state}
                       onFocus={() => setShowDistrictSuggestions(true)}
                       onChange={(e) => {
                         setAccount((prev) => ({
@@ -520,7 +630,8 @@ export default function AccountSection() {
                       }`}
                     />
 
-                    {showDistrictSuggestions &&
+                    {!isApplicationLocked &&
+                      showDistrictSuggestions &&
                       account.state &&
                       !account.addressCity?.trim() && (
                         <div className="absolute z-20 mt-1 max-h-52 w-full overflow-y-auto rounded-lg border bg-white shadow-lg">
@@ -534,6 +645,7 @@ export default function AccountSection() {
                               <button
                                 key={item.code}
                                 type="button"
+                                disabled={isApplicationLocked}
                                 className="block w-full px-3 py-2 text-left hover:bg-gray-100"
                                 onClick={() => {
                                   setAccount((prev) => ({
@@ -566,7 +678,7 @@ export default function AccountSection() {
                     <input
                       type="text"
                       value={account.addressCity}
-                      disabled={!account.district}
+                      disabled={isApplicationLocked || !account.district}
                       placeholder="Enter City / Town"
                       onClick={() => setShowCitySuggestions(true)}
                       onFocus={() => setShowCitySuggestions(true)}
@@ -587,13 +699,15 @@ export default function AccountSection() {
                       }`}
                     />
 
-                    {showCitySuggestions &&
+                    {!isApplicationLocked &&
+                      showCitySuggestions &&
                       availableSubdistricts.length > 0 && (
                         <div className="absolute left-0 right-0 top-full z-30 mt-1 max-h-52 overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-lg">
                           {availableSubdistricts.map((item) => (
                             <button
                               key={item.code}
                               type="button"
+                              disabled={isApplicationLocked}
                               onClick={async () => {
                                 try {
                                   const location =
@@ -650,6 +764,7 @@ export default function AccountSection() {
                   <input
                     type="text"
                     value={account.addressLine}
+                    disabled={isApplicationLocked}
                     onChange={(e) => {
                       setAccount({
                         ...account,
@@ -679,6 +794,7 @@ export default function AccountSection() {
                     maxLength={6}
                     placeholder="6-digit PIN"
                     value={account.pincode}
+                    disabled={isApplicationLocked}
                     onChange={(e) => {
                       setAccount({
                         ...account,
@@ -716,6 +832,7 @@ export default function AccountSection() {
                     {account.cities.length > 1 && (
                       <button
                         type="button"
+                        disabled={isApplicationLocked}
                         onClick={() =>
                           setAccount((prev) => ({
                             ...prev,
@@ -733,6 +850,7 @@ export default function AccountSection() {
                   <input
                     type="text"
                     value={cityDraft}
+                    disabled={isApplicationLocked}
                     onChange={(e) => {
                       setCityDraft(e.target.value);
                       setCityError("");
@@ -742,6 +860,7 @@ export default function AccountSection() {
                   />
                   <button
                     type="submit"
+                    disabled={isApplicationLocked}
                     className="vd-btn-secondary h-8.5 px-3 text-[13px]"
                   >
                     Add
@@ -760,6 +879,7 @@ export default function AccountSection() {
                 rows={3}
                 placeholder="Describe your specialty, team experience, and event style..."
                 value={account.description}
+                disabled={isApplicationLocked}
                 onChange={(e) => {
                   setAccount({
                     ...account,
@@ -795,6 +915,7 @@ export default function AccountSection() {
               <button
                 type="button"
                 onClick={handleSaveAccountDetails}
+                disabled={isApplicationLocked}
                 className="vd-btn-secondary h-9.5 px-4"
               >
                 Validate &amp; Save
@@ -815,6 +936,7 @@ export default function AccountSection() {
                   <input
                     type="email"
                     value={account.email}
+                    disabled={isApplicationLocked}
                     onChange={(e) => {
                       setAccount({ ...account, email: e.target.value });
                       setAccountErrors((err) => ({
@@ -846,6 +968,7 @@ export default function AccountSection() {
                     maxLength={10}
                     placeholder="10-digit mobile"
                     value={account.mobile}
+                    disabled={isApplicationLocked}
                     onChange={(e) => {
                       setAccount({
                         ...account,
@@ -883,6 +1006,7 @@ export default function AccountSection() {
                     maxLength={10}
                     placeholder="10-digit WhatsApp"
                     value={account.whatsapp}
+                    disabled={isApplicationLocked}
                     onChange={(e) => {
                       setAccount({
                         ...account,
@@ -914,6 +1038,7 @@ export default function AccountSection() {
                     type="url"
                     placeholder="https://yourbusiness.in"
                     value={account.website}
+                    disabled={isApplicationLocked}
                     onChange={(e) => {
                       setAccount({
                         ...account,
@@ -939,6 +1064,7 @@ export default function AccountSection() {
                   type="url"
                   placeholder="https://instagram.com/yourhandle"
                   value={account.instagram}
+                  disabled={isApplicationLocked}
                   onChange={(e) => {
                     setAccount({
                       ...account,
@@ -966,6 +1092,7 @@ export default function AccountSection() {
                   type="url"
                   placeholder="https://facebook.com/yourpage"
                   value={account.facebook}
+                  disabled={isApplicationLocked}
                   onChange={(e) => {
                     setAccount({
                       ...account,
@@ -1038,7 +1165,13 @@ export default function AccountSection() {
                   </div>
 
                   <div className="flex items-center gap-2">
-                    <label className="vd-btn-secondary h-9 cursor-pointer px-3.5">
+                    <label
+                      className={`vd-btn-secondary h-9 px-3.5 ${
+                        isApplicationLocked
+                          ? "pointer-events-none opacity-50 cursor-not-allowed"
+                          : "cursor-pointer"
+                      }`}
+                    >
                       <Upload size={14} />
                       <span>
                         {uploadingDocument === doc.documentType
@@ -1051,7 +1184,10 @@ export default function AccountSection() {
                         type="file"
                         accept=".pdf,application/pdf"
                         className="hidden"
-                        disabled={uploadingDocument === doc.documentType}
+                        disabled={
+                          isApplicationLocked ||
+                          uploadingDocument === doc.documentType
+                        }
                         onChange={async (e) => {
                           const file = e.target.files?.[0];
                           if (!file) return;
@@ -1161,7 +1297,8 @@ export default function AccountSection() {
                         type="button"
                         onClick={() => handleDeleteDocument(doc)}
                         title="Delete document"
-                        className="flex h-9 w-9 items-center justify-center rounded-lg border border-red-200 text-red-600 transition hover:border-red-300 hover:bg-red-50"
+                        disabled={isApplicationLocked}
+                        className="flex h-9 w-9 items-center justify-center rounded-lg border border-red-200 text-red-600 transition hover:border-red-300 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         <Trash2 size={15} />
                       </button>
@@ -1200,6 +1337,7 @@ export default function AccountSection() {
                       checked={srv.showOnCustomerPage}
                       onChange={() => handleToggleService(srv.id)}
                       className="h-4 w-4 rounded accent-[#1B263B]"
+                      disabled={isApplicationLocked}
                     />
                     <span className="text-[15px] font-semibold text-[#0D1B2A]">
                       {srv.name}
@@ -1220,6 +1358,7 @@ export default function AccountSection() {
                       <button
                         type="button"
                         onClick={() => handleRemoveCustomService(srv.id)}
+                        disabled={isApplicationLocked}
                         className="rounded p-1.5 text-[#778DA9] hover:text-[#0D1B2A]"
                         aria-label={`Remove ${srv.name}`}
                       >
@@ -1243,6 +1382,7 @@ export default function AccountSection() {
                   type="text"
                   placeholder="Service name (e.g. Floral Chadar & Varmala)"
                   value={customServiceName}
+                  disabled={isApplicationLocked}
                   onChange={(e) => {
                     setCustomServiceName(e.target.value);
                     setServiceError("");
@@ -1253,7 +1393,8 @@ export default function AccountSection() {
                 />
                 <button
                   type="submit"
-                  className="vd-btn-primary h-10 shrink-0 px-4"
+                  disabled={isApplicationLocked}
+                  className="vd-btn-primary h-10 shrink-0 px-4 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <Plus size={15} /> Add Service
                 </button>
@@ -1313,6 +1454,7 @@ export default function AccountSection() {
                 type="text"
                 placeholder="e.g. Royal Floral Mandap Package"
                 value={packageForm.name}
+                disabled={isApplicationLocked}
                 onChange={(e) => {
                   setPackageForm((prev) => ({
                     ...prev,
@@ -1346,6 +1488,7 @@ export default function AccountSection() {
                   inputMode="numeric"
                   placeholder="e.g. 125000"
                   value={packageForm.price}
+                  disabled={isApplicationLocked}
                   onChange={(e) => {
                     setPackageForm((prev) => ({
                       ...prev,
@@ -1374,6 +1517,7 @@ export default function AccountSection() {
                   "Fresh marigold & rose floral mandap canopy\nAisle floral pillars & entrance arch\nOn-site setup & lighting coordination"
                 }
                 value={packageForm.inclusions}
+                disabled={isApplicationLocked}
                 onChange={(e) => {
                   setPackageForm((prev) => ({
                     ...prev,
@@ -1394,7 +1538,11 @@ export default function AccountSection() {
             </label>
 
             <div className="flex flex-wrap gap-2.5 pt-1">
-              <button type="submit" className="vd-btn-primary h-10 px-4">
+              <button
+                type="submit"
+                disabled={isApplicationLocked}
+                className="vd-btn-primary h-10 px-4 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
                 {editingPackageId ? (
                   <>
                     <Check size={15} /> Update Package
@@ -1408,8 +1556,9 @@ export default function AccountSection() {
               {editingPackageId && (
                 <button
                   type="button"
+                  disabled={isApplicationLocked}
                   onClick={handleCancelEditPackage}
-                  className="vd-btn-secondary h-10 px-4"
+                  className="vd-btn-secondary h-10 px-4 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   Cancel Edit
                 </button>
@@ -1479,26 +1628,31 @@ export default function AccountSection() {
                       <div className="flex flex-wrap items-center gap-2">
                         <button
                           type="button"
+                          disabled={isApplicationLocked}
                           onClick={() => handleTogglePublishPackage(pkg.id)}
-                          className={
+                          className={`${
                             pkg.published
                               ? "vd-btn-secondary h-8.5 px-3 text-[13px]"
                               : "vd-btn-primary h-8.5 px-3 text-[13px]"
-                          }
+                          } disabled:opacity-50 disabled:cursor-not-allowed`}
                         >
                           {pkg.published ? "Unpublish" : "Publish"}
                         </button>
+
                         <button
                           type="button"
+                          disabled={isApplicationLocked}
                           onClick={() => handleEditPackage(pkg)}
-                          className="vd-btn-secondary h-8.5 px-3 text-[13px]"
+                          className="vd-btn-secondary h-8.5 px-3 text-[13px] disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                           <Pencil size={13} /> Edit
                         </button>
+
                         <button
                           type="button"
+                          disabled={isApplicationLocked}
                           onClick={() => handleDeletePackage(pkg.id)}
-                          className="inline-flex h-8.5 items-center gap-1 rounded-lg border border-red-200 bg-white px-3 text-[13px] font-medium text-red-700 hover:bg-red-50"
+                          className="inline-flex h-8.5 items-center gap-1 rounded-lg border border-red-200 bg-white px-3 text-[13px] font-medium text-red-700 hover:bg-red-50 disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                           <Trash2 size={13} /> Delete
                         </button>
@@ -1545,7 +1699,13 @@ export default function AccountSection() {
                 device.
               </p>
             </div>
-            <label className="vd-btn-primary h-10 cursor-pointer px-4">
+            <label
+              className={`vd-btn-primary h-10 px-4 ${
+                isApplicationLocked
+                  ? "pointer-events-none opacity-50 cursor-not-allowed"
+                  : "cursor-pointer"
+              }`}
+            >
               <Upload size={15} />
               <span>Upload Photo</span>
               <input
@@ -1553,6 +1713,7 @@ export default function AccountSection() {
                 accept="image/*"
                 multiple
                 className="hidden"
+                disabled={isApplicationLocked}
                 onChange={handleUploadMediaPhotos}
               />
             </label>
@@ -1581,12 +1742,14 @@ export default function AccountSection() {
                   )}
                   <button
                     type="button"
+                    disabled={isApplicationLocked}
                     onClick={() =>
                       setMediaItems((prev) =>
                         prev.filter((m) => m.id !== item.id),
                       )
                     }
-                    className="absolute right-2 top-2 rounded-md bg-white/95 p-1.5 text-[#0D1B2A] shadow-xs transition hover:text-red-600"
+                    className="absolute right-2 top-2 rounded-md bg-white/95 p-1.5 text-[#0D1B2A] shadow-xs transition hover:text-red-600
+                    disabled:cursor-not-allowed disabled:opacity-50"
                     aria-label={`Remove ${item.title}`}
                   >
                     <Trash2 size={14} />
@@ -1619,7 +1782,13 @@ export default function AccountSection() {
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                <label className="vd-btn-secondary h-9.5 cursor-pointer px-4">
+                <label
+                  className={`vd-btn-secondary h-9.5 px-4 ${
+                    isApplicationLocked
+                      ? "pointer-events-none opacity-50 cursor-not-allowed"
+                      : "cursor-pointer"
+                  }`}
+                >
                   <Upload size={14} />
                   <span>
                     {businessVideo ? "Replace Video" : "Upload Video"}
@@ -1628,6 +1797,7 @@ export default function AccountSection() {
                     type="file"
                     accept="video/*"
                     className="hidden"
+                    disabled={isApplicationLocked}
                     onChange={handleUploadMediaVideo}
                   />
                 </label>
@@ -1635,7 +1805,8 @@ export default function AccountSection() {
                   <button
                     type="button"
                     onClick={() => setBusinessVideo(null)}
-                    className="vd-btn-secondary h-9.5 px-3"
+                    disabled={isApplicationLocked}
+                    className="vd-btn-secondary h-9.5 px-3 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     Remove
                   </button>
@@ -1666,7 +1837,13 @@ export default function AccountSection() {
           </div>
 
           <div className="vd-card-soft mb-5 p-4">
-            <label className="flex min-h-[72px] w-full cursor-pointer items-center justify-center gap-3 rounded-xl border border-dashed border-[#778DA9] bg-[#F4F5F3] px-4 py-4 text-[#1B263B] transition hover:border-[#1B263B] hover:bg-[#EEF2F6]">
+            <label
+              className={`flex min-h-[72px] w-full items-center justify-center gap-3 rounded-xl border border-dashed border-[#778DA9] bg-[#F4F5F3] px-4 py-4 text-[#1B263B] transition hover:border-[#1B263B] hover:bg-[#EEF2F6] ${
+                isApplicationLocked
+                  ? "pointer-events-none opacity-50 cursor-not-allowed"
+                  : "cursor-pointer"
+              }`}
+            >
               <Upload size={20} className="shrink-0" />
               <span className="text-center">
                 <span className="block text-[15px] font-semibold">
@@ -1681,6 +1858,7 @@ export default function AccountSection() {
                 type="file"
                 accept=".pdf,application/pdf"
                 className="sr-only"
+                disabled={isApplicationLocked}
                 onChange={handleSelectBrochurePdf}
               />
             </label>
@@ -1732,9 +1910,11 @@ export default function AccountSection() {
                         );
                       }
                     }}
-                    className="vd-btn-secondary h-8.5 px-3 text-[13px]"
+                    title="View brochure"
+                    className="vd-btn-secondary h-9 px-3"
                   >
-                    View PDF
+                    <Eye size={14} />
+                    <span>View</span>
                   </button>
                   <span className="vd-badge-accepted rounded px-2.5 py-0.5 text-[12px] font-medium">
                     Published
@@ -1742,8 +1922,9 @@ export default function AccountSection() {
                   <button
                     type="button"
                     onClick={() => handleDeleteBrochure(doc.id)}
-                    className="rounded p-1.5 text-[#778DA9] hover:text-[#0D1B2A]"
+                    className="rounded p-1.5 text-[#778DA9] hover:text-[#0D1B2A] disabled:cursor-not-allowed disabled:opacity-50"
                     aria-label={`Remove ${doc.title}`}
+                    disabled={isApplicationLocked}
                   >
                     <Trash2 size={15} />
                   </button>

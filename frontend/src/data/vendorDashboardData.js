@@ -504,7 +504,7 @@ export const INITIAL_ACCOUNT = {
   businessName: "",
   ownerName: "",
   category: "",
-  vendorId: "HEV-01",
+  vendorId: "",
   profilePhoto: "",
   typicalResponseTime: "Within 6 hours",
   mobile: "",

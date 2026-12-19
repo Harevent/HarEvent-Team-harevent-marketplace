@@ -125,11 +125,6 @@ export default function DashboardHome() {
               </div>
             </div>
 
-            <p className="mt-3.5 text-[14px] leading-relaxed text-[#415A77]">
-              {account.description ||
-                `Bespoke event styling and seamless on-day execution for weddings and celebrations across ${account.cities.join(", ")}.`}
-            </p>
-
             <div className="mt-3 flex flex-wrap items-center gap-3 text-[13px] font-medium text-[#778DA9]">
               <span className="inline-flex items-center gap-1.5 text-[#1B263B]">
                 <MapPin size={14} className="text-[#415A77]" />

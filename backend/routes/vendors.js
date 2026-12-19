@@ -16,6 +16,7 @@ const {
 } = require("../controllers/vendorDashboardController");
 const {
   registerVendorOnboarding,
+  saveVendorOnboardingDraft,
   submitVendorOnboarding,
   getOnboardingServices,
   updateOnboardingServices,
@@ -57,6 +58,15 @@ router.put(
   requireAuth,
   requireRole("vendor"),
   updateOnboardingServices,
+);
+
+// VENDOR: Save onboarding details as a draft.
+router.put(
+  "/me/onboarding/draft",
+  verifyFirebaseToken,
+  requireAuth,
+  requireRole("vendor"),
+  saveVendorOnboardingDraft,
 );
 // VENDOR: Submit onboarding application for admin approval.
 router.post(
