@@ -1,0 +1,12 @@
+{
+  "categoryRenames": [
+    {
+      "id": "6af81107853bb4f9f14911fc",
+      "slug": "photographers",
+      "parentSlug": null
+    }
+  ],
+  "retainCategoryIds": [
+    "6af81107853bb4f9f14912ca"
+  ]
+}

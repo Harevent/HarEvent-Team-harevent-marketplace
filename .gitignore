@@ -1,0 +1,69 @@
+```gitignore
+# ==============================
+# Logs
+# ==============================
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# ==============================
+# Dependencies
+# ==============================
+node_modules/
+**/node_modules/
+
+# ==============================
+# Build outputs
+# ==============================
+dist/
+dist-ssr/
+build/
+**/dist/
+**/build/
+
+# Ignore all environment files everywhere
+**/.env
+**/.env.*
+.env
+.env.*
+
+# Allow example files
+!**/.env.example
+!.env.example
+# ==============================
+# Firebase credentials
+# ==============================
+**/serviceAccountKey.json
+**/*service-account*.json
+
+# ==============================
+# Backend backups
+# ==============================
+backend/.seed-recovery/
+backend/dev-backup/
+backend/test-backup/
+backend/verify-backup/
+
+# ==============================
+# Editor files
+# ==============================
+.vscode/
+!.vscode/extensions.json
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# ==============================
+# OS files
+# ==============================
+.DS_Store
+Thumbs.db
+*.local
+```
