@@ -195,6 +195,31 @@ export const resetPasswordOnBackend = async ({ newPassword }) => {
 };
 
 /**
+ * Request a password reset email.
+ * POST /api/auth/forgot-password/email
+ */
+export const requestEmailPasswordReset = async ({ email }) => {
+  return publicApiRequest("/auth/forgot-password/email", {
+    method: "POST",
+    body: JSON.stringify({ email }),
+  });
+};
+
+/**
+ * Reset password using a custom email reset token.
+ * POST /api/auth/reset-password/email
+ */
+export const resetEmailPasswordOnBackend = async ({ token, newPassword }) => {
+  return publicApiRequest("/auth/reset-password/email", {
+    method: "POST",
+    body: JSON.stringify({
+      token,
+      newPassword,
+    }),
+  });
+};
+
+/**
  * Establish a Firebase session using a backend-issued custom token.
  */
 export const signInWithBackendToken = async (customToken) => {

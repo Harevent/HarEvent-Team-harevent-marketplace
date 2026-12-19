@@ -3,8 +3,10 @@ import { ArrowLeft, Eye, EyeOff, LockKeyhole, ShieldCheck } from "lucide-react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { hasErrors, validateResetPasswordForm } from "../utils/validation";
 import toast from "react-hot-toast";
-import { resetPasswordOnBackend } from "../services/api";
-import { getFirebaseErrorMessage } from "../utils/firebaseErrors";
+import {
+  resetPasswordOnBackend,
+  resetEmailPasswordOnBackend,
+} from "../services/api";
 function ResetPassword() {
   const navigate = useNavigate();
   const [showPassword, setShowPassword] = useState(false);
@@ -15,9 +17,10 @@ function ResetPassword() {
   const [isSaving, setIsSaving] = useState(false);
   const location = useLocation();
 
-  const { method, oobCode, email } = location.state || {};
+  const params = new URLSearchParams(location.search);
+  const resetToken = params.get("token");
 
-  const isEmailReset = method === "email";
+  const isEmailReset = Boolean(resetToken);
 
   const inputClass =
     "w-full min-w-0 bg-transparent text-sm outline-none placeholder:text-[#B3A3AA]";
@@ -46,26 +49,15 @@ function ResetPassword() {
       setIsSaving(true);
 
       if (isEmailReset) {
-        if (!oobCode || !email) {
-          throw new Error(
-            "Your password reset link is invalid. Please request a new one.",
-          );
-        }
-
-        // 1. Update the Firebase password.
-        await confirmPasswordReset(auth, oobCode, password);
-
-        // 2. Sign in using the newly updated Firebase password.
-        await loginWithEmail({
-          email,
-          password,
+        await resetEmailPasswordOnBackend({
+          token: resetToken,
+          newPassword: password,
+        });
+      } else {
+        await resetPasswordOnBackend({
+          newPassword: password,
         });
       }
-
-      // 3. Update the MongoDB password hash.
-      await resetPasswordOnBackend({
-        newPassword: password,
-      });
 
       toast.success("Your password has been updated successfully!");
 
@@ -75,15 +67,9 @@ function ResetPassword() {
     } catch (error) {
       console.error("Password reset error:", error);
 
-      const errorMessage =
-        error?.response?.data?.message ||
-        error?.data?.message ||
-        getFirebaseErrorMessage(
-          error,
-          "Unable to reset your password. Please try again.",
-        );
-
-      toast.error(errorMessage);
+      toast.error(
+        error?.message || "Unable to reset your password. Please try again.",
+      );
     } finally {
       setIsSaving(false);
     }
@@ -120,7 +106,7 @@ function ResetPassword() {
           <div className="mx-auto w-full max-w-[520px]">
             <div className="relative mb-5 flex min-h-[64px] items-center justify-center">
               <Link
-                to="/verify-otp"
+                to={isEmailReset ? "/forgot-password" : "/verify-otp"}
                 className="absolute left-0 top-1/2 inline-flex -translate-y-1/2 items-center gap-1.5 text-sm font-medium text-[#78646E] transition hover:text-[#D4145A]"
               >
                 <ArrowLeft size={16} />
@@ -147,7 +133,9 @@ function ResetPassword() {
             </div>
 
             <p className="mb-6 text-base leading-7 text-[#8A7580]">
-              Your OTP has been verified. Set a new password for your account.
+              {isEmailReset
+                ? "Your password reset link has been verified. Set a new password for your account."
+                : "Your OTP has been verified. Set a new password for your account."}
             </p>
 
             <form onSubmit={handleSubmit} noValidate className="space-y-4">

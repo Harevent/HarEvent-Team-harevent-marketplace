@@ -18,6 +18,10 @@ const envSchema = z
       .default("development"),
 
     CLIENT_URL: z.string().trim().url().optional(),
+
+    EMAIL_FROM: z.string().trim().optional(),
+
+    FRONTEND_URL: z.string().trim().url().optional(),
   })
   .superRefine((data, ctx) => {
     if (data.NODE_ENV === "production" && !data.CLIENT_URL) {

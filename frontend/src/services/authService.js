@@ -12,7 +12,6 @@ import {
   signInWithPhoneNumber,
   sendSignInLinkToEmail,
   signInWithEmailLink,
-  sendPasswordResetEmail,
 } from "firebase/auth";
 
 import { auth } from "../firebase";
@@ -169,22 +168,6 @@ export const resendEmailVerification = async () => {
   }
 
   await sendEmailVerification(user);
-
-  return true;
-};
-
-/**
- * Send a Firebase email sign-in link for password recovery.
- */
-export const sendPasswordResetEmailLink = async ({ email }) => {
-  const normalizedEmail = email.trim().toLowerCase();
-
-  const actionCodeSettings = {
-    url: `${import.meta.env.VITE_FRONTEND_URL}/verify-email-reset`,
-    handleCodeInApp: true,
-  };
-
-  await sendPasswordResetEmail(auth, normalizedEmail, actionCodeSettings);
 
   return true;
 };

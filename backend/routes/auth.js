@@ -7,8 +7,18 @@ const VendorOnboarding = require("../models/VendorOnboarding");
 const LoginChallenge = require("../models/LoginChallenge");
 const { firebaseAuth } = require("../config/firebase");
 const { verifyFirebaseToken } = require("../middleware/firebaseAuth");
-
+const crypto = require("crypto");
+const nodemailer = require("nodemailer");
+const PasswordResetToken = require("../models/PasswordResetToken");
 const router = express.Router();
+
+const emailTransporter = nodemailer.createTransport({
+  service: "gmail",
+  auth: {
+    user: process.env.EMAIL_USER,
+    pass: process.env.EMAIL_APP_PASSWORD,
+  },
+});
 
 const E164_PHONE_PATTERN = /^\+[1-9]\d{1,14}$/;
 const LOGIN_CHALLENGE_DURATION_MS = 5 * 60 * 1000;
@@ -489,6 +499,192 @@ router.post("/login/verify-otp", async (req, res, next) => {
     }
 
     return next(error);
+  }
+});
+
+router.post("/forgot-password/email", async (req, res) => {
+  try {
+    const normalizedEmail = String(req.body.email || "")
+      .trim()
+      .toLowerCase();
+
+    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    if (normalizedEmail.length > 254 || !emailPattern.test(normalizedEmail)) {
+      return res.status(400).json({
+        message: "Please enter a valid email address.",
+      });
+    }
+
+    const genericMessage =
+      "If an account exists with that email address, a password reset link will be sent.";
+
+    const user = await User.findOne({
+      email: normalizedEmail,
+      accountStatus: "active",
+    });
+
+    // Do not reveal whether an account exists.
+    if (!user) {
+      return res.status(200).json({ message: genericMessage });
+    }
+
+    // Only send reset links to verified Firebase email addresses.
+    const firebaseUser = await firebaseAuth.getUser(user.firebaseUid);
+
+    if (
+      !firebaseUser.emailVerified ||
+      firebaseUser.email?.toLowerCase() !== normalizedEmail
+    ) {
+      return res.status(200).json({ message: genericMessage });
+    }
+    if (
+      !process.env.EMAIL_USER ||
+      !process.env.EMAIL_APP_PASSWORD ||
+      !process.env.EMAIL_FROM ||
+      !process.env.FRONTEND_URL
+    ) {
+      throw new Error("Password reset email configuration is incomplete.");
+    }
+
+    // Generate a cryptographically secure random token.
+    const resetToken = crypto.randomBytes(32).toString("hex");
+
+    // Store only its SHA-256 hash.
+    const tokenHash = crypto
+      .createHash("sha256")
+      .update(resetToken)
+      .digest("hex");
+
+    // Invalidate previous reset links for this account.
+    await PasswordResetToken.deleteMany({
+      firebaseUid: user.firebaseUid,
+    });
+
+    // Store the new token for 30 minutes.
+    await PasswordResetToken.create({
+      firebaseUid: user.firebaseUid,
+      tokenHash,
+      expiresAt: new Date(Date.now() + 30 * 60 * 1000),
+    });
+
+    const frontendUrl = process.env.FRONTEND_URL.replace(/\/+$/, "");
+    const resetUrl = new URL("/reset-password", frontendUrl);
+    resetUrl.searchParams.set("token", resetToken);
+
+    const emailResult = await emailTransporter.sendMail({
+      from: process.env.EMAIL_FROM,
+      to: normalizedEmail,
+      subject: "Reset your HarEvent password",
+      html: `
+    <div style="font-family: Arial, sans-serif; max-width: 520px; margin: auto;">
+      <h2>Reset your HarEvent password</h2>
+      <p>We received a request to reset your password.</p>
+      <p>Click the button below to choose a new password.</p>
+      <a
+        href="${resetUrl.toString()}"
+        style="display:inline-block;padding:12px 24px;background:#D4145A;color:white;text-decoration:none;border-radius:24px;"
+      >
+        Reset Password
+      </a>
+      <p>This link expires in 30 minutes and can only be used once.</p>
+      <p>If you did not request this, you can ignore this email.</p>
+    </div>
+  `,
+    });
+
+    return res.status(200).json({ message: genericMessage });
+  } catch (error) {
+    console.error("Password reset email error:", error);
+
+    return res.status(500).json({
+      message:
+        "Unable to process your password reset request. Please try again.",
+    });
+  }
+});
+
+router.post("/reset-password/email", async (req, res) => {
+  try {
+    const { token, newPassword } = req.body;
+
+    if (typeof token !== "string" || !/^[a-f0-9]{64}$/i.test(token)) {
+      return res.status(400).json({
+        message: "Invalid or expired password reset link.",
+      });
+    }
+
+    if (
+      typeof newPassword !== "string" ||
+      newPassword.length < 8 ||
+      newPassword.length > 128
+    ) {
+      return res.status(400).json({
+        message: "Password must be between 8 and 128 characters.",
+      });
+    }
+
+    // Hash the received token before looking it up.
+    const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
+
+    const resetRecord = await PasswordResetToken.findOne({
+      tokenHash,
+      expiresAt: { $gt: new Date() },
+    });
+
+    if (!resetRecord) {
+      return res.status(400).json({
+        message: "Invalid or expired password reset link.",
+      });
+    }
+
+    const user = await User.findOne({
+      firebaseUid: resetRecord.firebaseUid,
+      accountStatus: "active",
+    });
+
+    if (!user) {
+      return res.status(400).json({
+        message: "Invalid or expired password reset link.",
+      });
+    }
+
+    // 1. Update the Firebase Authentication password.
+    await firebaseAuth.updateUser(user.firebaseUid, {
+      password: newPassword,
+    });
+
+    // 2. Synchronize the MongoDB password hash.
+    const passwordHash = await bcrypt.hash(newPassword, 12);
+
+    const updateResult = await User.updateOne(
+      {
+        firebaseUid: user.firebaseUid,
+        accountStatus: "active",
+      },
+      {
+        $set: { passwordHash },
+      },
+    );
+
+    if (updateResult.matchedCount !== 1) {
+      throw new Error("Unable to synchronize the account password.");
+    }
+
+    // 3. Invalidate all reset links for this account.
+    await PasswordResetToken.deleteMany({
+      firebaseUid: user.firebaseUid,
+    });
+
+    return res.status(200).json({
+      message: "Your password has been updated successfully.",
+    });
+  } catch (error) {
+    console.error("Email password reset error:", error);
+
+    return res.status(500).json({
+      message: "Unable to reset your password. Please try again.",
+    });
   }
 });
 

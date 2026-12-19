@@ -7,10 +7,8 @@ import {
   validateForgotPasswordForm,
 } from "../utils/validation";
 import toast from "react-hot-toast";
-import {
-  sendPasswordResetPhoneOtp,
-  sendPasswordResetEmailLink,
-} from "../services/authService";
+import { sendPasswordResetPhoneOtp } from "../services/authService";
+import { requestEmailPasswordReset } from "../services/api";
 import { getFirebaseErrorMessage } from "../utils/firebaseErrors";
 
 function getFallbackValidationError(method, rawValue) {
@@ -100,22 +98,17 @@ function ForgotPassword() {
       try {
         setIsSending(true);
 
-        await sendPasswordResetEmailLink({ email: cleanedValue });
+        await requestEmailPasswordReset({
+          email: cleanedValue,
+        });
 
-        toast.success(
-          "Verification link sent! Please check your email and open the link.",
-        );
+        toast.success("Password reset email sent! Please check your inbox.", {
+          duration: 5000,
+        });
       } catch (error) {
         console.error("Password reset email error:", error);
 
-        toast.error(
-          error?.data?.message ||
-            error?.response?.data?.message ||
-            getFirebaseErrorMessage(
-              error,
-              "Unable to send verification email.",
-            ),
-        );
+        toast.error(error?.message || "Unable to send password reset email.");
       } finally {
         setIsSending(false);
       }
