@@ -27,6 +27,17 @@ function escapeRegex(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+function isNonEmptyString(value) {
+  return typeof value === "string" && value.trim().length > 0;
+}
+
+function createRegex(value) {
+  return {
+    $regex: escapeRegex(value.trim()),
+    $options: "i",
+  };
+}
+
 // GET: Admin lead dashboard statistics.
 async function getLeadDashboardStats(req, res, next) {
   try {
@@ -99,12 +110,39 @@ async function getAdminLeads(req, res, next) {
       assignmentStatus,
       search,
       city,
+      customerCity,
+      customerDistrict,
+      customerState,
+      eventLocation,
       eventTypeId,
       fromDate,
       toDate,
       page = 1,
       limit = 10,
     } = req.query;
+
+    // Validate string-based query parameters.
+    const stringFilters = {
+      assignmentStatus,
+      search,
+      city,
+      customerCity,
+      customerDistrict,
+      customerState,
+      eventLocation,
+      eventTypeId,
+      fromDate,
+      toDate,
+    };
+
+    for (const [key, value] of Object.entries(stringFilters)) {
+      if (value !== undefined && typeof value !== "string") {
+        return res.status(400).json({
+          success: false,
+          message: `Invalid ${key} parameter.`,
+        });
+      }
+    }
 
     const pageNumber = Number(page);
     const limitNumber = Number(limit);
@@ -140,6 +178,7 @@ async function getAdminLeads(req, res, next) {
       });
     }
 
+    // Build enquiry creation-date filter.
     const dateFilter = {};
 
     if (fromDate) {
@@ -194,22 +233,46 @@ async function getAdminLeads(req, res, next) {
       filter.createdAt = dateFilter;
     }
 
-    // The Enquiry schema stores eventLocation as a string.
-    if (city && city.trim()) {
-      filter.eventLocation = {
-        $regex: escapeRegex(city.trim()),
-        $options: "i",
-      };
+    // Backward compatibility:
+    // city is retained as an alias for eventLocation.
+    const locationFilter = eventLocation || city;
+
+    if (isNonEmptyString(locationFilter)) {
+      filter.eventLocation = createRegex(locationFilter);
+    }
+
+    // Customer registered-location filters.
+    const customerFilter = {};
+
+    if (isNonEmptyString(customerCity)) {
+      customerFilter.city = createRegex(customerCity);
+    }
+
+    if (isNonEmptyString(customerDistrict)) {
+      customerFilter.district = createRegex(customerDistrict);
+    }
+
+    if (isNonEmptyString(customerState)) {
+      customerFilter.state = createRegex(customerState);
+    }
+
+    if (Object.keys(customerFilter).length > 0) {
+      const matchingCustomers = await Customer.find(customerFilter)
+        .select("_id")
+        .lean();
+
+      const customerIds = matchingCustomers.map(
+        (customer) => customer._id,
+      );
+
+      filter.customerId = { $in: customerIds };
     }
 
     // Search enquiry snapshots, customer/vendor public IDs,
-    // customer details, and vendor business details.
-    if (search && search.trim()) {
+    // and customer/vendor details.
+    if (isNonEmptyString(search)) {
       const searchValue = search.trim();
-      const searchRegex = {
-        $regex: escapeRegex(searchValue),
-        $options: "i",
-      };
+      const searchRegex = createRegex(searchValue);
 
       const [customers, vendors] = await Promise.all([
         Customer.find({
@@ -243,17 +306,21 @@ async function getAdminLeads(req, res, next) {
       const vendorIds = vendors.map((vendor) => vendor._id);
 
       if (customerIds.length > 0) {
-        searchConditions.push({ customerId: { $in: customerIds } });
+        searchConditions.push({
+          customerId: { $in: customerIds },
+        });
       }
 
       if (vendorIds.length > 0) {
-        searchConditions.push({ vendorId: { $in: vendorIds } });
+        searchConditions.push({
+          vendorId: { $in: vendorIds },
+        });
       }
 
       filter.$or = searchConditions;
     }
 
-    // Filter enquiries that have at least one assignment
+    // Filter enquiries having at least one assignment
     // with the requested individual vendor status.
     if (assignmentStatus) {
       const matchingAssignments = await LeadAssignment.find({
@@ -263,7 +330,9 @@ async function getAdminLeads(req, res, next) {
         .lean();
 
       const enquiryIds = [
-        ...new Set(matchingAssignments.map((item) => String(item.enquiryId))),
+        ...new Set(
+          matchingAssignments.map((item) => String(item.enquiryId)),
+        ),
       ];
 
       filter._id = { $in: enquiryIds };
@@ -337,6 +406,10 @@ async function getAdminLeads(req, res, next) {
         assignmentStatus: assignmentStatus || null,
         search: search || null,
         city: city || null,
+        customerCity: customerCity || null,
+        customerDistrict: customerDistrict || null,
+        customerState: customerState || null,
+        eventLocation: eventLocation || null,
         eventTypeId: eventTypeId || null,
         fromDate: fromDate || null,
         toDate: toDate || null,
@@ -348,7 +421,7 @@ async function getAdminLeads(req, res, next) {
   }
 }
 
-// GET: View one enquiry with its complete vendor assignment records.
+// GET: View one enquiry with its vendor assignment records.
 async function getAdminLeadById(req, res, next) {
   try {
     const { id } = req.params;

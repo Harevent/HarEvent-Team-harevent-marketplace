@@ -398,3 +398,237 @@ test("GET /api/admin/leads/:id returns lead details and assignments", async (t) 
     await closeServer(server);
   }
 });
+
+
+// 11. Customer city filter queries the Customer model.
+test("GET /api/admin/leads filters by customer city", async (t) => {
+  mockAuthentication(t);
+
+  const customerId = "507f1f77bcf86cd799439016";
+  let capturedCustomerFilter;
+
+  t.mock.method(Customer, "find", (filter) => {
+    capturedCustomerFilter = filter;
+    return createQuery([{ _id: customerId }]);
+  });
+
+  let capturedEnquiryFilter;
+
+  t.mock.method(Enquiry, "find", (filter) => {
+    capturedEnquiryFilter = filter;
+    return createQuery([]);
+  });
+
+  t.mock.method(Enquiry, "countDocuments", async () => 0);
+  t.mock.method(LeadAssignment, "find", () => createQuery([]));
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/admin/leads?customerCity=Mumbai`,
+      {
+        headers: {
+          Authorization: "Bearer valid-test-token",
+        },
+      },
+    );
+
+    const body = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.equal(body.success, true);
+    assert.deepEqual(capturedCustomerFilter, {
+      city: { $regex: "Mumbai", $options: "i" },
+    });
+    assert.deepEqual(capturedEnquiryFilter.customerId, {
+      $in: [customerId],
+    });
+    assert.equal(body.filters.customerCity, "Mumbai");
+  } finally {
+    await closeServer(server);
+  }
+});
+
+// 12. Customer district and state filters are combined.
+test("GET /api/admin/leads filters by customer district and state", async (t) => {
+  mockAuthentication(t);
+
+  let capturedCustomerFilter;
+
+  t.mock.method(Customer, "find", (filter) => {
+    capturedCustomerFilter = filter;
+    return createQuery([]);
+  });
+
+  t.mock.method(Enquiry, "find", () => createQuery([]));
+  t.mock.method(Enquiry, "countDocuments", async () => 0);
+  t.mock.method(LeadAssignment, "find", () => createQuery([]));
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/admin/leads?customerDistrict=Thane&customerState=Maharashtra`,
+      {
+        headers: {
+          Authorization: "Bearer valid-test-token",
+        },
+      },
+    );
+
+    const body = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.equal(body.success, true);
+    assert.deepEqual(capturedCustomerFilter, {
+      district: { $regex: "Thane", $options: "i" },
+      state: { $regex: "Maharashtra", $options: "i" },
+    });
+    assert.equal(body.filters.customerDistrict, "Thane");
+    assert.equal(body.filters.customerState, "Maharashtra");
+  } finally {
+    await closeServer(server);
+  }
+});
+
+// 13. Event location filter uses the Enquiry model.
+test("GET /api/admin/leads filters by event location", async (t) => {
+  mockAuthentication(t);
+
+  let capturedEnquiryFilter;
+
+  t.mock.method(Enquiry, "find", (filter) => {
+    capturedEnquiryFilter = filter;
+    return createQuery([]);
+  });
+
+  t.mock.method(Enquiry, "countDocuments", async () => 0);
+  t.mock.method(LeadAssignment, "find", () => createQuery([]));
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/admin/leads?eventLocation=Mumbai`,
+      {
+        headers: {
+          Authorization: "Bearer valid-test-token",
+        },
+      },
+    );
+
+    const body = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.equal(body.success, true);
+    assert.deepEqual(capturedEnquiryFilter.eventLocation, {
+      $regex: "Mumbai",
+      $options: "i",
+    });
+    assert.equal(body.filters.eventLocation, "Mumbai");
+  } finally {
+    await closeServer(server);
+  }
+});
+
+// 14. Legacy city parameter remains supported.
+test("GET /api/admin/leads supports city as a legacy event location filter", async (t) => {
+  mockAuthentication(t);
+
+  let capturedEnquiryFilter;
+
+  t.mock.method(Enquiry, "find", (filter) => {
+    capturedEnquiryFilter = filter;
+    return createQuery([]);
+  });
+
+  t.mock.method(Enquiry, "countDocuments", async () => 0);
+  t.mock.method(LeadAssignment, "find", () => createQuery([]));
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/admin/leads?city=Pune`,
+      {
+        headers: {
+          Authorization: "Bearer valid-test-token",
+        },
+      },
+    );
+
+    const body = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.deepEqual(capturedEnquiryFilter.eventLocation, {
+      $regex: "Pune",
+      $options: "i",
+    });
+    assert.equal(body.filters.city, "Pune");
+  } finally {
+    await closeServer(server);
+  }
+});
+
+// 15. Invalid non-string customer location filter is rejected.
+test("GET /api/admin/leads rejects array customer city filters", async (t) => {
+  mockAuthentication(t);
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/admin/leads?customerCity=Mumbai&customerCity=Pune`,
+      {
+        headers: {
+          Authorization: "Bearer valid-test-token",
+        },
+      },
+    );
+
+    const body = await response.json();
+
+    assert.equal(response.status, 400);
+    assert.equal(body.success, false);
+    assert.match(body.message, /customerCity/);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+// 16. Regex characters in filter input are treated literally.
+test("GET /api/admin/leads escapes regex characters in customer city", async (t) => {
+  mockAuthentication(t);
+
+  let capturedCustomerFilter;
+
+  t.mock.method(Customer, "find", (filter) => {
+    capturedCustomerFilter = filter;
+    return createQuery([]);
+  });
+
+  t.mock.method(Enquiry, "find", () => createQuery([]));
+  t.mock.method(Enquiry, "countDocuments", async () => 0);
+  t.mock.method(LeadAssignment, "find", () => createQuery([]));
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/admin/leads?customerCity=Mum.*`,
+      {
+        headers: {
+          Authorization: "Bearer valid-test-token",
+        },
+      },
+    );
+
+    assert.equal(response.status, 200);
+    assert.deepEqual(capturedCustomerFilter, {
+      city: { $regex: "Mum\\.\\*", $options: "i" },
+    });
+  } finally {
+    await closeServer(server);
+  }
+});
