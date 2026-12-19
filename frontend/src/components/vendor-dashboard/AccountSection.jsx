@@ -1108,7 +1108,9 @@ export default function AccountSection() {
                             );
                           } catch (error) {
                             hotToast.error(
-                              error.message || "Document upload failed.",
+                              error?.response?.data?.message ||
+                                error?.data?.message ||
+                                "Document upload failed. Please try again.",
                               { duration: 5000 },
                             );
                           } finally {
@@ -1140,8 +1142,9 @@ export default function AccountSection() {
                             newTab.opener = null;
                           } catch (error) {
                             hotToast.error(
-                              error.message || "Unable to open document.",
-                              "error",
+                              error?.response?.data?.message ||
+                                error?.data?.message ||
+                                "Unable to open document. Please try again.",
                             );
                           }
                         }}
@@ -1723,7 +1726,9 @@ export default function AccountSection() {
                         newTab.opener = null;
                       } catch (error) {
                         hotToast.error(
-                          error.message || "Unable to open brochure PDF.",
+                          error?.response?.data?.message ||
+                            error?.data?.message ||
+                            "Unable to open brochure PDF. Please try again.",
                         );
                       }
                     }}

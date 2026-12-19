@@ -22,6 +22,7 @@ import { registerWithEmail, sendSignupPhoneOtp } from "../services/authService";
 import toast from "react-hot-toast";
 import { vendorCategoryNames } from "../data/vendorCategories";
 import { vendorSubcategories } from "../data/vendorSubcategories";
+import { getFirebaseErrorMessage } from "../utils/firebaseErrors";
 
 function Signup() {
   const navigate = useNavigate();
@@ -270,11 +271,10 @@ function Signup() {
 
       setErrors((current) => ({
         ...current,
-        submit:
-          error?.code === "auth/email-already-in-use"
-            ? "This email is already registered. Please log in."
-            : error?.message ||
-              "Unable to start registration. Please try again.",
+        submit: getFirebaseErrorMessage(
+          error,
+          "Unable to start registration. Please try again.",
+        ),
       }));
     } finally {
       setIsSubmitting(false);

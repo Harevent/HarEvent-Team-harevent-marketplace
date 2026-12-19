@@ -243,8 +243,7 @@ async function registerVendorOnboarding(req, res, next) {
 
     return res.status(201).json({
       success: true,
-      message:
-        "Vendor account created. Complete your business profile to continue.",
+      message: "Vendor account created. Login to your profile to continue.",
       data: {
         userId: registeredUser._id,
         onboardingId: onboarding._id,

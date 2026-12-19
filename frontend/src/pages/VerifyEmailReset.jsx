@@ -1,59 +1,62 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
-import { isSignInWithEmailLink, signInWithEmailLink } from "firebase/auth";
+import { verifyPasswordResetCode } from "firebase/auth";
 import { auth } from "../firebase";
+import { getFirebaseErrorMessage } from "../utils/firebaseErrors";
 
 const VerifyEmailReset = () => {
   const navigate = useNavigate();
   const [isVerifying, setIsVerifying] = useState(true);
 
   useEffect(() => {
-    const verifyEmailLink = async () => {
+    const verifyResetLink = async () => {
       try {
-        // Wait until Firebase finishes restoring the authentication session.
-        await auth.authStateReady();
+        const params = new URLSearchParams(window.location.search);
+        const actionCode = params.get("oobCode");
 
-        if (!isSignInWithEmailLink(auth, window.location.href)) {
-          throw new Error("Invalid or expired verification link.");
+        if (!actionCode) {
+          throw new Error("Invalid or expired password reset link.");
         }
 
-        let email = window.localStorage.getItem("passwordResetEmail");
+        const email = await verifyPasswordResetCode(auth, actionCode);
 
-        if (!email) {
-          email = window.prompt("Please enter your email address");
-        }
-
-        if (!email) {
-          throw new Error("Email address is required.");
-        }
-
-        await signInWithEmailLink(auth, email, window.location.href);
-
-        window.localStorage.removeItem("passwordResetEmail");
-
-        toast.success("Email verified successfully!");
+        toast.success("Reset link verified. Set your new password.");
 
         navigate("/reset-password", {
           replace: true,
-          state: { purpose: "reset", method: "email" },
+          state: {
+            purpose: "reset",
+            method: "email",
+            oobCode: actionCode,
+            email,
+          },
         });
       } catch (error) {
-        console.error("Email verification failed:", error);
-        toast.error(error.message || "Email verification failed.");
+        console.error("Password reset link verification failed:", error);
+
+        toast.error(
+          getFirebaseErrorMessage(
+            error,
+            "Invalid or expired password reset link.",
+          ),
+        );
+
         navigate("/forgot-password", { replace: true });
       } finally {
         setIsVerifying(false);
       }
     };
 
-    verifyEmailLink();
+    verifyResetLink();
   }, [navigate]);
 
   return (
     <div className="flex min-h-screen items-center justify-center">
       <p>
-        {isVerifying ? "Verifying your email..." : "Verification complete."}
+        {isVerifying
+          ? "Verifying your password reset link..."
+          : "Verification complete."}
       </p>
     </div>
   );

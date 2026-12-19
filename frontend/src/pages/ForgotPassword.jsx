@@ -11,6 +11,7 @@ import {
   sendPasswordResetPhoneOtp,
   sendPasswordResetEmailLink,
 } from "../services/authService";
+import { getFirebaseErrorMessage } from "../utils/firebaseErrors";
 
 function getFallbackValidationError(method, rawValue) {
   const trimmed = rawValue.trim();
@@ -106,7 +107,15 @@ function ForgotPassword() {
         );
       } catch (error) {
         console.error("Password reset email error:", error);
-        toast.error(error.message || "Unable to send verification email.");
+
+        toast.error(
+          error?.data?.message ||
+            error?.response?.data?.message ||
+            getFirebaseErrorMessage(
+              error,
+              "Unable to send verification email.",
+            ),
+        );
       } finally {
         setIsSending(false);
       }
@@ -135,7 +144,15 @@ function ForgotPassword() {
       });
     } catch (error) {
       console.error("Password reset OTP error:", error);
-      toast.error(error.message || "Unable to send OTP. Please try again.");
+
+      toast.error(
+        error?.data?.message ||
+          error?.response?.data?.message ||
+          getFirebaseErrorMessage(
+            error,
+            "Unable to send OTP. Please try again.",
+          ),
+      );
     } finally {
       setIsSending(false);
     }

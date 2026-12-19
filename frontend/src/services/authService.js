@@ -12,6 +12,7 @@ import {
   signInWithPhoneNumber,
   sendSignInLinkToEmail,
   signInWithEmailLink,
+  sendPasswordResetEmail,
 } from "firebase/auth";
 
 import { auth } from "../firebase";
@@ -102,18 +103,40 @@ export const sendSignupPhoneOtp = async ({ phoneNumber }) => {
  * Verify phone OTP and link the phone number
  * to the existing email/password Firebase account.
  */
-export const verifyAndLinkPhoneOtp = async ({ verificationId, otp }) => {
-  if (!auth.currentUser) {
+export const verifyAndLinkPhoneOtp = async ({
+  verificationId,
+  otp,
+  phoneNumber,
+}) => {
+  const user = auth.currentUser;
+
+  if (!user) {
     throw new Error("Your signup session has expired. Please sign up again.");
   }
 
-  const credential = PhoneAuthProvider.credential(verificationId, otp.trim());
+  try {
+    const credential = PhoneAuthProvider.credential(verificationId, otp.trim());
 
-  const result = await linkWithCredential(auth.currentUser, credential);
+    const result = await linkWithCredential(user, credential);
 
-  clearPhoneRecaptcha();
+    return result.user;
+  } catch (error) {
+    // Handle retries when this same phone is already linked.
+    if (error.code === "auth/provider-already-linked") {
+      await reload(user);
 
-  return result.user;
+      const currentPhone = auth.currentUser?.phoneNumber;
+      const requestedPhone = phoneNumber?.trim();
+
+      if (currentPhone && currentPhone === requestedPhone) {
+        return auth.currentUser;
+      }
+    }
+
+    throw error;
+  } finally {
+    clearPhoneRecaptcha();
+  }
 };
 
 /**
@@ -157,14 +180,11 @@ export const sendPasswordResetEmailLink = async ({ email }) => {
   const normalizedEmail = email.trim().toLowerCase();
 
   const actionCodeSettings = {
-    url: import.meta.env.VITE_FRONTEND_URL + "/verify-email-reset",
+    url: `${import.meta.env.VITE_FRONTEND_URL}/verify-email-reset`,
     handleCodeInApp: true,
   };
 
-  await sendSignInLinkToEmail(auth, normalizedEmail, actionCodeSettings);
-
-  // Save the email so the app can complete verification after the link opens.
-  window.localStorage.setItem("passwordResetEmail", normalizedEmail);
+  await sendPasswordResetEmail(auth, normalizedEmail, actionCodeSettings);
 
   return true;
 };
@@ -300,9 +320,7 @@ export const verifyLoginPhoneOtp = async ({ verificationId, otp }) => {
     console.error("Login OTP verification failed:", error.code);
 
     if (error.code === "auth/invalid-verification-code") {
-      throw new Error(
-        "Invalid OTP. Please enter the correct verification code.",
-      );
+      throw new Error("The OTP you entered is incorrect. Please try again.");
     }
 
     if (

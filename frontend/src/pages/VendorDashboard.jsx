@@ -457,9 +457,14 @@ export default function VendorDashboard() {
     } catch (error) {
       console.error("Delete vendor document failed:", error);
 
-      hotToast.error(error.message || "Unable to delete document.", {
-        duration: 5000,
-      });
+      hotToast.error(
+        error?.response?.data?.message ||
+          error?.data?.message ||
+          "Unable to delete document. Please try again.",
+        {
+          duration: 5000,
+        },
+      );
     }
   }
   // Load the same primary categories used in Vendor Onboarding
@@ -977,7 +982,8 @@ export default function VendorDashboard() {
       );
     } catch (error) {
       hotToast.error(
-        error.message ||
+        error?.response?.data?.message ||
+          error?.data?.message ||
           "Unable to submit your profile changes. Please try again.",
       );
     }
@@ -1104,8 +1110,13 @@ export default function VendorDashboard() {
       await saveRequest;
     } catch (error) {
       if (saveVersion === servicesSaveVersionRef.current) {
-        setServiceError(error.message || "Failed to update services.");
-        hotToast.error("Unable to save service changes.");
+        const message =
+          error?.response?.data?.message ||
+          error?.data?.message ||
+          "Failed to update services. Please try again.";
+
+        setServiceError(message);
+        hotToast.error(message);
       }
     } finally {
       if (saveVersion === servicesSaveVersionRef.current) {
@@ -1180,9 +1191,14 @@ export default function VendorDashboard() {
     } catch (error) {
       console.error("Failed to add custom service:", error);
 
-      hotToast.error(error.message || "Unable to add service.", {
-        duration: 5000,
-      });
+      hotToast.error(
+        error?.response?.data?.message ||
+          error?.data?.message ||
+          "Unable to add service. Please try again.",
+        {
+          duration: 5000,
+        },
+      );
     }
   }
 
@@ -1202,9 +1218,14 @@ export default function VendorDashboard() {
     } catch (error) {
       console.error("Failed to remove custom service:", error);
 
-      hotToast.error(error.message || "Unable to remove service.", {
-        duration: 5000,
-      });
+      hotToast.error(
+        error?.response?.data?.message ||
+          error?.data?.message ||
+          "Unable to remove service. Please try again.",
+        {
+          duration: 5000,
+        },
+      );
     }
   }
 
@@ -1329,9 +1350,14 @@ export default function VendorDashboard() {
     } catch (error) {
       console.error("Failed to save package:", error);
 
-      hotToast.error(error.message || "Unable to save package.", {
-        duration: 5000,
-      });
+      hotToast.error(
+        error?.response?.data?.message ||
+          error?.data?.message ||
+          "Unable to save package. Please try again.",
+        {
+          duration: 5000,
+        },
+      );
     } finally {
       setPackagesSaving(false);
     }
@@ -1384,9 +1410,14 @@ export default function VendorDashboard() {
     } catch (error) {
       console.error("Failed to delete package:", error);
 
-      hotToast.error(error.message || "Unable to delete package.", {
-        duration: 5000,
-      });
+      hotToast.error(
+        error?.response?.data?.message ||
+          error?.data?.message ||
+          "Unable to delete package. Please try again.",
+        {
+          duration: 5000,
+        },
+      );
     }
   }
 
@@ -1431,9 +1462,14 @@ export default function VendorDashboard() {
     } catch (error) {
       console.error("Failed to update package publication:", error);
 
-      hotToast.error(error.message || "Unable to update package status.", {
-        duration: 5000,
-      });
+      hotToast.error(
+        error?.response?.data?.message ||
+          error?.data?.message ||
+          "Unable to update package status. Please try again.",
+        {
+          duration: 5000,
+        },
+      );
     }
   }
 
@@ -1462,7 +1498,12 @@ export default function VendorDashboard() {
       setBusinessVideo(video || null);
     } catch (error) {
       console.error("Portfolio media loading failed:", error);
-      hotToast.error(error.message || "Unable to load portfolio media.");
+
+      hotToast.error(
+        error?.response?.data?.message ||
+          error?.data?.message ||
+          "Unable to load portfolio media. Please try again.",
+      );
     }
   }, []);
 
@@ -1486,7 +1527,12 @@ export default function VendorDashboard() {
       setBrochures(items);
     } catch (error) {
       console.error("Brochure loading failed:", error);
-      hotToast.error(error.message || "Unable to load brochures.");
+
+      hotToast.error(
+        error?.response?.data?.message ||
+          error?.data?.message ||
+          "Unable to load brochures. Please try again.",
+      );
     }
   }, []);
 
@@ -1510,7 +1556,13 @@ export default function VendorDashboard() {
         `${files.length} ${files.length === 1 ? "photo" : "photos"} uploaded successfully.`,
       );
     } catch (error) {
-      hotToast.error(error.message || "Unable to upload photos.");
+      console.error("Photo upload failed:", error);
+
+      hotToast.error(
+        error?.response?.data?.message ||
+          error?.data?.message ||
+          "Unable to upload photos. Please try again.",
+      );
     } finally {
       event.target.value = "";
     }
@@ -1532,7 +1584,13 @@ export default function VendorDashboard() {
 
       hotToast.success(`Video uploaded successfully: ${file.name}`);
     } catch (error) {
-      hotToast.error(error.message || "Unable to upload video.");
+      console.error("Video upload failed:", error);
+
+      hotToast.error(
+        error?.response?.data?.message ||
+          error?.data?.message ||
+          "Unable to upload video. Please try again.",
+      );
     } finally {
       event.target.value = "";
     }
@@ -1554,7 +1612,13 @@ export default function VendorDashboard() {
 
       hotToast.success("Portfolio media deleted successfully.");
     } catch (error) {
-      hotToast.error(error.message || "Unable to delete portfolio media.");
+      console.error("Failed to delete portfolio media:", error);
+
+      hotToast.error(
+        error?.response?.data?.message ||
+          error?.data?.message ||
+          "Unable to delete portfolio media. Please try again.",
+      );
     }
   }
   // Load saved portfolio media when the dashboard opens.
@@ -1610,7 +1674,13 @@ export default function VendorDashboard() {
 
       hotToast.success("PDF brochure uploaded successfully.");
     } catch (error) {
-      setBrochureError(error.message || "Brochure upload failed.");
+      console.error("Brochure upload failed:", error);
+
+      setBrochureError(
+        error?.response?.data?.message ||
+          error?.data?.message ||
+          "Brochure upload failed. Please try again.",
+      );
     }
   }
 
@@ -1629,7 +1699,12 @@ export default function VendorDashboard() {
       hotToast.success("Brochure deleted successfully.");
     } catch (error) {
       console.error("Failed to delete brochure:", error);
-      hotToast.error(error.message || "Unable to delete brochure.");
+
+      hotToast.error(
+        error?.response?.data?.message ||
+          error?.data?.message ||
+          "Unable to delete brochure. Please try again.",
+      );
     }
   }
 

@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { ArrowLeft, Eye, EyeOff, LockKeyhole, ShieldCheck } from "lucide-react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import { hasErrors, validateResetPasswordForm } from "../utils/validation";
 import toast from "react-hot-toast";
 import { resetPasswordOnBackend } from "../services/api";
+import { getFirebaseErrorMessage } from "../utils/firebaseErrors";
 function ResetPassword() {
   const navigate = useNavigate();
   const [showPassword, setShowPassword] = useState(false);
@@ -12,6 +13,11 @@ function ResetPassword() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [errors, setErrors] = useState({});
   const [isSaving, setIsSaving] = useState(false);
+  const location = useLocation();
+
+  const { method, oobCode, email } = location.state || {};
+
+  const isEmailReset = method === "email";
 
   const inputClass =
     "w-full min-w-0 bg-transparent text-sm outline-none placeholder:text-[#B3A3AA]";
@@ -39,6 +45,24 @@ function ResetPassword() {
     try {
       setIsSaving(true);
 
+      if (isEmailReset) {
+        if (!oobCode || !email) {
+          throw new Error(
+            "Your password reset link is invalid. Please request a new one.",
+          );
+        }
+
+        // 1. Update the Firebase password.
+        await confirmPasswordReset(auth, oobCode, password);
+
+        // 2. Sign in using the newly updated Firebase password.
+        await loginWithEmail({
+          email,
+          password,
+        });
+      }
+
+      // 3. Update the MongoDB password hash.
       await resetPasswordOnBackend({
         newPassword: password,
       });
@@ -54,8 +78,10 @@ function ResetPassword() {
       const errorMessage =
         error?.response?.data?.message ||
         error?.data?.message ||
-        error?.message ||
-        "Unable to reset your password. Please try again.";
+        getFirebaseErrorMessage(
+          error,
+          "Unable to reset your password. Please try again.",
+        );
 
       toast.error(errorMessage);
     } finally {

@@ -16,6 +16,7 @@ import {
   sendLoginPhoneOtp,
 } from "../services/authService";
 import toast from "react-hot-toast";
+import { getFirebaseErrorMessage } from "../utils/firebaseErrors";
 function LoginModal({ onClose, onRegister, onModeChange, mode = "customer" }) {
   const navigate = useNavigate();
   const [isLoading, setIsLoading] = useState(false);
@@ -85,8 +86,10 @@ function LoginModal({ onClose, onRegister, onModeChange, mode = "customer" }) {
       const errorMessage =
         error?.data?.message ||
         error?.response?.data?.message ||
-        error?.message ||
-        "Unable to start login. Please try again.";
+        getFirebaseErrorMessage(
+          error,
+          "Unable to start login. Please try again.",
+        );
       setErrors((current) => ({
         ...current,
         general: errorMessage,

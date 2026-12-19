@@ -27,10 +27,9 @@ async function fetchJson(url) {
     const result = await response.json();
 
     if (!response.ok || result?.success !== true) {
-      throw new Error(
-        result?.error?.message ||
-          `Unable to fetch location data (${response.status}).`,
-      );
+      console.error("City API request failed:", result?.error);
+
+      throw new Error("Unable to load city data. Please try again later.");
     }
 
     if (!result.data) {

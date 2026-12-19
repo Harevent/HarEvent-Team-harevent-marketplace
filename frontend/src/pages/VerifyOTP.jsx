@@ -6,6 +6,7 @@ import { validateOtp } from "../utils/validation";
 import {
   verifyLoginOtpWithBackend,
   signInWithBackendToken,
+  registerCustomer,
   registerVendorOnboarding,
   getVendorCategories,
   getVendorSubcategories,
@@ -18,6 +19,7 @@ import {
   checkEmailVerification,
   sendSignupPhoneOtp,
 } from "../services/authService";
+import { getFirebaseErrorMessage } from "../utils/firebaseErrors";
 
 function VerifyOTP() {
   const [otp, setOtp] = useState(["", "", "", "", "", ""]);
@@ -56,6 +58,7 @@ function VerifyOTP() {
     updatedOtp[index] = value;
     setOtp(updatedOtp);
     setOtpError("");
+    setSuccessMessage("");
 
     if (value && index < 5) {
       inputRefs.current[index + 1]?.focus();
@@ -142,6 +145,7 @@ function VerifyOTP() {
 
     setOtp(updatedOtp);
     setOtpError("");
+    setSuccessMessage("");
 
     inputRefs.current[Math.min(pasted.length, 5)]?.focus();
   }
@@ -180,7 +184,35 @@ function VerifyOTP() {
         const verifiedUser = await verifyAndLinkPhoneOtp({
           verificationId,
           otp: otp.join(""),
+          phoneNumber: phone,
         });
+
+        // CUSTOMER REGISTRATION
+        // Customers do not need vendor categories or onboarding.
+        if (role === "customer") {
+          const result = await registerCustomer({
+            fullName: signupData.fullName,
+            email: signupData.email,
+            password: signupData.password,
+            phoneNumber: verifiedUser.phoneNumber,
+          });
+
+          toast.success(
+            result?.message || "Customer account created successfully!",
+          );
+
+          setSuccessMessage(
+            "Customer registration successful! Redirecting to login...",
+          );
+
+          window.setTimeout(() => {
+            navigate("/login?form=customer", {
+              replace: true,
+            });
+          }, 1500);
+
+          return;
+        }
 
         // Get active database categories.
         const categoryResponse = await getVendorCategories();
@@ -332,22 +364,13 @@ function VerifyOTP() {
     } catch (error) {
       console.error("OTP verification error:", error);
 
-      let errorMessage = "OTP verification failed. Please try again.";
-
-      if (error?.code === "auth/invalid-verification-code") {
-        errorMessage = "Invalid OTP. Please enter the correct OTP.";
-      } else if (
-        error?.code === "auth/code-expired" ||
-        error?.code === "auth/session-expired"
-      ) {
-        errorMessage = "OTP has expired. Please request a new OTP.";
-      } else {
-        errorMessage =
-          error?.data?.message ||
-          error?.response?.data?.message ||
-          error?.message ||
-          errorMessage;
-      }
+      const errorMessage =
+        error?.data?.message ||
+        error?.response?.data?.message ||
+        getFirebaseErrorMessage(
+          error,
+          "OTP verification failed. Please try again.",
+        );
 
       setOtpError(errorMessage);
       toast.error(errorMessage);
@@ -395,7 +418,12 @@ function VerifyOTP() {
       console.error("Resend OTP error:", error);
 
       const message =
-        error?.message || "Unable to resend OTP. Please try again.";
+        error?.data?.message ||
+        error?.response?.data?.message ||
+        getFirebaseErrorMessage(
+          error,
+          "Unable to resend OTP. Please try again.",
+        );
 
       setOtpError(message);
       toast.error(message);
