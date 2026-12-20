@@ -3462,5 +3462,176 @@
   .he-work-strip button {
     height: 180px;
   }
+}
 
+  
+
+/* =========================================================
+   PUBLIC VENDOR BROCHURES
+========================================================= */
+
+.he-brochure-tile {
+  width: 100%;
+  min-width: 0;
+  grid-column: 1 / -1;
+  aspect-ratio: auto;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+  cursor: default;
+}
+
+.he-public-brochure-card {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-width: 0;
+  padding: 18px 20px;
+  background: #fff;
+  border: 1px solid #e8e8e8;
+  border-radius: 13px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.035);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.he-public-brochure-card:hover {
+  border-color: #d5dce5;
+  box-shadow: 0 5px 16px rgba(0, 0, 0, 0.06);
+}
+
+.he-public-brochure-icon {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #344054;
+  background: #f0f1f3;
+  border-radius: 11px;
+}
+
+.he-public-brochure-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.he-public-brochure-info h3 {
+  margin: 0 0 5px;
+  color: #202938;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.he-public-brochure-info p {
+  margin: 0;
+  color: #8993a3;
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.he-public-brochure-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 9px;
+  margin-left: auto;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.he-public-brochure-view,
+.he-public-brochure-download {
+  min-height: 42px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 13px;
+  border-radius: 10px;
+  font: 600 13px "Poppins", sans-serif;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.he-public-brochure-view {
+  border: 1px solid #aeb9c8;
+  background: #fff;
+  color: #344054;
+}
+
+.he-public-brochure-view:hover {
+  background: #f5f7fa;
+  border-color: #667085;
+}
+
+.he-public-brochure-download {
+  border: 1px solid #91dfc4;
+  background: #eafaf4;
+  color: #087f5b;
+}
+
+.he-public-brochure-download:hover {
+  background: #d8f5e9;
+}
+
+.he-public-brochure-status {
+  padding: 8px 11px;
+  border: 1px solid #91dfc4;
+  border-radius: 7px;
+  background: #eafaf4;
+  color: #087f5b;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* Brochure responsive layout */
+@media (max-width: 900px) {
+  .he-public-brochure-card {
+    flex-wrap: wrap;
+  }
+
+  .he-public-brochure-info {
+    flex: 1;
+  }
+
+  .he-public-brochure-actions {
+    width: 100%;
+    margin-left: 62px;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 420px) {
+  .he-public-brochure-card {
+    padding: 14px;
+    gap: 10px;
+  }
+
+  .he-public-brochure-info h3 {
+    font-size: 14px;
+  }
+
+  .he-public-brochure-info p {
+    font-size: 12px;
+  }
+
+  .he-public-brochure-actions {
+    margin-left: 0;
+    gap: 7px;
+  }
+
+  .he-public-brochure-view,
+  .he-public-brochure-download {
+    padding: 0 10px;
+    font-size: 12px;
+  }
 }

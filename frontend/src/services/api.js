@@ -75,7 +75,30 @@ export const getVendorCategories = async () => {
     method: "GET",
   });
 };
+/**
+ * Get a public vendor's details by MongoDB Vendor ID.
+ * GET /api/vendors/:id
+ */
+export const getPublicVendorById = async (vendorId) => {
+  if (!vendorId) {
+    throw new Error("Vendor ID is required.");
+  }
 
+  return apiRequest(`/vendors/${encodeURIComponent(vendorId)}`, {
+    method: "GET",
+  });
+};
+/**
+ * Get approved public vendors.
+ * GET /api/vendors
+ */
+export const getPublicVendors = async (params = {}) => {
+  const query = new URLSearchParams(params).toString();
+
+  return publicApiRequest(`/vendors${query ? `?${query}` : ""}`, {
+    method: "GET",
+  });
+};
 /**
  * Fetch active subcategories for a selected primary category.
  * GET /api/categories/:id/services
@@ -143,7 +166,11 @@ export const apiRequest = async (endpoint, options = {}) => {
 
   return result;
 };
-
+export const getPublicVendorBrochures = async (publicVendorId) => {
+  return publicApiRequest(
+    `/vendors/public/${encodeURIComponent(publicVendorId)}/brochures`,
+  );
+};
 /**
  * STEP 1: Validate email/phone, password and role.
  * Does not require Firebase authentication.
@@ -649,10 +676,26 @@ export const getMyBrochurePdf = async (brochureId) => {
   );
 
   if (!response.ok) {
-    throw new Error("Unable to open brochure PDF.");
+    let message = "Unable to open brochure PDF.";
+
+    try {
+      const errorData = await response.json();
+      message = errorData.message || errorData.error || message;
+    } catch {
+      const errorText = await response.text().catch(() => "");
+      if (errorText) message = errorText;
+    }
+
+    throw new Error(`PDF Error (${response.status}): ${message}`);
   }
 
-  return URL.createObjectURL(await response.blob());
+  const blob = await response.blob();
+
+  if (blob.size === 0) {
+    throw new Error("The brochure PDF is empty.");
+  }
+
+  return URL.createObjectURL(blob);
 };
 
 export const submitVendorOnboarding = async () => {
@@ -704,6 +747,54 @@ export const updateMyVendorPackagePublish = async (packageId, published) => {
     {
       method: "PATCH",
       body: JSON.stringify({ published }),
+    },
+  );
+};
+
+/**
+ * Get enquiries received by the logged-in vendor.
+ * GET /api/vendor/enquiries
+ */
+export const getMyVendorEnquiries = async () => {
+  return apiRequest("/vendor/enquiries", {
+    method: "GET",
+  });
+};
+
+/**
+ * Get a specific enquiry received by the logged-in vendor.
+ * GET /api/vendor/enquiries/:id
+ */
+export const getMyVendorEnquiryById = async (enquiryId) => {
+  if (!enquiryId) {
+    throw new Error("Enquiry ID is required.");
+  }
+
+  return apiRequest(`/vendor/enquiries/${encodeURIComponent(enquiryId)}`, {
+    method: "GET",
+  });
+};
+
+/**
+ * Update enquiry status and vendor response.
+ * PATCH /api/vendor/enquiries/:id/status
+ */
+export const updateMyVendorEnquiry = async (
+  enquiryId,
+  { status, vendorResponse },
+) => {
+  if (!enquiryId) {
+    throw new Error("Enquiry ID is required.");
+  }
+
+  return apiRequest(
+    `/vendor/enquiries/${encodeURIComponent(enquiryId)}/status`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({
+        status,
+        vendorResponse,
+      }),
     },
   );
 };

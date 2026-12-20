@@ -65,6 +65,8 @@ import {
   updateMyVendorPackagePublish,
   saveVendorOnboardingDraft,
   submitVendorOnboarding,
+  getMyVendorEnquiries,
+  updateMyVendorEnquiry,
 } from "../services/api";
 import {
   getAllIndianStates,
@@ -445,6 +447,45 @@ export default function VendorDashboard() {
       isMounted = false;
     };
   }, []);
+
+  // Load real enquiries for the authenticated vendor
+  useEffect(() => {
+    let isMounted = true;
+
+    const loadVendorEnquiries = async () => {
+      try {
+        setEnquiriesLoading(true);
+
+        const response = await getMyVendorEnquiries();
+
+        if (!response?.success) {
+          throw new Error(
+            response?.message || "Unable to load vendor enquiries.",
+          );
+        }
+
+        if (isMounted) {
+          console.log("Vendor enquiries response:", response.data);
+        }
+      } catch (error) {
+        console.error("Failed to load vendor enquiries:", error);
+
+        if (isMounted) {
+          hotToast.error(error.message || "Unable to load enquiries.");
+        }
+      } finally {
+        if (isMounted) {
+          setEnquiriesLoading(false);
+        }
+      }
+    };
+
+    loadVendorEnquiries();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
   async function handleDeleteDocument(doc) {
     if (!doc?.documentType) return;
 
@@ -680,6 +721,7 @@ export default function VendorDashboard() {
   // Leads & Inquiry
   const [enquiries, setEnquiries] = useState(INITIAL_ENQUIRIES);
   const [leadFilter, setLeadFilter] = useState("All");
+  const [enquiriesLoading, setEnquiriesLoading] = useState(false);
   const [leadSearch, setLeadSearch] = useState("");
   const [selectedLeadId, setSelectedLeadId] = useState(INITIAL_ENQUIRIES[0].id);
   const [replyDraft, setReplyDraft] = useState("");

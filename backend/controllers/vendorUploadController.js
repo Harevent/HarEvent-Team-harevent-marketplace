@@ -62,6 +62,13 @@ async function uploadVendorProfilePhoto(req, res, next) {
         { fetch_format: "auto" },
       ],
     });
+    console.log("CLOUDINARY BROCHURE UPLOAD:", {
+      public_id: result.public_id,
+      resource_type: result.resource_type,
+      type: result.type,
+      access_mode: result.access_mode,
+      secure_url: result.secure_url,
+    });
 
     uploadedPublicId = result.public_id;
 
@@ -759,15 +766,15 @@ async function uploadMyBrochure(req, res, next) {
       });
     }
 
+    const { randomUUID } = require("crypto");
+
     const result = await uploadBuffer(req.file.buffer, {
       folder: "harevent/vendors/brochures",
+      public_id: `${randomUUID()}.pdf`,
       resource_type: "raw",
       type: "upload",
-      use_filename: true,
-      unique_filename: true,
       access_mode: "public",
     });
-
     uploadedPublicId = result.public_id;
 
     const brochure = {

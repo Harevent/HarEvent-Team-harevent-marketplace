@@ -2,6 +2,7 @@ const express = require("express");
 const mongoose = require("mongoose");
 
 const Vendor = require("../models/Vendor");
+const VendorPackage = require("../models/VendorPackage");
 const Category = require("../models/Category");
 const { verifyFirebaseToken } = require("../middleware/firebaseAuth");
 const { requireAuth } = require("../middleware/requireAuth");
@@ -258,12 +259,27 @@ router.get("/", async (req, res, next) => {
     const [vendors, total] = await Promise.all([
       Vendor.find(filter)
         .select(
-          "publicVendorId businessName description categoryIds eventTypeIds contactPhone location serviceAreas images startingPrice currency createdAt",
+          "userId publicVendorId businessName description categoryIds selectedCategories selectedVendorServiceIds customServices eventTypeIds contactPhone contactEmail whatsapp website instagram facebook district pincode experienceYears location serviceAreas images profilePhoto portfolioMedia brochures startingPrice currency approvalStatus isActive createdAt",
         )
         .populate({
           path: "categoryIds",
           match: { isActive: true, parentId: null },
           select: "name slug",
+        })
+        .populate({
+          path: "selectedCategories.categoryId",
+          match: { isActive: true, parentId: null },
+          select: "name slug",
+        })
+        .populate({
+          path: "selectedCategories.serviceIds",
+          match: { isActive: true },
+          select: "name slug",
+        })
+        .populate({
+          path: "selectedVendorServiceIds",
+          match: { isActive: true },
+          select: "name slug categoryId",
         })
         .populate("eventTypeIds", "name slug")
         .sort({ createdAt: -1 })
@@ -274,6 +290,38 @@ router.get("/", async (req, res, next) => {
       Vendor.countDocuments(filter),
     ]);
 
+    const packages = await VendorPackage.find({
+      userId: {
+        $in: vendors.map((vendor) => vendor.userId),
+      },
+      published: true,
+    })
+      .select("userId name price inclusions published createdAt")
+      .sort({ createdAt: -1 })
+      .lean();
+
+    const packagesByUser = new Map();
+
+    for (const pkg of packages) {
+      const userKey = String(pkg.userId);
+
+      if (!packagesByUser.has(userKey)) {
+        packagesByUser.set(userKey, []);
+      }
+
+      packagesByUser.get(userKey).push({
+        id: String(pkg._id),
+        name: pkg.name,
+        price: pkg.price,
+        inclusions: pkg.inclusions,
+      });
+    }
+
+    const vendorsWithPackages = vendors.map((vendor) => ({
+      ...vendor,
+      packages: packagesByUser.get(String(vendor.userId)) || [],
+    }));
+
     return res.status(200).json({
       success: true,
       count: vendors.length,
@@ -281,7 +329,36 @@ router.get("/", async (req, res, next) => {
       page: pageNumber,
       limit: limitNumber,
       totalPages: Math.ceil(total / limitNumber),
-      data: vendors,
+      data: vendorsWithPackages,
+    });
+  } catch (error) {
+    return next(error);
+  }
+});
+// PUBLIC: Get brochures for an approved vendor profile.
+router.get("/public/:publicVendorId/brochures", async (req, res, next) => {
+  try {
+    const { publicVendorId } = req.params;
+
+    const vendor = await Vendor.findOne({
+      publicVendorId,
+      approvalStatus: "approved",
+      isActive: true,
+      deletedAt: null,
+    })
+      .select("publicVendorId brochures")
+      .lean();
+
+    if (!vendor) {
+      return res.status(404).json({
+        success: false,
+        message: "Vendor not found.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      data: vendor.brochures || [],
     });
   } catch (error) {
     return next(error);
@@ -314,7 +391,36 @@ router.get(
         deletedAt: null,
       })
         .select(
-          "publicVendorId businessName description categoryIds selectedCategories eventTypeIds contactPhone contactEmail location serviceAreas images startingPrice currency createdAt",
+          [
+            "publicVendorId",
+            "businessName",
+            "description",
+            "categoryIds",
+            "selectedCategories",
+            "selectedVendorServiceIds",
+            "customServices",
+            "eventTypeIds",
+            "contactPhone",
+            "contactEmail",
+            "whatsapp",
+            "website",
+            "instagram",
+            "facebook",
+            "district",
+            "pincode",
+            "experienceYears",
+            "location",
+            "serviceAreas",
+            "images",
+            "profilePhoto",
+            "portfolioMedia",
+            "brochures",
+            "startingPrice",
+            "currency",
+            "approvalStatus",
+            "isActive",
+            "createdAt",
+          ].join(" "),
         )
         .populate({
           path: "categoryIds",

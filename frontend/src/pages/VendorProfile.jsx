@@ -25,6 +25,8 @@ import {
   Star,
   Video,
   X,
+  Eye,
+  Download,
 } from "lucide-react";
 
 import Navbar from "../components/Navbar";
@@ -32,6 +34,8 @@ import Footer from "../components/Footer";
 import SearchableSelect from "../components/SearchableSelect";
 import CitySearchSelect from "../components/CitySearchSelect";
 import { getVendorById } from "../data/vendors";
+import { getPublicVendors, getPublicVendorBrochures } from "../services/api";
+
 import { getVendorListingBySlug, vendorListings } from "../data/vendorListings";
 import "./VendorProfile.css";
 
@@ -155,108 +159,113 @@ function QuoteForm({ vendor, onSubmit }) {
 
       <div className="he-quote-body">
         <div className="he-quote-step">
-          <div className="he-quote-grid">
-            <label className="he-field">
-              <span>Event date</span>
-              <div className="he-input-icon">
-                <CalendarDays size={15} />
+          <div className="he-quote-step">
+            <div className="he-quote-grid">
+              <label className="he-field">
+                <span>Full name</span>
                 <input
-                  type="date"
-                  min={new Date().toISOString().split("T")[0]}
-                  value={data.date}
-                  onChange={(e) => update("date", e.target.value)}
+                  type="text"
+                  placeholder="Your name"
+                  value={data.name}
+                  onChange={(e) => update("name", e.target.value)}
                 />
-              </div>
-              {errors.date && <small className="he-error">{errors.date}</small>}
+                {errors.name && (
+                  <small className="he-error">{errors.name}</small>
+                )}
+              </label>
+
+              <label className="he-field">
+                <span>Mobile</span>
+                <input
+                  type="tel"
+                  inputMode="numeric"
+                  maxLength="10"
+                  placeholder="10-digit number"
+                  value={data.phone}
+                  onChange={(e) =>
+                    update(
+                      "phone",
+                      e.target.value.replace(/\D/g, "").slice(0, 10),
+                    )
+                  }
+                />
+                {errors.phone && (
+                  <small className="he-error">{errors.phone}</small>
+                )}
+              </label>
+            </div>
+
+            <label className="he-field">
+              <span>Email</span>
+              <input
+                type="email"
+                placeholder="you@example.com"
+                value={data.email}
+                onChange={(e) => update("email", e.target.value)}
+              />
+              {errors.email && (
+                <small className="he-error">{errors.email}</small>
+              )}
             </label>
+            <div className="he-quote-grid">
+              <label className="he-field">
+                <span>Event date</span>
+                <div className="he-input-icon">
+                  <CalendarDays size={15} />
+                  <input
+                    type="date"
+                    min={new Date().toISOString().split("T")[0]}
+                    value={data.date}
+                    onChange={(e) => update("date", e.target.value)}
+                  />
+                </div>
+                {errors.date && (
+                  <small className="he-error">{errors.date}</small>
+                )}
+              </label>
+
+              <div className="he-field">
+                <span>Guests</span>
+                <SearchableSelect
+                  searchable={false}
+                  showSearchIcon={false}
+                  value={data.guests}
+                  onChange={(value) => update("guests", value)}
+                  options={guestOptions}
+                  placeholder="Select guests"
+                  ariaLabel="Guests"
+                />
+                {errors.guests && (
+                  <small className="he-error">{errors.guests}</small>
+                )}
+              </div>
+            </div>
 
             <div className="he-field">
-              <span>Guests</span>
+              <span>City</span>
+              <CitySearchSelect
+                value={data.city}
+                onChange={(value) => update("city", value)}
+                priorityCities={vendor.cities || []}
+                placeholder="Search or select city"
+                ariaLabel="City"
+              />
+              {errors.city && <small className="he-error">{errors.city}</small>}
+            </div>
+
+            <div className="he-field">
+              <span>Budget</span>
               <SearchableSelect
                 searchable={false}
                 showSearchIcon={false}
-                value={data.guests}
-                onChange={(value) => update("guests", value)}
-                options={guestOptions}
-                placeholder="Select guests"
-                ariaLabel="Guests"
+                value={data.budget}
+                onChange={(value) => update("budget", value)}
+                options={budgetOptions}
+                placeholder="Select budget"
+                ariaLabel="Budget"
               />
-              {errors.guests && (
-                <small className="he-error">{errors.guests}</small>
-              )}
             </div>
           </div>
-
-          <div className="he-field">
-            <span>City</span>
-            <CitySearchSelect
-              value={data.city}
-              onChange={(value) => update("city", value)}
-              priorityCities={vendor.cities || []}
-              placeholder="Search or select city"
-              ariaLabel="City"
-            />
-            {errors.city && <small className="he-error">{errors.city}</small>}
-          </div>
-
-          <div className="he-field">
-            <span>Budget</span>
-            <SearchableSelect
-              searchable={false}
-              showSearchIcon={false}
-              value={data.budget}
-              onChange={(value) => update("budget", value)}
-              options={budgetOptions}
-              placeholder="Select budget"
-              ariaLabel="Budget"
-            />
-          </div>
-        </div>
-
-        <div className="he-quote-step">
-          <div className="he-quote-grid">
-            <label className="he-field">
-              <span>Full name</span>
-              <input
-                type="text"
-                placeholder="Your name"
-                value={data.name}
-                onChange={(e) => update("name", e.target.value)}
-              />
-              {errors.name && <small className="he-error">{errors.name}</small>}
-            </label>
-
-            <label className="he-field">
-              <span>Mobile</span>
-              <input
-                type="tel"
-                inputMode="numeric"
-                maxLength="10"
-                placeholder="10-digit number"
-                value={data.phone}
-                onChange={(e) =>
-                  update(
-                    "phone",
-                    e.target.value.replace(/\D/g, "").slice(0, 10),
-                  )
-                }
-              />
-              {errors.phone && (
-                <small className="he-error">{errors.phone}</small>
-              )}
-            </label>
-          </div>
-
-          <label className="he-field">
-            <span>Email</span>
-            <input
-              type="email"
-              placeholder="you@example.com"
-              value={data.email}
-              onChange={(e) => update("email", e.target.value)}
-            />
-            {errors.email && <small className="he-error">{errors.email}</small>}
-          </label>
 
           <label className="he-field">
             <span>Customer requirements</span>
@@ -283,16 +292,259 @@ function QuoteForm({ vendor, onSubmit }) {
   );
 }
 
+function formatVendorPrice(price) {
+  if (price === null || price === undefined || price === "") {
+    return "Contact for price";
+  }
+
+  const numericPrice = Number(price);
+
+  if (!Number.isFinite(numericPrice)) {
+    return price;
+  }
+
+  return new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    maximumFractionDigits: 0,
+  }).format(numericPrice);
+}
+
 export default function VendorProfile() {
   const { vendorId } = useParams();
   const navigate = useNavigate();
+  const [backendVendor, setBackendVendor] = useState(null);
+  const [vendorLoading, setVendorLoading] = useState(true);
+  const [brochures, setBrochures] = useState([]);
+
+  useEffect(() => {
+    if (!vendorId) return;
+
+    let cancelled = false;
+
+    const loadBrochures = async () => {
+      try {
+        const response = await getPublicVendorBrochures(vendorId);
+
+        if (!cancelled) {
+          setBrochures(response.data || []);
+        }
+      } catch (error) {
+        console.error("Failed to load vendor brochures:", error);
+
+        if (!cancelled) {
+          setBrochures([]);
+        }
+      }
+    };
+
+    loadBrochures();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [vendorId]);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    const loadBackendVendor = async () => {
+      try {
+        setVendorLoading(true);
+
+        const response = await getPublicVendors();
+
+        if (!response?.success) {
+          throw new Error(response?.message || "Unable to load vendors.");
+        }
+
+        const vendors = response.data?.vendors || response.data || [];
+
+        const localVendor =
+          getVendorById(vendorId) || getVendorListingBySlug(vendorId);
+
+        const matchedVendor = vendors.find(
+          (item) =>
+            item.publicVendorId === vendorId ||
+            item.businessName?.toLowerCase() ===
+              localVendor?.fullName?.toLowerCase() ||
+            item.businessName?.toLowerCase() ===
+              localVendor?.businessName?.toLowerCase(),
+        );
+        if (isMounted) {
+          console.table(
+            vendors.map((item) => ({
+              mongoId: item._id,
+              publicVendorId: item.publicVendorId,
+              businessName: item.businessName,
+              categoryIds: item.categoryIds,
+            })),
+          );
+
+          console.log("Current profile slug:", vendorId);
+
+          setBackendVendor(matchedVendor || null);
+          console.log("Matched HEV-001:", matchedVendor);
+          console.log("Vendor packages:", matchedVendor?.packages);
+          console.log("Profile photo:", matchedVendor?.profilePhoto);
+          console.log("Portfolio media:", matchedVendor?.portfolioMedia);
+          console.table(
+            (matchedVendor?.portfolioMedia || []).map((item) => ({
+              publicId: item.publicId,
+              resourceType: item.resourceType,
+              type: item.type,
+              format: item.format,
+              secureUrl: item.secureUrl,
+            })),
+          );
+          console.log("Event types:", matchedVendor?.eventTypeIds);
+          console.log("Contact details:", {
+            phone: matchedVendor?.contactPhone,
+            email: matchedVendor?.contactEmail,
+            whatsapp: matchedVendor?.whatsapp,
+            website: matchedVendor?.website,
+          });
+          console.log("Experience:", matchedVendor?.experienceYears);
+          console.log("Verification:", {
+            approvalStatus: matchedVendor?.approvalStatus,
+            isActive: matchedVendor?.isActive,
+          });
+          console.log(
+            "Backend category details:",
+            JSON.stringify(matchedVendor?.categoryIds, null, 2),
+          );
+
+          console.log(
+            "Backend location details:",
+            JSON.stringify(matchedVendor?.location, null, 2),
+          );
+        }
+      } catch (error) {
+        console.error("Failed to load backend vendor:", error);
+      } finally {
+        if (isMounted) {
+          setVendorLoading(false);
+        }
+      }
+    };
+
+    loadBackendVendor();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [vendorId]);
 
   const listing = getVendorListingBySlug(vendorId);
   const profileVendor = getVendorById(vendorId);
-  const vendor = useMemo(
-    () => toVendorProfile(profileVendor || listing),
-    [profileVendor, listing],
-  );
+  const [selectedBrochure, setSelectedBrochure] = useState(null);
+  const vendor = useMemo(() => {
+    const baseVendor = profileVendor || listing || {};
+
+    if (!backendVendor) {
+      return toVendorProfile(baseVendor);
+    }
+
+    const address = backendVendor.location || {};
+
+    const portfolioMedia = (backendVendor.portfolioMedia || [])
+      .filter(
+        (item) =>
+          ["image", "video"].includes(item.resourceType) && item.secureUrl,
+      )
+      .map((item) => ({
+        url: item.secureUrl,
+        type: item.resourceType,
+      }));
+
+    const portfolioImages = portfolioMedia
+      .filter((item) => item.type === "image")
+      .map((item) => item.url);
+
+    const portfolioVideos = portfolioMedia
+      .filter((item) => item.type === "video")
+      .map((item) => item.url);
+
+    const profilePhoto = backendVendor.profilePhoto?.secureUrl || "";
+
+    const galleryImages = [...portfolioImages];
+    const eventTypes = (backendVendor.eventTypeIds || [])
+      .map((event) => event?.name)
+      .filter(Boolean);
+
+    const selectedServices = (backendVendor.selectedVendorServiceIds || []).map(
+      (service) => {
+        if (typeof service === "string") {
+          return service;
+        }
+
+        return service?.name || "";
+      },
+    );
+
+    const uniqueServices = [
+      ...new Map(
+        selectedServices
+          .filter(Boolean)
+          .map((service) => [service.trim().toLowerCase(), service.trim()]),
+      ).values(),
+    ];
+
+    const backendProfile = {
+      ...baseVendor,
+
+      id: backendVendor.publicVendorId,
+      fullName: backendVendor.businessName,
+      businessName: backendVendor.businessName,
+
+      description: backendVendor.description || "",
+      about: backendVendor.description || "",
+
+      category: backendVendor.categoryIds?.[0]?.name || "",
+      filterCategory: backendVendor.categoryIds?.[0]?.name || "",
+      services: uniqueServices,
+
+      location: address.city || "",
+      city: address.city || "",
+      fullAddress: [
+        address.address,
+        address.city,
+        address.state,
+        address.country,
+      ]
+        .filter(Boolean)
+        .join(", "),
+
+      cities: backendVendor.serviceAreas || [],
+      primaryMarket: (backendVendor.serviceAreas || []).join(", "),
+
+      startingPrice: backendVendor.startingPrice ?? null,
+
+      profilePhoto,
+      portfolioImage: galleryImages[0] || "",
+      gallery: galleryImages,
+      portfolioVideos,
+
+      eventTypes,
+
+      packages: backendVendor.packages || [],
+
+      contactPhone: backendVendor.contactPhone || "",
+      contactEmail: backendVendor.contactEmail || "",
+      whatsapp: backendVendor.whatsapp || "",
+      website: backendVendor.website || "",
+      instagram: backendVendor.instagram || "",
+      facebook: backendVendor.facebook || "",
+
+      experienceYears: backendVendor.experienceYears || "",
+      district: backendVendor.district || "",
+      pincode: backendVendor.pincode || "",
+      currency: backendVendor.currency || "INR",
+      brochures: backendVendor.brochures || [],
+    };
+
+    return toVendorProfile(backendProfile);
+  }, [profileVendor, listing, backendVendor]);
 
   const [activeTab, setActiveTab] = useState("Overview");
   const [activeImage, setActiveImage] = useState(0);
@@ -309,27 +561,107 @@ export default function VendorProfile() {
   const gallery = useMemo(() => {
     if (!vendor) return [];
 
-    const images = [vendor.portfolioImage, ...(vendor.gallery || [])];
+    const images = [vendor.portfolioImage, ...(vendor.gallery || [])]
+      .filter(Boolean)
+      .map((url) => ({
+        url,
+        type: "image",
+      }));
 
-    return [...new Set(images.filter(Boolean))];
+    const videos = (vendor.portfolioVideos || [])
+      .filter(Boolean)
+      .map((url) => ({
+        url,
+        type: "video",
+      }));
+
+    return [
+      ...new Map(
+        [...images, ...videos].map((item) => [
+          `${item.type}-${item.url}`,
+          item,
+        ]),
+      ).values(),
+    ];
   }, [vendor]);
+
+  const allMedia = useMemo(() => {
+    const galleryItems = gallery.map((item) => ({
+      ...item,
+      type: item.type === "image" ? "photo" : item.type,
+    }));
+
+    const brochureItems = brochures
+      .map((item, index) => {
+        const url =
+          typeof item === "string"
+            ? item
+            : item?.secureUrl ||
+              item?.url ||
+              item?.fileUrl ||
+              item?.downloadUrl;
+
+        if (!url) return null;
+
+        return {
+          type: "brochure",
+          url,
+          name:
+            typeof item === "string"
+              ? `Brochure ${index + 1}`
+              : item?.title ||
+                item?.originalName ||
+                item?.name ||
+                `Brochure ${index + 1}`,
+          originalName:
+            typeof item === "string"
+              ? item.split("/").pop()
+              : item?.originalName || item?.name || "Brochure.pdf",
+          size: typeof item === "object" ? item?.size : null,
+          id: item?._id || `brochure-${index}`,
+        };
+      })
+      .filter(Boolean);
+
+    return [...galleryItems, ...brochureItems];
+  }, [gallery, brochures]);
 
   const mediaTabs = useMemo(
     () => [
-      { key: "All media", icon: Images, count: gallery.length },
-      { key: "Photos", icon: Camera, count: gallery.length },
-      { key: "Videos", icon: Video, count: 0 },
+      { key: "All media", icon: Images, count: allMedia.length },
+      {
+        key: "Photos",
+        icon: Camera,
+        count: gallery.filter((item) => item.type === "image").length,
+      },
+      {
+        key: "Videos",
+        icon: Video,
+        count: gallery.filter((item) => item.type === "video").length,
+      },
       { key: "Documents", icon: FileText, count: 0 },
-      { key: "Brochures", icon: BookOpen, count: 0 },
+      { key: "Brochures", icon: BookOpen, count: brochures.length },
     ],
-    [gallery.length],
+    [allMedia.length, gallery, brochures.length],
   );
 
-  const visibleMedia = useMemo(
-    () =>
-      mediaFilter === "All media" || mediaFilter === "Photos" ? gallery : [],
-    [mediaFilter, gallery],
-  );
+  const visibleMedia = useMemo(() => {
+    if (mediaFilter === "All media") return allMedia;
+
+    if (mediaFilter === "Photos") {
+      return allMedia.filter((item) => item.type === "photo");
+    }
+
+    if (mediaFilter === "Videos") {
+      return allMedia.filter((item) => item.type === "video");
+    }
+
+    if (mediaFilter === "Brochures") {
+      return allMedia.filter((item) => item.type === "brochure");
+    }
+
+    return [];
+  }, [mediaFilter, allMedia]);
 
   const similarVendors = useMemo(() => {
     if (!vendor) return [];
@@ -454,7 +786,19 @@ export default function VendorProfile() {
     window.location.href = "tel:+917448181396";
   };
 
-  if (!vendor) {
+  if (!vendor && !backendVendor && vendorLoading) {
+    return (
+      <>
+        <Navbar />
+        <div className="he-not-found">
+          <h1>Loading vendor...</h1>
+        </div>
+        <Footer />
+      </>
+    );
+  }
+
+  if (!vendor && !backendVendor) {
     return (
       <>
         <Navbar />
@@ -489,13 +833,22 @@ export default function VendorProfile() {
           {/* LEFT - IMAGE GALLERY */}
           <div className="he-gallery-area">
             <div className="he-main-gallery">
-              <img
-                src={gallery[activeImage]}
-                alt={vendor.imageAlt}
-                onError={(e) => {
-                  e.currentTarget.src = "/preview.png";
-                }}
-              />
+              {gallery[activeImage]?.type === "video" ? (
+                <video
+                  src={gallery[activeImage].url}
+                  controls
+                  playsInline
+                  className="he-main-gallery-video"
+                />
+              ) : (
+                <img
+                  src={gallery[activeImage]?.url || "/preview.png"}
+                  alt={vendor.imageAlt}
+                  onError={(e) => {
+                    e.currentTarget.src = "/preview.png";
+                  }}
+                />
+              )}
 
               <div className="he-verified-badge">
                 <BadgeCheck size={17} />
@@ -530,21 +883,30 @@ export default function VendorProfile() {
             </div>
 
             <div className="he-thumbnail-row">
-              {gallery.map((image, index) => (
+              {gallery.map((media, index) => (
                 <button
-                  key={image}
+                  key={`${media.type}-${media.url}`}
                   className={`he-thumbnail ${
                     activeImage === index ? "active" : ""
                   }`}
                   onClick={() => setActiveImage(index)}
                 >
-                  <img
-                    src={image}
-                    alt={`${vendor.fullName} ${index + 1}`}
-                    onError={(e) => {
-                      e.currentTarget.src = "/preview.png";
-                    }}
-                  />
+                  {media.type === "video" ? (
+                    <video
+                      src={media.url}
+                      preload="metadata"
+                      muted
+                      playsInline
+                    />
+                  ) : (
+                    <img
+                      src={media.url}
+                      alt={`${vendor.fullName} ${index + 1}`}
+                      onError={(e) => {
+                        e.currentTarget.src = "/preview.png";
+                      }}
+                    />
+                  )}
                 </button>
               ))}
 
@@ -590,7 +952,11 @@ export default function VendorProfile() {
                 <span>Starting price</span>
 
                 <div className="he-summary-price-value">
-                  <strong>{vendor.priceFrom || vendor.startingPrice}</strong>
+                  <strong>
+                    {formatVendorPrice(
+                      vendor.startingPrice ?? vendor.priceFrom,
+                    )}
+                  </strong>
                 </div>
 
                 <small>Serving {vendor.primaryMarket}</small>
@@ -601,9 +967,16 @@ export default function VendorProfile() {
               <span className="he-summary-label">Specialises in</span>
 
               <div className="he-summary-chips">
-                {vendor.services.slice(0, 3).map((service) => (
-                  <span key={service}>{service}</span>
-                ))}
+                {vendor.services.slice(0, 3).map((service, index) => {
+                  const serviceName =
+                    typeof service === "string"
+                      ? service
+                      : service?.name || "Service";
+
+                  return (
+                    <span key={`${serviceName}-${index}`}>{serviceName}</span>
+                  );
+                })}
               </div>
             </div>
 
@@ -789,7 +1162,7 @@ export default function VendorProfile() {
                       <Sparkles size={18} />
                     </div>
 
-                    <strong>{vendor.startingPrice}</strong>
+                    <strong>{formatVendorPrice(vendor.startingPrice)}</strong>
 
                     <p>
                       Final quote depends on your date, guest count and chosen
@@ -810,14 +1183,21 @@ export default function VendorProfile() {
                     </div>
 
                     <ul>
-                      {vendor.services.slice(0, 4).map((service) => (
-                        <li key={service}>
-                          <span>
-                            <Check size={13} />
-                          </span>
-                          {service}
-                        </li>
-                      ))}
+                      {vendor.services.slice(0, 4).map((service, index) => {
+                        const serviceName =
+                          typeof service === "string"
+                            ? service
+                            : service?.name || "Service";
+
+                        return (
+                          <li key={`${serviceName}-${index}`}>
+                            <span>
+                              <Check size={13} />
+                            </span>
+                            {serviceName}
+                          </li>
+                        );
+                      })}
                     </ul>
                   </article>
 
@@ -830,23 +1210,38 @@ export default function VendorProfile() {
                     </div>
 
                     <div className="he-work-strip">
-                      {gallery.slice(0, 4).map((image, index) => (
+                      {gallery.slice(0, 4).map((media, index) => (
                         <button
-                          key={image}
+                          key={`${media.type}-${media.url}`}
+                          type="button"
                           onClick={() => {
                             setActiveImage(index);
                             setLightbox(true);
                           }}
                         >
-                          <img
-                            src={image}
-                            alt={`${vendor.fullName} portfolio`}
-                            onError={(e) => {
-                              e.currentTarget.src = "/preview.png";
-                            }}
-                          />
+                          {media.type === "video" ? (
+                            <video
+                              src={media.url}
+                              muted
+                              playsInline
+                              preload="metadata"
+                            />
+                          ) : (
+                            <img
+                              src={media.url}
+                              alt={`${vendor.fullName} portfolio`}
+                              onError={(e) => {
+                                e.currentTarget.src = "/preview.png";
+                              }}
+                            />
+                          )}
+
                           <span>
-                            <Camera size={15} />
+                            {media.type === "video" ? (
+                              <Video size={15} />
+                            ) : (
+                              <Camera size={15} />
+                            )}
                             View
                           </span>
                         </button>
@@ -874,22 +1269,24 @@ export default function VendorProfile() {
                     {vendor.packages?.length || 0} packages
                   </span>
                 </div>
-
                 <div className="he-package-list">
-                  {(vendor.packages || []).map((pkg) => (
-                    <article className="he-package-card" key={pkg.name}>
+                  {(vendor.packages || []).map((pkg, index) => (
+                    <article
+                      className="he-package-card"
+                      key={pkg.id || `${pkg.name}-${index}`}
+                    >
                       <div className="he-package-head">
                         <h3>{pkg.name}</h3>
 
                         <strong className="he-package-price">
-                          {pkg.price}
+                          {formatVendorPrice(pkg.price)}
                         </strong>
                       </div>
 
                       {pkg.inclusions?.length > 0 && (
                         <ul className="he-package-inclusions">
-                          {pkg.inclusions.map((item) => (
-                            <li key={item}>
+                          {pkg.inclusions.map((item, itemIndex) => (
+                            <li key={`${pkg.name}-inclusion-${itemIndex}`}>
                               <Check size={14} />
                               <span>{item}</span>
                             </li>
@@ -944,8 +1341,7 @@ export default function VendorProfile() {
                   <div>
                     <h2>Gallery</h2>
                   </div>
-
-                  <span className="he-count-pill">{gallery.length} media</span>
+                  <span className="he-count-pill">{allMedia.length} media</span>
                 </div>
 
                 <div className="he-media-tabs" role="tablist">
@@ -971,28 +1367,98 @@ export default function VendorProfile() {
 
                 {visibleMedia.length > 0 ? (
                   <div className="he-photo-mosaic">
-                    {visibleMedia.map((image, index) => (
-                      <button
-                        key={image}
-                        className="he-photo-tile"
-                        onClick={() => {
-                          setActiveImage(index);
-                          setLightbox(true);
-                        }}
+                    {visibleMedia.map((media, index) => (
+                      <div
+                        key={`${media.type}-${media.url}`}
+                        className={
+                          media.type === "brochure"
+                            ? "he-brochure-tile"
+                            : "he-photo-tile"
+                        }
                       >
-                        <img
-                          src={image}
-                          alt={`${vendor.fullName} gallery ${index + 1}`}
-                          onError={(e) => {
-                            e.currentTarget.src = "/preview.png";
-                          }}
-                        />
+                        {media.type === "brochure" ? (
+                          <article className="he-public-brochure-card">
+                            <div className="he-public-brochure-icon">
+                              <FileText size={23} />
+                            </div>
 
-                        <span className="he-photo-overlay">
-                          <Camera size={16} />
-                          View photo
-                        </span>
-                      </button>
+                            <div className="he-public-brochure-info">
+                              <h3>{media.name}</h3>
+
+                              <p>
+                                {media.originalName}
+                                {media.size
+                                  ? ` · ${(media.size / (1024 * 1024)).toFixed(1)} MB`
+                                  : ""}
+                              </p>
+                            </div>
+
+                            <div className="he-public-brochure-actions">
+                              <button
+                                type="button"
+                                className="he-public-brochure-view"
+                                onClick={() =>
+                                  window.open(
+                                    media.url,
+                                    "_blank",
+                                    "noopener,noreferrer",
+                                  )
+                                }
+                              >
+                                <Eye size={17} />
+                                View
+                              </button>
+
+                              <a
+                                href={media.url}
+                                download={media.originalName || "Brochure.pdf"}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="he-public-brochure-download"
+                              >
+                                <Download size={17} />
+                                Download
+                              </a>
+                            </div>
+                          </article>
+                        ) : media.type === "video" ? (
+                          <video
+                            src={media.url}
+                            controls
+                            preload="metadata"
+                            playsInline
+                            className="he-gallery-video"
+                          />
+                        ) : (
+                          <button
+                            type="button"
+                            className="he-photo-button"
+                            onClick={() => {
+                              const imageIndex = gallery.findIndex(
+                                (item) => item.url === media.url,
+                              );
+
+                              if (imageIndex !== -1) {
+                                setActiveImage(imageIndex);
+                                setLightbox(true);
+                              }
+                            }}
+                          >
+                            <img
+                              src={media.url}
+                              alt={`${vendor.fullName} gallery ${index + 1}`}
+                              onError={(e) => {
+                                e.currentTarget.src = "/preview.png";
+                              }}
+                            />
+
+                            <span className="he-photo-overlay">
+                              <Camera size={16} />
+                              View photo
+                            </span>
+                          </button>
+                        )}
+                      </div>
                     ))}
                   </div>
                 ) : (
@@ -1154,7 +1620,7 @@ export default function VendorProfile() {
           <button
             className="he-lightbox-close"
             onClick={() => setLightbox(false)}
-            aria-label="Close image"
+            aria-label="Close media"
           >
             <X />
           </button>
@@ -1163,30 +1629,43 @@ export default function VendorProfile() {
             className="he-lightbox-prev"
             onClick={(e) => {
               e.stopPropagation();
-
               setActiveImage(
                 (activeImage - 1 + gallery.length) % gallery.length,
               );
             }}
-            aria-label="Previous photo"
+            aria-label="Previous media"
           >
             <ChevronLeft />
           </button>
 
-          <img
-            src={gallery[activeImage]}
-            alt={vendor.fullName}
-            onClick={(e) => e.stopPropagation()}
-          />
+          {gallery[activeImage].type === "video" ? (
+            <video
+              src={gallery[activeImage].url}
+              controls
+              autoPlay
+              playsInline
+              className="he-lightbox-media"
+              onClick={(e) => e.stopPropagation()}
+            />
+          ) : (
+            <img
+              src={gallery[activeImage].url}
+              alt={vendor.fullName}
+              className="he-lightbox-media"
+              onClick={(e) => e.stopPropagation()}
+              onError={(e) => {
+                e.currentTarget.src = "/preview.png";
+              }}
+            />
+          )}
 
           <button
             className="he-lightbox-next"
             onClick={(e) => {
               e.stopPropagation();
-
               setActiveImage((activeImage + 1) % gallery.length);
             }}
-            aria-label="Next photo"
+            aria-label="Next media"
           >
             <ChevronRight />
           </button>
