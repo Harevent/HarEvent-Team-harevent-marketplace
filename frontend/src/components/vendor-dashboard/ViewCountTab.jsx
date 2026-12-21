@@ -340,7 +340,6 @@ export default function ViewCountTab() {
                           <p className="mt-0.5 truncate text-[13px] text-[#415A77]">
                             {viewer.email || "Email unavailable"} ·{" "}
                             {formatPhone(viewer.phone)} ·{" "}
-                            {viewer.city || "City unavailable"}
                           </p>
                         </div>
 
