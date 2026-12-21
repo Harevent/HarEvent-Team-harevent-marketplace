@@ -21,6 +21,7 @@ import {
   MessageCircle,
   Phone,
   Share2,
+  Send,
   ShieldCheck,
   Sparkles,
   Star,
@@ -34,6 +35,7 @@ import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
 import SearchableSelect from "../components/SearchableSelect";
 import CitySearchSelect from "../components/CitySearchSelect";
+import { FaInstagram, FaLinkedinIn } from "react-icons/fa";
 import { getVendorById } from "../data/vendors";
 import {
   getPublicVendors,
@@ -51,9 +53,12 @@ function toVendorProfile(listing) {
   return {
     ...listing,
     fullName: listing.fullName || listing.businessName,
-    startingPrice:
-      listing.startingPrice ||
-      [listing.priceFrom, listing.priceNote].filter(Boolean).join(" "),
+    startingPrice: [
+      listing.priceFrom,
+      listing.priceNote !== "sample rate" ? listing.priceNote : null,
+    ]
+      .filter(Boolean)
+      .join(" "),
     rating: listing.rating ?? "New",
     reviewCount: listing.reviewCount ?? 0,
     primaryMarket:
@@ -76,7 +81,7 @@ const tabs = [
 
 const verificationItems = ["Business", "Contact", "Photos", "Pricing"];
 
-function QuoteForm({ vendor, onSubmit, onSuccess }) {
+function QuoteForm({ vendor, onSubmit, onSuccess, initialDate }) {
   const [customerDetails, setCustomerDetails] = useState({
     fullName: "",
     email: "",
@@ -118,12 +123,15 @@ function QuoteForm({ vendor, onSubmit, onSuccess }) {
     name: "",
     email: "",
     phone: "",
-    date: "",
+    date: initialDate || "",
     city: "",
     guests: "",
     budget: "",
     requirements: "",
   });
+  useEffect(() => {
+    setData((old) => ({ ...old, date: initialDate || "" }));
+  }, [initialDate]);
 
   const [errors, setErrors] = useState({});
 
@@ -191,22 +199,15 @@ function QuoteForm({ vendor, onSubmit, onSuccess }) {
 
   return (
     <form className="he-quote-card" onSubmit={submit} noValidate>
-      <div className="he-quote-intro">
-        <span className="he-quote-badge">
-          <Sparkles size={13} />
-          Free enquiry
-        </span>
-
-        <h2 className="he-quote-title">{vendor.fullName}</h2>
-
-        <p>Share a few details to get a tailored quote for your event.</p>
+      <div className="he-quote-head">
+        <h2 className="he-quote-title">Enquiry Form</h2>
       </div>
 
       <div className="he-quote-body">
         <div className="he-quote-step">
           <div className="he-quote-grid">
             <label className="he-field">
-              <span>Full name</span>
+              <span>Full Name</span>
               <input
                 type="text"
                 value={
@@ -242,7 +243,7 @@ function QuoteForm({ vendor, onSubmit, onSuccess }) {
 
           <div className="he-quote-grid">
             <label className="he-field">
-              <span>Event date</span>
+              <span>Event Date</span>
               <div className="he-input-icon">
                 <CalendarDays size={15} />
                 <input
@@ -256,7 +257,7 @@ function QuoteForm({ vendor, onSubmit, onSuccess }) {
             </label>
 
             <label className="he-field">
-              <span>Number of guests</span>
+              <span>Number of Guests</span>
               <input
                 type="number"
                 min="1"
@@ -299,7 +300,7 @@ function QuoteForm({ vendor, onSubmit, onSuccess }) {
           </label>
 
           <label className="he-field">
-            <span>Customer requirements</span>
+            <span>Customer Requirements</span>
             <textarea
               rows={3}
               maxLength={5000}
@@ -311,14 +312,9 @@ function QuoteForm({ vendor, onSubmit, onSuccess }) {
         </div>
 
         <button className="he-quote-submit" type="submit">
-          <span>Send enquiry</span>
-          <ArrowRight size={17} />
+          <Send size={15} />
+          <span>Submit Inquiry</span>
         </button>
-
-        <p className="he-secure-note">
-          <ShieldCheck size={13} />
-          Shared only with this vendor. No spam.
-        </p>
       </div>
     </form>
   );
@@ -340,6 +336,152 @@ function formatVendorPrice(price) {
     currency: "INR",
     maximumFractionDigits: 0,
   }).format(numericPrice);
+}
+
+function AvailabilityCalendar({ open, onClose, onSelect, selectedDate }) {
+  const [viewMonth, setViewMonth] = useState(new Date());
+
+  const year = viewMonth.getFullYear();
+  const monthIndex = viewMonth.getMonth();
+  const firstDay = new Date(year, monthIndex, 1).getDay();
+  const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  const minDate = new Date();
+  minDate.setHours(0, 0, 0, 0);
+
+  const monthLabel = viewMonth.toLocaleDateString("en-IN", {
+    month: "long",
+    year: "numeric",
+  });
+
+  const goPrev = () =>
+    setViewMonth((v) => new Date(v.getFullYear(), v.getMonth() - 1, 1));
+  const goNext = () =>
+    setViewMonth((v) => new Date(v.getFullYear(), v.getMonth() + 1, 1));
+
+  const isDisabled = (d) => {
+    const date = new Date(year, monthIndex, d);
+    date.setHours(0, 0, 0, 0);
+    return date < minDate;
+  };
+
+  const isSelected = (d) => {
+    if (!selectedDate) return false;
+    const date = new Date(year, monthIndex, d);
+    date.setHours(0, 0, 0, 0);
+    return date.toISOString().slice(0, 10) === selectedDate;
+  };
+
+  const isToday = (d) => {
+    const date = new Date(year, monthIndex, d);
+    date.setHours(0, 0, 0, 0);
+    return date.getTime() === today.getTime();
+  };
+
+  const handleDay = (d) => {
+    if (isDisabled(d)) return;
+    const date = new Date(year, monthIndex, d);
+    onSelect(date.toISOString().slice(0, 10));
+  };
+  return (
+    <div
+      className="he-calendar-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Check availability"
+    >
+      <div className="he-calendar-backdrop" onClick={onClose} />
+      <section
+        className="he-calendar-card"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <button
+          type="button"
+          className="he-calendar-close"
+          onClick={onClose}
+          aria-label="Close calendar"
+        >
+          <X size={18} />
+        </button>
+
+        <div className="he-calendar-head">
+          <h2 className="he-calendar-title">Check availability</h2>
+          <p className="he-calendar-sub">
+            Pick your event date. We will use it in your enquiry to this vendor.
+          </p>
+        </div>
+
+        <div className="he-calendar-nav">
+          <button
+            type="button"
+            className="he-calendar-nav-btn"
+            onClick={goPrev}
+            aria-label="Previous month"
+          >
+            <ChevronLeft size={16} />
+          </button>
+          <span className="he-calendar-month">{monthLabel}</span>
+          <button
+            type="button"
+            className="he-calendar-nav-btn"
+            onClick={goNext}
+            aria-label="Next month"
+          >
+            <ChevronRight size={16} />
+          </button>
+        </div>
+
+        <div className="he-calendar-week">
+          {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
+            <div key={d} className="he-calendar-weekday">
+              {d}
+            </div>
+          ))}
+        </div>
+
+        <div className="he-calendar-grid">
+          {[...Array(firstDay)].map((_, i) => (
+            <div key={`pad-${i}`} className="he-calendar-day pad" />
+          ))}
+
+          {[...Array(daysInMonth)].map((_, i) => {
+            const d = i + 1;
+            return (
+              <button
+                key={d}
+                type="button"
+                className={`he-calendar-day ${
+                  isDisabled(d) ? "disabled" : ""
+                } ${isSelected(d) ? "selected" : ""} ${
+                  isToday(d) ? "today" : ""
+                }`}
+                onClick={() => handleDay(d)}
+                disabled={isDisabled(d)}
+              >
+                {d}
+              </button>
+            );
+          })}
+
+          {[...Array(Math.max(0, 42 - firstDay - daysInMonth))].map((_, i) => (
+            <div key={`pad2-${i}`} className="he-calendar-day pad" />
+          ))}
+        </div>
+
+        <button
+          type="button"
+          className="he-calendar-done"
+          onClick={() => onClose()}
+          disabled={!selectedDate}
+        >
+          Done{selectedDate ? ` — ${selectedDate}` : ""}
+        </button>
+      </section>
+    </div>
+  );
 }
 
 export default function VendorProfile() {
@@ -580,6 +722,22 @@ export default function VendorProfile() {
   const [mediaFilter, setMediaFilter] = useState("All media");
   const [notice, setNotice] = useState("");
   const [lightbox, setLightbox] = useState(false);
+  const [calendarOpen, setCalendarOpen] = useState(false);
+  const [selectedDate, setSelectedDate] = useState("");
+  const [isSaved, setIsSaved] = useState(false);
+
+  useEffect(() => {
+    if (!vendor?.id) return;
+
+    try {
+      const savedVendorIds = JSON.parse(
+        window.localStorage.getItem("harevent-saved-vendors") || "[]",
+      );
+      setIsSaved(savedVendorIds.includes(String(vendor.id)));
+    } catch {
+      setIsSaved(false);
+    }
+  }, [vendor?.id]);
 
   useEffect(() => {
     if (vendor) {
@@ -780,6 +938,35 @@ export default function VendorProfile() {
       showNotice(
         "Could not copy the profile link. Please copy it from the address bar.",
       );
+    }
+  };
+  const handleToggleSaveVendor = () => {
+    if (!vendor?.id) return;
+
+    const vendorIdValue = String(vendor.id);
+
+    try {
+      const savedVendorIds = JSON.parse(
+        window.localStorage.getItem("harevent-saved-vendors") || "[]",
+      );
+      const savedSet = new Set(savedVendorIds.map(String));
+      const willSave = !savedSet.has(vendorIdValue);
+
+      if (willSave) {
+        savedSet.add(vendorIdValue);
+        showNotice("Vendor saved to your favourites.");
+      } else {
+        savedSet.delete(vendorIdValue);
+        showNotice("Vendor removed from your favourites.");
+      }
+
+      window.localStorage.setItem(
+        "harevent-saved-vendors",
+        JSON.stringify([...savedSet]),
+      );
+      setIsSaved(willSave);
+    } catch {
+      showNotice("Could not update your saved vendors.");
     }
   };
 
@@ -1008,13 +1195,46 @@ export default function VendorProfile() {
           {/* RIGHT - VENDOR SUMMARY */}
           <div className="he-vendor-summary">
             <div className="he-summary-title">
-              <h1 title={vendor.fullName}>{vendor.fullName}</h1>
-
+              <h1 className="he-heading-playfair" title={vendor.fullName}>
+                {vendor.fullName}
+              </h1>
               <div className="he-summary-address">
-                <span className="he-summary-location">
-                  <MapPin size={14} />
-                  {vendor.location}
-                </span>
+                <div className="he-summary-location-row">
+                  <span className="he-summary-location">
+                    <MapPin size={14} />
+                    {vendor.location}
+                  </span>
+
+                  <div
+                    className="he-summary-toolbar"
+                    aria-label="Profile actions"
+                  >
+                    <button
+                      type="button"
+                      className="he-quick-icon he-toolbar-icon"
+                      onClick={handleShareProfile}
+                      aria-label="Share profile"
+                      title="Share profile"
+                    >
+                      <Share2 size={17} />
+                    </button>
+
+                    <button
+                      type="button"
+                      className={`he-quick-icon he-quick-save${isSaved ? " is-saved" : ""}`}
+                      onClick={handleToggleSaveVendor}
+                      aria-label={
+                        isSaved ? "Remove saved vendor" : "Save vendor"
+                      }
+                      title={isSaved ? "Remove saved vendor" : "Save vendor"}
+                    >
+                      <Bookmark
+                        size={17}
+                        fill={isSaved ? "currentColor" : "none"}
+                      />
+                    </button>
+                  </div>
+                </div>
 
                 {vendor.rating !== "New" && vendor.reviewCount > 0 && (
                   <span className="he-summary-rating">
@@ -1069,7 +1289,10 @@ export default function VendorProfile() {
               <button
                 type="button"
                 className="he-primary-action"
-                onClick={scrollToQuote}
+                onClick={() => {
+                  setCalendarOpen(true);
+                  setSelectedDate("");
+                }}
               >
                 <CalendarDays size={17} />
                 Check availability
@@ -1078,26 +1301,21 @@ export default function VendorProfile() {
               <button
                 type="button"
                 className="he-secondary-action"
-                onClick={() => requireLogin("Hiring this vendor")}
+                onClick={() => {
+                  scrollToQuote();
+                  showNotice(
+                    "Fill the enquiry form to send this vendor a hiring enquiry.",
+                  );
+                }}
               >
-                Hire vendor
+                Send Enquiry
               </button>
             </div>
 
             <div className="he-summary-quick">
               <button
                 type="button"
-                className="he-quick-icon"
-                onClick={handleShareProfile}
-                aria-label="Share profile"
-                title="Share profile"
-              >
-                <Share2 size={17} />
-              </button>
-
-              <button
-                type="button"
-                className="he-quick-icon"
+                className="he-quick-icon he-quick-call"
                 onClick={handleCall}
                 aria-label="Call vendor"
                 title="Call vendor"
@@ -1107,17 +1325,7 @@ export default function VendorProfile() {
 
               <button
                 type="button"
-                className="he-quick-icon"
-                onClick={() => requireLogin("Saving this vendor")}
-                aria-label="Save vendor"
-                title="Save vendor"
-              >
-                <Bookmark size={17} />
-              </button>
-
-              <button
-                type="button"
-                className="he-quick-icon"
+                className="he-quick-icon he-quick-whatsapp"
                 onClick={() =>
                   window.open(
                     "https://wa.me/917448181396",
@@ -1133,20 +1341,40 @@ export default function VendorProfile() {
 
               <button
                 type="button"
-                className="he-quick-icon"
+                className="he-quick-icon he-quick-instagram"
                 onClick={() =>
-                  window.open(
-                    `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-                      vendor.fullAddress || vendor.location,
-                    )}`,
-                    "_blank",
-                    "noopener,noreferrer",
-                  )
+                  vendor.instagram
+                    ? window.open(
+                        `https://www.instagram.com/${String(
+                          vendor.instagram,
+                        ).replace(/^@/, "")}`,
+                        "_blank",
+                        "noopener,noreferrer",
+                      )
+                    : null
                 }
-                aria-label="Get directions"
-                title="Get directions"
+                aria-label="Instagram"
+                title="Instagram"
               >
-                <MapPin size={17} />
+                <FaInstagram size={17} />
+              </button>
+
+              <button
+                type="button"
+                className="he-quick-icon he-quick-linkedin"
+                onClick={() =>
+                  vendor.linkedin
+                    ? window.open(
+                        vendor.linkedin,
+                        "_blank",
+                        "noopener,noreferrer",
+                      )
+                    : null
+                }
+                aria-label="LinkedIn"
+                title="LinkedIn"
+              >
+                <FaLinkedinIn size={17} />
               </button>
             </div>
 
@@ -1192,16 +1420,17 @@ export default function VendorProfile() {
                   <div className="he-overview-copy">
                     <span className="he-eyebrow">The vendor</span>
 
-                    <h2>Meet {vendor.fullName}</h2>
+                    <h2 className="he-heading-playfair">
+                      Meet {vendor.fullName}
+                    </h2>
 
                     <p className="he-overview-lead">{vendor.about}</p>
 
                     <p className="he-overview-secondary">
-                      Based in {vendor.location}, the vendor brings a personal,
-                      detail-led approach to every celebration
+                      A personal, detail-led approach to every celebration
                       {hasDistinctMarket
-                        ? ` and regularly works across ${vendor.primaryMarket}.`
-                        : ` and works across nearby destinations.`}
+                        ? `, with regular work across ${vendor.primaryMarket}.`
+                        : `, with work across nearby destinations.`}
                     </p>
 
                     <div className="he-overview-tags">
@@ -1233,7 +1462,7 @@ export default function VendorProfile() {
                       {verificationItems.map((item) => (
                         <li key={item}>
                           <Check size={14} />
-                          {item} verified
+                          {item}
                         </li>
                       ))}
                     </ul>
@@ -1242,10 +1471,7 @@ export default function VendorProfile() {
 
                 <div className="he-overview-bento">
                   <article className="he-price-spotlight">
-                    <div className="he-price-spotlight-head">
-                      <span>Starting price</span>
-                      <Sparkles size={18} />
-                    </div>
+                    <span>Starting price</span>
 
                     <strong>{formatVendorPrice(vendor.startingPrice)}</strong>
 
@@ -1343,7 +1569,6 @@ export default function VendorProfile() {
                 <div className="he-section-heading">
                   <div>
                     <span className="he-eyebrow">Packages</span>
-                    <h2>Pricing & packages</h2>
                     <p>
                       Choose a package below or request a custom quote for your
                       event.
@@ -1396,7 +1621,6 @@ export default function VendorProfile() {
                 <div className="he-section-heading">
                   <div>
                     <span className="he-eyebrow">What's included</span>
-                    <h2>Services & facilities</h2>
                     <p>Everything you can book with this vendor.</p>
                   </div>
 
@@ -1422,13 +1646,6 @@ export default function VendorProfile() {
             {/* GALLERY */}
             {activeTab === "Gallery" && (
               <section className="he-section-card he-gallery-tab">
-                <div className="he-section-heading">
-                  <div>
-                    <h2>Gallery</h2>
-                  </div>
-                  <span className="he-count-pill">{allMedia.length} media</span>
-                </div>
-
                 <div className="he-media-tabs" role="tablist">
                   {mediaTabs.map((item) => {
                     const Icon = item.icon;
@@ -1582,7 +1799,11 @@ export default function VendorProfile() {
           ========================================= */}
           <aside className="he-sidebar">
             <div id="quote-section">
-              <QuoteForm vendor={vendor} onSubmit={handleQuoteSubmit} />
+              <QuoteForm
+                vendor={vendor}
+                onSubmit={handleQuoteSubmit}
+                initialDate={selectedDate}
+              />
             </div>
 
             {/* Similar Vendors */}
@@ -1608,19 +1829,27 @@ export default function VendorProfile() {
 
                       <div>
                         <strong>{item.fullName}</strong>
-                        <span>{item.startingPrice}</span>
-                        <small>
-                          {Number(item.rating)
-                            ? `★ ${item.rating}`
-                            : "New vendor"}
-                        </small>
+
+                        <div className="he-similar-meta">
+                          <span className="he-similar-price">
+                            {item.startingPrice}
+                          </span>
+
+                          {Number(item.rating) ? (
+                            <span className="he-similar-rate">
+                              <Star size={11} fill="currentColor" />
+                              {item.rating}
+                            </span>
+                          ) : (
+                            <span className="he-similar-rate is-new">New</span>
+                          )}
+                        </div>
                       </div>
                     </button>
                   ))}
                 </div>
               </div>
             )}
-
             {/* Contact */}
             <div className="he-contact-card">
               <div>
@@ -1629,7 +1858,7 @@ export default function VendorProfile() {
 
               <h3>Need help?</h3>
 
-              <p>Need help choosing the right vendor for your event?</p>
+              <p>Talk to our event experts for free guidance.</p>
 
               <button onClick={handleCall}>
                 <Phone size={15} />
@@ -1789,6 +2018,21 @@ export default function VendorProfile() {
             <X size={15} />
           </button>
         </div>
+      )}
+      {calendarOpen && (
+        <AvailabilityCalendar
+          open={calendarOpen}
+          selectedDate={selectedDate}
+          onClose={() => setCalendarOpen(false)}
+          onSelect={(date) => {
+            setSelectedDate(date);
+            setCalendarOpen(false);
+            document.getElementById("quote-section")?.scrollIntoView({
+              behavior: "smooth",
+              block: "start",
+            });
+          }}
+        />
       )}
     </div>
   );

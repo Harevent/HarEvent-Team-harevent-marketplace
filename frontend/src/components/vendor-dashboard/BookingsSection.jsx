@@ -1,4 +1,5 @@
 import { History } from "lucide-react";
+import { useMemo, useState } from "react";
 import { useVendorDashboard } from "./VendorDashboardContext";
 
 // Calendar availability states map to the same status terms used in Booking
@@ -10,6 +11,8 @@ const CALENDAR_STATE_LABELS = {
 };
 
 export default function BookingsSection() {
+  const [historyFilter, setHistoryFilter] = useState("All");
+  const [recentEventKey, setRecentEventKey] = useState("");
   const {
     BOOKING_HISTORY_BADGE,
     CalendarIcon,
@@ -34,6 +37,111 @@ export default function BookingsSection() {
     setBookingHistoryRange,
     upcomingThreeMonthEvents,
   } = useVendorDashboard();
+  const today = new Date();
+
+  const sortedUpcomingEvents = useMemo(
+    () =>
+      [...upcomingThreeMonthEvents].sort((a, b) => {
+        const aKey = `${a.monthKey}-${String(a.day).padStart(2, "0")}`;
+        const bKey = `${b.monthKey}-${String(b.day).padStart(2, "0")}`;
+        if (aKey === recentEventKey) return -1;
+        if (bKey === recentEventKey) return 1;
+        return bKey.localeCompare(aKey);
+      }),
+    [upcomingThreeMonthEvents, recentEventKey],
+  );
+
+  const handleCalendarDayClick = (monthKey, day) => {
+    setRecentEventKey(`${monthKey}-${String(day).padStart(2, "0")}`);
+    handleCycleCalendarDay(monthKey, day);
+  };
+
+  const handleMarkSelectedDateAsBooked = () => {
+    if (!blockDateInput) {
+      setBlockError("Please select a date to book.");
+      return;
+    }
+
+    const [year, month, day] = blockDateInput.split("-");
+    const monthKey = `${year}-${month}`;
+    const dayNumber = Number(day);
+    const selectedMonth = nextThreeMonths.find((m) => m.key === monthKey);
+
+    if (!selectedMonth) {
+      setBlockError("Choose a date within the next 3 upcoming months.");
+      return;
+    }
+
+    setRecentEventKey(`${monthKey}-${String(dayNumber).padStart(2, "0")}`);
+    setActiveMonthKey(monthKey);
+
+    if (monthKey === activeMonthMeta.key) {
+      const currentState =
+        currentMonthSchedule[dayNumber]?.state || "available";
+      if (currentState === "available") {
+        handleCycleCalendarDay(monthKey, dayNumber);
+        handleCycleCalendarDay(monthKey, dayNumber);
+      } else if (currentState === "blocked") {
+        handleCycleCalendarDay(monthKey, dayNumber);
+      }
+    } else {
+      handleCycleCalendarDay(monthKey, dayNumber);
+      handleCycleCalendarDay(monthKey, dayNumber);
+    }
+
+    setBlockDateInput("");
+    setBlockReasonInput("");
+    setBlockError("");
+  };
+
+  const handleSideBlock = (event) => {
+    event.preventDefault();
+    if (!blockDateInput) {
+      handleBlockSpecificDate(event);
+      return;
+    }
+
+    setRecentEventKey(
+      `${blockDateInput.slice(0, 7)}-${blockDateInput.slice(8).padStart(2, "0")}`,
+    );
+    handleBlockSpecificDate(event);
+  };
+
+  const calendarBookingHistory = useMemo(() => {
+    const { from, to } = bookingHistoryRange;
+
+    return [...sortedUpcomingEvents]
+      .map((event) => {
+        const [year, month] = event.monthKey.split("-");
+        const eventDate = `${year}-${month}-${String(event.day).padStart(2, "0")}`;
+        return {
+          id: `${event.monthKey}-${event.day}-${event.state}`,
+          key: `${event.monthKey}-${String(event.day).padStart(2, "0")}`,
+          eventDate,
+          status: event.state === "blocked" ? "Blocked" : "Booked",
+          notes: event.note,
+        };
+      })
+      .filter((booking) => {
+        if (historyFilter !== "All" && booking.status !== historyFilter) {
+          return false;
+        }
+        if (from && booking.eventDate < from) return false;
+        if (to && booking.eventDate > to) return false;
+        return true;
+      })
+      .sort((a, b) => {
+        if (a.key === recentEventKey) return -1;
+        if (b.key === recentEventKey) return 1;
+        return b.eventDate.localeCompare(a.eventDate);
+      });
+  }, [
+    sortedUpcomingEvents,
+    historyFilter,
+    bookingHistoryRange,
+    recentEventKey,
+  ]);
+
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
@@ -73,7 +181,7 @@ export default function BookingsSection() {
             </span>
             <span className="flex items-center gap-1.5">
               <span className="h-3.5 w-3.5 rounded border border-[#778DA9] bg-[#E0E1DD]" />
-              Blocked (Unavailable)
+              Blocked
             </span>
             <span className="flex items-center gap-1.5">
               <span className="h-3.5 w-3.5 rounded border border-[#E0E1DD] bg-white" />
@@ -94,12 +202,16 @@ export default function BookingsSection() {
               if (!day) return <div key={`e-${idx}`} className="h-14" />;
               const info = currentMonthSchedule[day];
               const state = info?.state || "available";
+              const isToday =
+                activeMonthMeta.year === today.getFullYear() &&
+                activeMonthMeta.monthIndex === today.getMonth() &&
+                day === today.getDate();
               return (
                 <button
                   key={day}
                   type="button"
                   onClick={() =>
-                    handleCycleCalendarDay(activeMonthMeta.key, day)
+                    handleCalendarDayClick(activeMonthMeta.key, day)
                   }
                   className={`vd-cal-day ${
                     state === "booked"
@@ -107,9 +219,19 @@ export default function BookingsSection() {
                       : state === "blocked"
                         ? "is-blocked"
                         : ""
+                  } ${
+                    isToday
+                      ? "!border-[#1EBE5A] !bg-[#1EBE5A] !text-[#7C2D12] ring-2 ring-[#1EBE5A] ring-offset-2"
+                      : ""
                   }`}
                 >
-                  <span className="text-[13px] font-semibold tabular-nums sm:text-[14px]">
+                  <span
+                    className={`text-[13px] font-semibold tabular-nums sm:text-[14px] ${
+                      isToday
+                        ? "flex h-5 min-w-5 items-center justify-center rounded-full bg-[#1EBE5A] px-1 text-[11px] text-white"
+                        : ""
+                    }`}
+                  >
                     {day}
                   </span>
                   {state !== "available" && (
@@ -124,12 +246,9 @@ export default function BookingsSection() {
         </div>
 
         <div className="space-y-5 xl:col-span-4">
-          <form
-            onSubmit={handleBlockSpecificDate}
-            className="vd-card space-y-3 p-5"
-          >
+          <form onSubmit={handleSideBlock} className="vd-card space-y-3 p-5">
             <p className="text-[13px] font-bold uppercase tracking-wider text-[#0D1B2A]">
-              Block a Date
+              Block or Book a Date
             </p>
             <input
               type="date"
@@ -148,9 +267,18 @@ export default function BookingsSection() {
               className="vd-input h-10 px-3"
             />
             {blockError && <p className="vd-error-text">{blockError}</p>}
-            <button type="submit" className="vd-btn-primary h-10 w-full">
-              Blocked
-            </button>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                className="vd-btn-primary h-10"
+                onClick={handleMarkSelectedDateAsBooked}
+              >
+                Booked
+              </button>
+              <button type="submit" className="vd-btn-primary h-10">
+                Blocked
+              </button>
+            </div>
           </form>
 
           <div className="vd-card p-5">
@@ -158,7 +286,7 @@ export default function BookingsSection() {
               Next 3 Months Schedule
             </p>
             <div className="mt-3 max-h-[280px] space-y-2.5 overflow-y-auto">
-              {upcomingThreeMonthEvents.map((ev, i) => (
+              {sortedUpcomingEvents.map((ev, i) => (
                 <div
                   key={`${ev.monthKey}-${ev.day}-${i}`}
                   className="flex items-start justify-between gap-2 rounded-lg border border-[#E0E1DD] p-3 text-[13px]"
@@ -207,9 +335,9 @@ export default function BookingsSection() {
               <button
                 key={st}
                 type="button"
-                onClick={() => setBookingHistoryFilter(st)}
+                onClick={() => setHistoryFilter(st)}
                 className={`rounded-lg px-3 py-1.5 text-[13px] font-medium transition ${
-                  bookingHistoryFilter === st
+                  historyFilter === st
                     ? "bg-[#1B263B] text-white"
                     : "border border-[#E0E1DD] bg-white text-[#415A77] hover:border-[#778DA9]"
                 }`}
@@ -258,13 +386,13 @@ export default function BookingsSection() {
               <span>Reason</span>
             </div>
 
-            {filteredBookingHistory.length === 0 ? (
+            {calendarBookingHistory.length === 0 ? (
               <p className="px-5 py-8 text-center text-[14px] text-[#778DA9]">
                 No bookings found for the selected filter.
               </p>
             ) : (
               <div className="divide-y divide-[#E0E1DD]">
-                {filteredBookingHistory.map((bk) => (
+                {calendarBookingHistory.map((bk) => (
                   <div
                     key={bk.id}
                     className="grid grid-cols-[140px_130px_1fr] items-center gap-3 px-5 py-3.5 text-[14px] hover:bg-[#F8F9F8]"

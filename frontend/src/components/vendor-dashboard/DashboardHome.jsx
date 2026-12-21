@@ -233,7 +233,7 @@ export default function DashboardHome() {
             </div>
             <div className="vd-hero-stat-cell">
               <p className="text-[12px] font-semibold uppercase tracking-wider text-[#778DA9]">
-                View Count
+                Profile View
               </p>
               <p className="mt-0.5 text-[20px] font-bold tabular-nums text-white">
                 {totalViewCount}

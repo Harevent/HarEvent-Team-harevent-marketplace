@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { ArrowLeft, Send, ShieldCheck } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ArrowLeft, Send } from "lucide-react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import CitySearchSelect from "../components/CitySearchSelect";
 
@@ -12,21 +12,35 @@ import {
 import { toast } from "react-hot-toast";
 
 const fieldClass =
-  "h-10 w-full rounded-lg border border-[#EED5DF] bg-[#FFFAFC] px-3 text-[14px] font-normal text-[#493640] outline-none placeholder:text-[#B3A3AA] focus:border-[#D4145A]";
+  "h-10 w-full rounded-lg border border-[#E9D9E1] bg-[#FFFCFD] px-3.5 text-[14px] font-normal text-[#493640] outline-none transition placeholder:text-[#B29FA8] hover:border-[#D4145A] focus:border-[#D4145A] focus:bg-white";
 
 const labelClass =
-  "mb-1 block text-[11.5px] font-bold uppercase tracking-[0.06em] text-[#7D656F]";
+  "mb-2 block text-[14px] font-semibold tracking-tight text-[#374151]";
 
 function Enquiry() {
   const location = useLocation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const returnTo = location.state?.returnTo;
+  const paramsRef = useRef(null);
+  if (!paramsRef.current) {
+    paramsRef.current = {
+      vendor: searchParams.get("vendor")?.trim() || "",
+      category: searchParams.get("category")?.trim() || "",
+      package: searchParams.get("package")?.trim() || "",
+    };
+  }
+
   const vendorParam = searchParams.get("vendor")?.trim() || "";
   const categoryParam = searchParams.get("category")?.trim() || "";
   const packageParam = searchParams.get("package")?.trim() || "";
   const vendor =
     vendorParam || packageParam || categoryParam || "Event Professional";
+  useEffect(() => {
+    if (searchParams.toString()) {
+      navigate(location.pathname, { replace: true, state: location.state });
+    }
+  }, [searchParams, navigate, location.pathname, location.state]);
 
   const [customerDetails, setCustomerDetails] = useState({
     fullName: "",
@@ -59,12 +73,9 @@ function Enquiry() {
             phoneNumber: account.phoneNumber || "",
             email: account.email || "",
           });
-        } else {
-          toast.error("Unable to load your account details.");
         }
       } catch (error) {
-        console.error("Failed to load customer:", error);
-        toast.error("Unable to load your account details.");
+        toast.error("Failed to load customer:", error);
       } finally {
         setCustomerLoading(false);
       }
@@ -197,38 +208,27 @@ function Enquiry() {
   }, [vendorParam]);
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#FFF8FA] px-4 py-3 sm:px-6 sm:py-4">
-      <div className="w-full max-w-2xl">
+    <main className="flex min-h-screen items-center justify-center bg-white px-4 py-6 sm:px-6">
+      <div className="w-full max-w-xl">
         <button
           type="button"
           onClick={closeInquiry}
-          className="mb-2 inline-flex items-center gap-2 text-[14px] font-medium text-[#78646E] hover:text-[#D4145A]"
+          className="mb-3 inline-flex items-center gap-2 text-[14px] font-medium text-[#4B5563] transition hover:text-[#1B263B]"
         >
           <ArrowLeft size={16} /> Back to HarEvent
         </button>
 
-        <div className="rounded-2xl border border-[#F1DDE5] bg-white shadow-[0_12px_32px_rgba(89,32,55,0.08)]">
-          <header className="flex items-start justify-between gap-4 px-5 pb-3 pt-4 sm:px-7 sm:pt-5">
-            <div className="min-w-0">
-              <h1 className="text-xl font-semibold tracking-tight text-[#30232B] sm:text-2xl">
-                Enquiry Form
-              </h1>
-              <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[14px] font-medium text-[#78646E]">
-                <span>For</span>
-                <span className="font-semibold text-[#D4145A]">{vendor}</span>
-                {vendorParam && categoryParam && (
-                  <span className="rounded-full bg-[#FFF0F5] px-2.5 py-0.5 text-[12px] font-medium text-[#B41049]">
-                    {categoryParam}
-                  </span>
-                )}
-              </p>
-            </div>
+        <div className="rounded-xl border border-[#E5E7EB] bg-white shadow-[0_8px_28px_rgba(15,23,42,0.06)]">
+          <header className="flex items-center justify-between gap-4 px-5 pb-4 pt-4">
+            <h1 className="bg-gradient-to-r from-[#D4145A] to-[#FF7628] bg-clip-text text-[26px] font-bold tracking-tight text-transparent">
+              Enquiry Form
+            </h1>
 
             <button
               type="button"
               onClick={closeInquiry}
               aria-label="Close inquiry"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F8F1F4] text-[#8A7580] transition hover:bg-[#FCE8F0] hover:text-[#D4145A]"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F3F4F6] text-[#6B7280] transition hover:bg-[#E5E7EB] hover:text-[#111827]"
             >
               <span aria-hidden="true" className="text-xl leading-none">
                 ×
@@ -236,11 +236,8 @@ function Enquiry() {
             </button>
           </header>
 
-          <form
-            onSubmit={handleSubmit}
-            className="space-y-2.5 px-5 pb-5 sm:px-7 sm:pb-6"
-          >
-            <div className="grid gap-3 sm:grid-cols-2">
+          <form onSubmit={handleSubmit} className="space-y-3.5 px-5 pb-5 pt-0">
+            <div className="grid gap-4 sm:grid-cols-2">
               <label className="block">
                 <span className={labelClass}>Full Name</span>
                 <input
@@ -289,7 +286,8 @@ function Enquiry() {
                 className={fieldClass}
               />
             </label>
-            <div className="grid gap-3 sm:grid-cols-2">
+
+            <div className="grid gap-4 sm:grid-cols-2">
               <label className="block">
                 <span className={labelClass}>Event Date</span>
                 <input
@@ -317,7 +315,7 @@ function Enquiry() {
               </label>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <span className={labelClass}>City</span>
                 <CitySearchSelect
@@ -354,19 +352,14 @@ function Enquiry() {
                 placeholder="Share your event details, preferences, or special requests..."
                 value={requirements}
                 onChange={(e) => setRequirements(e.target.value)}
-                className="w-full resize-none rounded-lg border border-[#EED5DF] bg-[#FFFAFC] px-3 py-2 text-[14px] font-normal leading-5 text-[#493640] outline-none placeholder:text-[#B3A3AA] focus:border-[#D4145A]"
+                className="w-full resize-none rounded-lg border border-[#E9D9E1] bg-[#FFFCFD] px-3.5 py-2.5 text-[14px] font-normal leading-6 text-[#493640] outline-none transition placeholder:text-[#B29FA8] hover:border-[#D4145A] focus:border-[#D4145A] focus:bg-white"
               />
             </label>
-
-            <div className="flex items-center gap-2.5 rounded-lg border border-[#F8D7E2] bg-[#FFF0F5] px-3 py-2 text-[13.5px] leading-5 text-[#765865]">
-              <ShieldCheck size={15} className="shrink-0 text-[#D4145A]" />
-              <p>Shared only with {vendor}. No spam.</p>
-            </div>
 
             <button
               type="submit"
               disabled={submitting || customerLoading || !backendVendor}
-              className="flex h-[42px] w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#D4145A] to-[#FF7628] px-5 text-[14px] font-semibold text-white transition hover:-translate-y-0.5 hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-60"
+              className="flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-[#D4145A] to-[#FF7628] px-5 text-[14px] font-semibold text-white transition hover:brightness-105"
             >
               <Send size={15} />
               {submitting ? "Submitting..." : "Submit Inquiry"}

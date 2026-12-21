@@ -7,7 +7,7 @@ export default function LeadsSection() {
 
   return (
     <div className="space-y-4">
-      {/* Sub-tab Strip: Leads & Inquiry | View Count */}
+      {/* Sub-tab Strip: Leads & Inquiry | Profile View */}
       <div className="flex flex-wrap gap-2">
         {(LEAD_SUB_ITEMS || []).map((tab) => {
           const Icon = tab.icon;

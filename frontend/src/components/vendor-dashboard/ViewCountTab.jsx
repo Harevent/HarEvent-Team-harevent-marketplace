@@ -186,14 +186,7 @@ export default function ViewCountTab() {
       {/* Header + Range Filters */}
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#E0E1DD] pb-4">
         <div>
-          <h2 className="text-[20px] font-bold text-[#0D1B2A]">
-            Profile View Count
-          </h2>
-          <p className="mt-0.5 text-[14px] text-[#778DA9]">
-            {viewMode === VIEW_MODE.views
-              ? "Day-wise record of customers who viewed your profile."
-              : "Customers who viewed your profile in this period."}
-          </p>
+          <h2 className="text-[20px] font-bold text-[#0D1B2A]">Profile View</h2>
         </div>
 
         <div className="flex flex-wrap gap-2">
@@ -261,7 +254,7 @@ export default function ViewCountTab() {
       )}
 
       {/* Stats */}
-      <div className="mt-5 grid max-w-md grid-cols-2 gap-4">
+      <div className="mx-auto mt-5 grid max-w-md grid-cols-2 gap-4">
         {stats.map((stat) => {
           const active = viewMode === stat.id;
 
@@ -272,7 +265,7 @@ export default function ViewCountTab() {
               onClick={() => setViewMode(stat.id)}
               aria-pressed={active}
               title={stat.hint}
-              className={`rounded-xl border p-4 text-left transition ${
+              className={`rounded-xl border p-4 text-center transition ${
                 active
                   ? "border-[#1B263B] bg-[#F4F5F3]"
                   : "border-[#E0E1DD] bg-white hover:border-[#778DA9]"
@@ -310,44 +303,70 @@ export default function ViewCountTab() {
                 key={group.day + group.dateLabel}
                 className="overflow-hidden rounded-xl border border-[#E0E1DD]"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2 bg-[#F4F5F3] px-4 py-2.5">
-                  <div className="flex items-center gap-2">
-                    <span className="text-[15px] font-bold text-[#0D1B2A]">
-                      {group.day}
-                    </span>
-                    <span className="text-[13px] text-[#778DA9]">
-                      {group.dateLabel}
-                    </span>
-                  </div>
-                  <span className="text-[13px] font-semibold text-[#415A77]">
-                    {group.viewers.filter((view) => view.countedInTotal).length}{" "}
-                    views
-                  </span>
-                </div>
-
-                <div className="divide-y divide-[#E0E1DD] bg-white">
-                  {group.viewers
-                    .filter((view) => view.countedInTotal)
-                    .map((viewer) => (
-                      <div
-                        key={viewer.id}
-                        className="flex items-center justify-between gap-3 px-4 py-3"
-                      >
-                        <div className="min-w-0">
-                          <p className="truncate text-[15px] font-semibold text-[#0D1B2A]">
-                            {viewer.name}
-                          </p>
-                          <p className="mt-0.5 truncate text-[13px] text-[#415A77]">
-                            {viewer.email || "Email unavailable"} ·{" "}
-                            {formatPhone(viewer.phone)} ·{" "}
-                          </p>
-                        </div>
-
-                        <span className="shrink-0 text-[13px] text-[#778DA9]">
-                          {formatIndiaTime(viewer.viewedAt)}
-                        </span>
-                      </div>
-                    ))}
+                <div className="overflow-x-auto">
+                  <table className="w-full border-collapse text-center">
+                    <thead>
+                      <tr className="bg-[#1B263B] text-white">
+                        <th className="px-4 py-3 text-[12px] font-semibold uppercase tracking-wider">
+                          Day
+                        </th>
+                        <th className="px-4 py-3 text-[12px] font-semibold uppercase tracking-wider">
+                          Date
+                        </th>
+                        <th className="px-4 py-3 text-[12px] font-semibold uppercase tracking-wider">
+                          Views
+                        </th>
+                        <th className="px-4 py-3 text-[12px] font-semibold uppercase tracking-wider">
+                          Name
+                        </th>
+                        <th className="px-4 py-3 text-[12px] font-semibold uppercase tracking-wider">
+                          Email
+                        </th>
+                        <th className="px-4 py-3 text-[12px] font-semibold uppercase tracking-wider">
+                          Phone
+                        </th>
+                        <th className="px-4 py-3 text-[12px] font-semibold uppercase tracking-wider">
+                          Time
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#E0E1DD]">
+                      {group.viewers
+                        .filter((view) => view.countedInTotal)
+                        .map((viewer) => (
+                          <tr
+                            key={viewer.id}
+                            className="bg-white transition hover:bg-[#F8F9F8]"
+                          >
+                            <td className="px-4 py-3.5 text-[14px] font-semibold text-[#0D1B2A]">
+                              {group.day}
+                            </td>
+                            <td className="px-4 py-3.5 text-[13px] tabular-nums text-[#415A77]">
+                              {group.dateLabel}
+                            </td>
+                            <td className="px-4 py-3.5 text-[13px] tabular-nums text-[#415A77]">
+                              {
+                                group.viewers.filter(
+                                  (view) => view.countedInTotal,
+                                ).length
+                              }
+                            </td>
+                            <td className="px-4 py-3.5 text-[14px] font-semibold text-[#0D1B2A]">
+                              {viewer.name}
+                            </td>
+                            <td className="px-4 py-3.5 text-[13px] text-[#415A77]">
+                              {viewer.email || "Email unavailable"}
+                            </td>
+                            <td className="px-4 py-3.5 text-[13px] tabular-nums text-[#415A77]">
+                              {formatPhone(viewer.phone)}
+                            </td>
+                            <td className="px-4 py-3.5 text-[13px] tabular-nums text-[#778DA9]">
+                              {formatIndiaTime(viewer.viewedAt)}
+                            </td>
+                          </tr>
+                        ))}
+                    </tbody>
+                  </table>
                 </div>
               </div>
             ))
@@ -358,31 +377,52 @@ export default function ViewCountTab() {
           </p>
         ) : (
           <div className="overflow-hidden rounded-xl border border-[#E0E1DD]">
-            <div className="divide-y divide-[#E0E1DD] bg-white">
-              {newCustomers.map((customer) => (
-                <div
-                  key={customer.id}
-                  className="flex items-center justify-between gap-3 px-4 py-3"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate text-[15px] font-semibold text-[#0D1B2A]">
-                      {customer.name}
-                    </p>
-                    <p className="mt-0.5 truncate text-[13px] text-[#415A77]">
-                      {customer.email || "Email unavailable"} ·{" "}
-                      {formatPhone(customer.phone)} ·{" "}
-                      {customer.city || "City unavailable"}
-                    </p>
-                  </div>
-
-                  <div className="shrink-0 text-right">
-                    <p className="text-[13px] text-[#778DA9]">
-                      {formatIndiaTime(customer.viewedAt)}
-                    </p>
-                    <p className="text-[12px] text-[#778DA9]">{customer.day}</p>
-                  </div>
-                </div>
-              ))}
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-center">
+                <thead>
+                  <tr className="bg-[#1B263B] text-white">
+                    <th className="px-4 py-3 text-[12px] font-semibold uppercase tracking-wider">
+                      Name
+                    </th>
+                    <th className="px-4 py-3 text-[12px] font-semibold uppercase tracking-wider">
+                      Email
+                    </th>
+                    <th className="px-4 py-3 text-[12px] font-semibold uppercase tracking-wider">
+                      Phone
+                    </th>
+                    <th className="px-4 py-3 text-[12px] font-semibold uppercase tracking-wider">
+                      Date
+                    </th>
+                    <th className="px-4 py-3 text-[12px] font-semibold uppercase tracking-wider">
+                      Time
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E0E1DD]">
+                  {newCustomers.map((customer) => (
+                    <tr
+                      key={customer.id}
+                      className="bg-white transition hover:bg-[#F8F9F8]"
+                    >
+                      <td className="px-4 py-3.5 text-[14px] font-semibold text-[#0D1B2A]">
+                        {customer.name}
+                      </td>
+                      <td className="px-4 py-3.5 text-[13px] text-[#415A77]">
+                        {customer.email || "Email unavailable"}
+                      </td>
+                      <td className="px-4 py-3.5 text-[13px] tabular-nums text-[#415A77]">
+                        {formatPhone(customer.phone)}
+                      </td>
+                      <td className="px-4 py-3.5 text-[13px] text-[#415A77]">
+                        {customer.day}
+                      </td>
+                      <td className="px-4 py-3.5 text-[13px] tabular-nums text-[#778DA9]">
+                        {formatIndiaTime(customer.viewedAt)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           </div>
         )}

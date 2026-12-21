@@ -27,7 +27,7 @@ export const ACCOUNT_SUB_ITEMS = [
 
 export const LEAD_SUB_ITEMS = [
   { id: "enquiries", label: "Leads & Inquiry", icon: MessageSquare },
-  { id: "views", label: "View Count", icon: Eye },
+  { id: "views", label: "Profile View", icon: Eye },
 ];
 
 export const INITIAL_DOCUMENTS = [
@@ -566,7 +566,7 @@ export function createInitialCalendarMap(nextThreeMonths) {
       22: { state: "blocked", note: "Warehouse inventory check" },
     },
     [nextThreeMonths[1].key]: {
-      9: { state: "booked", note: "Nair 25th Anniversary (Confirmed)" },
+      9: { state: "booked", note: "Nair 25th Anniversary (booked)" },
       14: { state: "blocked", note: "Team holiday" },
     },
     [nextThreeMonths[2].key]: {
