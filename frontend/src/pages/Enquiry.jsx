@@ -1,10 +1,15 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, CheckCircle2, Send, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Send, ShieldCheck } from "lucide-react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
-
-import { searchIndianCities } from "../data/cities";
-import SearchableSelect from "../components/SearchableSelect";
 import CitySearchSelect from "../components/CitySearchSelect";
+
+import {
+  getPublicVendors,
+  getCurrentAccount,
+  createEnquiry,
+} from "../services/api";
+
+import { toast } from "react-hot-toast";
 
 const fieldClass =
   "h-10 w-full rounded-lg border border-[#EED5DF] bg-[#FFFAFC] px-3 text-[14px] font-normal text-[#493640] outline-none placeholder:text-[#B3A3AA] focus:border-[#D4145A]";
@@ -22,37 +27,56 @@ function Enquiry() {
   const packageParam = searchParams.get("package")?.trim() || "";
   const vendor =
     vendorParam || packageParam || categoryParam || "Event Professional";
-  const [submitted, setSubmitted] = useState(false);
+
+  const [customerDetails, setCustomerDetails] = useState({
+    fullName: "",
+    phoneNumber: "",
+    email: "",
+  });
+
+  const [customerLoading, setCustomerLoading] = useState(true);
+
+  const [eventDate, setEventDate] = useState("");
   const [guests, setGuests] = useState("");
   const [city, setCity] = useState("");
   const [budget, setBudget] = useState("");
-  const [phone, setPhone] = useState("");
-  const guestOptions = [
-    "Below 50",
-    "50 - 100",
-    "100 - 250",
-    "250 - 500",
-    "500 - 1000",
-    "1000+",
-  ];
-  const budgetOptions = [
-    "Below ₹50,000",
-    "₹50,000 – ₹1 Lakh",
-    "₹1 Lakh – ₹3 Lakh",
-    "₹3 Lakh – ₹5 Lakh",
-    "₹5 Lakh – ₹10 Lakh",
-    "Above ₹10 Lakh",
-  ];
+  const [requirements, setRequirements] = useState("");
+
+  const [backendVendor, setBackendVendor] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
+  useEffect(() => {
+    const loadCustomer = async () => {
+      try {
+        setCustomerLoading(true);
+
+        const response = await getCurrentAccount();
+
+        if (response?.success && response?.user) {
+          const account = response.user;
+
+          setCustomerDetails({
+            fullName: account.fullName || "",
+            phoneNumber: account.phoneNumber || "",
+            email: account.email || "",
+          });
+        } else {
+          toast.error("Unable to load your account details.");
+        }
+      } catch (error) {
+        console.error("Failed to load customer:", error);
+        toast.error("Unable to load your account details.");
+      } finally {
+        setCustomerLoading(false);
+      }
+    };
+
+    loadCustomer();
+  }, []);
 
   useEffect(() => {
     document.title = `Enquiry - ${vendor} | HarEvent`;
   }, [vendor]);
 
-  function handleSubmit(event) {
-    event.preventDefault();
-    setSubmitted(true);
-  }
-
   function closeInquiry() {
     if (
       typeof returnTo === "string" &&
@@ -64,64 +88,113 @@ function Enquiry() {
     }
 
     navigate("/vendor-categories", { replace: true });
+  }
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+
+    if (!backendVendor?._id) {
+      toast.error("Vendor information is unavailable.");
+      return;
+    }
+
+    const guestCountNumber = Number(guests);
+    const budgetNumber = Number(budget);
+
+    if (
+      !eventDate ||
+      !guests ||
+      !city.trim() ||
+      !budget ||
+      !requirements.trim()
+    ) {
+      toast.error("Please complete all required fields.");
+      return;
+    }
+
+    if (!Number.isInteger(guestCountNumber) || guestCountNumber < 1) {
+      toast.error("Enter a valid number of guests.");
+      return;
+    }
+
+    if (!Number.isFinite(budgetNumber) || budgetNumber < 0) {
+      toast.error("Enter a valid budget.");
+      return;
+    }
+
+    const payload = {
+      vendorId: backendVendor._id,
+      eventDate,
+      eventLocation: city.trim(),
+      guestCount: guestCountNumber,
+      budget: budgetNumber,
+      message: requirements.trim(),
+    };
+
+    try {
+      setSubmitting(true);
+
+      console.log("ENQUIRY PAYLOAD:", payload);
+
+      const response = await createEnquiry(payload);
+
+      console.log("ENQUIRY RESPONSE:", response);
+
+      if (response?.success) {
+        toast.success(response.message || "Enquiry submitted successfully!");
+
+        setEventDate("");
+        setGuests("");
+        setCity("");
+        setBudget("");
+        setRequirements("");
+      } else {
+        toast.error(response?.message || "Enquiry submission failed.");
+      }
+    } catch (error) {
+      console.error("ENQUIRY SUBMISSION ERROR:", error);
+      toast.error(error.message || "Unable to submit enquiry.");
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   useEffect(() => {
-    const query = city.trim();
-
-    if (query.length < 2) {
-      return undefined;
-    }
-
-    let cancelled = false;
-    const timer = setTimeout(async () => {
+    const loadVendor = async () => {
       try {
-        const options = await searchIndianCities(query, { limit: 8 });
-        if (!cancelled) {
-          setCityOptions(options);
-          setCityDropdownOpen(options.length > 0);
-          setCitySearchError("");
-        }
+        const response = await getPublicVendors();
+        console.table(
+          response.data.map((item) => ({
+            businessName: item.businessName,
+            publicVendorId: item.publicVendorId,
+            mongoId: item._id,
+            eventTypes: item.eventTypeIds
+              ?.map((event) => event.name)
+              .join(", "),
+          })),
+        );
+
+        const vendors = Array.isArray(response)
+          ? response
+          : response?.data || response?.vendors || [];
+
+        const matchedVendor = vendors.find(
+          (item) =>
+            item.businessName?.trim().toLowerCase() ===
+            vendorParam.toLowerCase(),
+        );
+
+        setBackendVendor(matchedVendor || null);
+        console.log("MATCHED VENDOR:", matchedVendor);
       } catch (error) {
-        console.error("Enquiry city search failed:", error);
-        if (!cancelled) {
-          setCityOptions([]);
-          setCityDropdownOpen(false);
-          setCitySearchError(
-            "City suggestions are unavailable. You can still enter your city.",
-          );
-        }
+        console.error("Failed to load vendor:", error);
       }
-    }, 300);
-
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
     };
-  }, [city]);
 
-  function handleSubmit(event) {
-    event.preventDefault();
-    if (!budget) {
-      setBudgetError("Please select a budget range.");
-      return;
+    if (vendorParam) {
+      loadVendor();
     }
-
-    setSubmitted(true);
-  }
-
-  function closeInquiry() {
-    if (
-      typeof returnTo === "string" &&
-      returnTo.startsWith("/") &&
-      !returnTo.startsWith("//")
-    ) {
-      navigate(-1);
-      return;
-    }
-
-    navigate("/vendor-categories", { replace: true });
-  }
+  }, [vendorParam]);
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-[#FFF8FA] px-4 py-3 sm:px-6 sm:py-4">
@@ -176,6 +249,10 @@ function Enquiry() {
                   autoComplete="name"
                   aria-label="Full name"
                   placeholder="Your name"
+                  value={
+                    customerLoading ? "Loading..." : customerDetails.fullName
+                  }
+                  readOnly
                   className={fieldClass}
                 />
               </label>
@@ -190,10 +267,10 @@ function Enquiry() {
                   autoComplete="tel"
                   aria-label="Mobile"
                   placeholder="10-digit number"
-                  value={phone}
-                  onChange={(e) =>
-                    setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))
+                  value={
+                    customerLoading ? "Loading..." : customerDetails.phoneNumber
                   }
+                  readOnly
                   className={fieldClass}
                 />
               </label>
@@ -207,10 +284,11 @@ function Enquiry() {
                 autoComplete="email"
                 aria-label="Email"
                 placeholder="you@example.com"
+                value={customerLoading ? "Loading..." : customerDetails.email}
+                readOnly
                 className={fieldClass}
               />
             </label>
-
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block">
                 <span className={labelClass}>Event Date</span>
@@ -219,24 +297,24 @@ function Enquiry() {
                   type="date"
                   aria-label="Event date"
                   min={new Date().toISOString().split("T")[0]}
+                  value={eventDate}
+                  onChange={(e) => setEventDate(e.target.value)}
                   className={fieldClass}
                 />
               </label>
-
-              <div>
-                <span className={labelClass}>Guests</span>
-                <SearchableSelect
+              <label className="block">
+                <span className={labelClass}>Number of Guests</span>
+                <input
                   required
-                  searchable={false}
-                  showSearchIcon={false}
-                  variant="compact"
+                  type="number"
+                  min="1"
+                  step="1"
                   value={guests}
-                  onChange={setGuests}
-                  options={guestOptions}
-                  placeholder="Select guests"
-                  ariaLabel="Guests"
+                  onChange={(e) => setGuests(e.target.value)}
+                  placeholder="e.g. 150"
+                  className={fieldClass}
                 />
-              </div>
+              </label>
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
@@ -252,19 +330,19 @@ function Enquiry() {
                 />
               </div>
 
-              <div>
-                <span className={labelClass}>Budget</span>
-                <SearchableSelect
-                  searchable={false}
-                  showSearchIcon={false}
-                  variant="compact"
+              <label className="block">
+                <span className={labelClass}>Budget (₹)</span>
+                <input
+                  required
+                  type="number"
+                  min="0"
+                  step="1"
                   value={budget}
-                  onChange={setBudget}
-                  options={budgetOptions}
-                  placeholder="Select budget"
-                  ariaLabel="Budget"
+                  onChange={(e) => setBudget(e.target.value)}
+                  placeholder="e.g. 200000"
+                  className={fieldClass}
                 />
-              </div>
+              </label>
             </div>
 
             <label className="block">
@@ -274,6 +352,8 @@ function Enquiry() {
                 rows={2}
                 aria-label="Customer requirements"
                 placeholder="Share your event details, preferences, or special requests..."
+                value={requirements}
+                onChange={(e) => setRequirements(e.target.value)}
                 className="w-full resize-none rounded-lg border border-[#EED5DF] bg-[#FFFAFC] px-3 py-2 text-[14px] font-normal leading-5 text-[#493640] outline-none placeholder:text-[#B3A3AA] focus:border-[#D4145A]"
               />
             </label>
@@ -285,19 +365,12 @@ function Enquiry() {
 
             <button
               type="submit"
-              className="flex h-[42px] w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#D4145A] to-[#FF7628] px-5 text-[14px] font-semibold text-white transition hover:-translate-y-0.5 hover:brightness-105"
+              disabled={submitting || customerLoading || !backendVendor}
+              className="flex h-[42px] w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#D4145A] to-[#FF7628] px-5 text-[14px] font-semibold text-white transition hover:-translate-y-0.5 hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              <Send size={15} /> Submit Inquiry
+              <Send size={15} />
+              {submitting ? "Submitting..." : "Submit Inquiry"}
             </button>
-            {submitted && (
-              <p
-                role="status"
-                className="flex items-center gap-2 rounded-xl bg-[#F0FAF3] px-4 py-2.5 text-[14px] leading-5 text-[#247A45]"
-              >
-                <CheckCircle2 size={16} className="shrink-0" />
-                This is a UI preview. Inquiry submission is not connected yet.
-              </p>
-            )}
           </form>
         </div>
       </div>

@@ -19,6 +19,10 @@ export default function SearchableSelect({
   containerClassName = "",
   showSearchIcon = true,
   variant = "default",
+  onQueryChange,
+  filterOptions = true,
+  loading = false,
+  emptyText = "No matching options",
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -39,9 +43,11 @@ export default function SearchableSelect({
   const selectedOption = normalizedOptions.find(
     (option) => option.value === currentValue,
   );
-  const filteredOptions = normalizedOptions.filter((option) =>
-    option.label.toLowerCase().includes(query.trim().toLowerCase()),
-  );
+  const filteredOptions = filterOptions
+    ? normalizedOptions.filter((option) =>
+        option.label.toLowerCase().includes(query.trim().toLowerCase()),
+      )
+    : normalizedOptions;
 
   useEffect(() => {
     if (open) inputRef.current?.focus();
@@ -167,9 +173,14 @@ export default function SearchableSelect({
           if (!open) openMenu();
         }}
         onChange={(event) => {
-          setQuery(event.target.value);
+          const nextQuery = event.target.value;
+
+          setQuery(nextQuery);
           setActiveIndex(0);
+
           if (!open) setOpen(true);
+
+          onQueryChange?.(nextQuery);
         }}
         onKeyDown={handleKeyDown}
       />
@@ -223,7 +234,7 @@ export default function SearchableSelect({
             })
           ) : (
             <p className="px-3 py-3 text-[13px] text-[#927E88]">
-              No matching options
+              {loading ? "Searching cities..." : emptyText}
             </p>
           )}
         </div>

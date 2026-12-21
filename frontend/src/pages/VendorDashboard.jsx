@@ -67,6 +67,10 @@ import {
   submitVendorOnboarding,
   getMyVendorEnquiries,
   updateMyVendorEnquiry,
+  getVendorEnquiries,
+  updateVendorEnquiryStatus,
+  getMyVendorProfileViews,
+  acknowledgeMyVendorProfileViews,
 } from "../services/api";
 import {
   getAllIndianStates,
@@ -164,6 +168,31 @@ function getMonthGrid(year, monthIndex) {
   for (let i = 0; i < firstDay; i += 1) cells.push(null);
   for (let day = 1; day <= totalDays; day += 1) cells.push(day);
   return cells;
+}
+function getRelativeEnquiryTime(date) {
+  if (!date) return "";
+
+  const now = new Date();
+  const received = new Date(date);
+
+  if (Number.isNaN(received.getTime())) return "";
+
+  const diffMs = Math.max(0, now - received);
+  const minutes = Math.floor(diffMs / 60000);
+  const hours = Math.floor(diffMs / 3600000);
+  const days = Math.floor(diffMs / 86400000);
+
+  if (minutes < 1) return "Just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  if (hours < 24) return `${hours} ${hours === 1 ? "hr" : "hrs"} ago`;
+  if (days === 1) return "Yesterday";
+  if (days < 7) return `${days} days ago`;
+
+  return received.toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
 }
 
 export default function VendorDashboard() {
@@ -455,23 +484,60 @@ export default function VendorDashboard() {
     const loadVendorEnquiries = async () => {
       try {
         setEnquiriesLoading(true);
+        setEnquiriesError("");
 
-        const response = await getMyVendorEnquiries();
+        const response = await getVendorEnquiries();
 
-        if (!response?.success) {
-          throw new Error(
-            response?.message || "Unable to load vendor enquiries.",
-          );
+        if (!response?.success || !Array.isArray(response.data)) {
+          throw new Error(response?.message || "Unable to load enquiries.");
         }
 
+        const formattedEnquiries = response.data.map((item) => ({
+          id: item._id,
+          enquiryNumber: item.enquiryNumber || "Enquiry",
+          clientName: item.customerNameSnapshot || "Customer",
+          phone: item.customerPhoneSnapshot || "",
+          email: item.email || "Not provided",
+
+          eventDate: item.eventDate
+            ? new Date(item.eventDate).toLocaleDateString("en-IN", {
+                day: "2-digit",
+                month: "short",
+                year: "numeric",
+              })
+            : "Not specified",
+
+          city: item.eventLocation || "Not specified",
+
+          guests:
+            item.guestCount != null
+              ? `${Number(item.guestCount).toLocaleString("en-IN")} guests`
+              : "Not specified",
+
+          budget:
+            item.budget != null
+              ? new Intl.NumberFormat("en-IN", {
+                  style: "currency",
+                  currency: "INR",
+                  maximumFractionDigits: 0,
+                }).format(item.budget)
+              : "Not specified",
+
+          status: item.status?.charAt(0).toUpperCase() + item.status?.slice(1),
+          receivedAt: getRelativeEnquiryTime(item.createdAt),
+          notes: item.message || "No additional requirements provided.",
+          replies: [],
+        }));
+
         if (isMounted) {
-          console.log("Vendor enquiries response:", response.data);
+          setEnquiries(formattedEnquiries);
+          setSelectedLeadId(formattedEnquiries[0]?.id || null);
         }
       } catch (error) {
         console.error("Failed to load vendor enquiries:", error);
 
         if (isMounted) {
-          hotToast.error(error.message || "Unable to load enquiries.");
+          setEnquiriesError(error.message || "Unable to load enquiries.");
         }
       } finally {
         if (isMounted) {
@@ -481,6 +547,123 @@ export default function VendorDashboard() {
     };
 
     loadVendorEnquiries();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  // Load real vendor profile views from MongoDB
+  useEffect(() => {
+    let isMounted = true;
+
+    const loadProfileViews = async () => {
+      try {
+        setProfileViewsLoading(true);
+        setProfileViewsError("");
+
+        const response = await getMyVendorProfileViews();
+
+        if (!response?.success || !Array.isArray(response.data?.views)) {
+          throw new Error(response?.message || "Unable to load profile views.");
+        }
+
+        if (!isMounted) return;
+
+        const views = response.data.views;
+        setProfileViews(views);
+
+        const pendingViewIds = views
+          .filter((view) => !view.countedInTotal)
+          .map((view) => view.id)
+          .filter(Boolean);
+
+        if (pendingViewIds.length > 0) {
+          try {
+            await acknowledgeMyVendorProfileViews(pendingViewIds);
+          } catch (acknowledgeError) {
+            console.error(
+              "Failed to acknowledge profile views:",
+              acknowledgeError,
+            );
+          }
+        }
+      } catch (error) {
+        console.error("Failed to load vendor profile views:", error);
+
+        if (isMounted) {
+          setProfileViewsError(
+            error.message || "Unable to load profile views.",
+          );
+        }
+      } finally {
+        if (isMounted) {
+          setProfileViewsLoading(false);
+        }
+      }
+    };
+
+    loadProfileViews();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  // Load real vendor profile views from MongoDB
+  useEffect(() => {
+    let isMounted = true;
+
+    const loadProfileViews = async () => {
+      try {
+        setProfileViewsLoading(true);
+        setProfileViewsError("");
+
+        const response = await getMyVendorProfileViews();
+
+        if (!response?.success || !Array.isArray(response.data?.views)) {
+          throw new Error(response?.message || "Unable to load profile views.");
+        }
+
+        if (!isMounted) return;
+
+        const views = response.data.views;
+
+        // Display the records returned by MongoDB.
+        setProfileViews(views);
+
+        // Acknowledge pending customers after retrieving them.
+        const pendingViewIds = views
+          .filter((view) => !view.countedInTotal)
+          .map((view) => view.id)
+          .filter(Boolean);
+
+        if (pendingViewIds.length > 0) {
+          try {
+            await acknowledgeMyVendorProfileViews(pendingViewIds);
+          } catch (acknowledgeError) {
+            console.error(
+              "Failed to acknowledge profile views:",
+              acknowledgeError,
+            );
+          }
+        }
+      } catch (error) {
+        console.error("Failed to load vendor profile views:", error);
+
+        if (isMounted) {
+          setProfileViewsError(
+            error.message || "Unable to load profile views.",
+          );
+        }
+      } finally {
+        if (isMounted) {
+          setProfileViewsLoading(false);
+        }
+      }
+    };
+
+    loadProfileViews();
 
     return () => {
       isMounted = false;
@@ -719,11 +902,18 @@ export default function VendorDashboard() {
   const [brochureError, setBrochureError] = useState("");
 
   // Leads & Inquiry
-  const [enquiries, setEnquiries] = useState(INITIAL_ENQUIRIES);
+  const [enquiries, setEnquiries] = useState([]);
+  const [enquiriesLoading, setEnquiriesLoading] = useState(true);
+  const [enquiriesError, setEnquiriesError] = useState("");
+
+  // Analytics — Vendor Profile Views
+  const [profileViews, setProfileViews] = useState([]);
+  const [profileViewsLoading, setProfileViewsLoading] = useState(true);
+  const [profileViewsError, setProfileViewsError] = useState("");
+
   const [leadFilter, setLeadFilter] = useState("All");
-  const [enquiriesLoading, setEnquiriesLoading] = useState(false);
   const [leadSearch, setLeadSearch] = useState("");
-  const [selectedLeadId, setSelectedLeadId] = useState(INITIAL_ENQUIRIES[0].id);
+  const [selectedLeadId, setSelectedLeadId] = useState(null);
   const [replyDraft, setReplyDraft] = useState("");
   const [replyError, setReplyError] = useState("");
 
@@ -1142,15 +1332,28 @@ export default function VendorDashboard() {
     setCityDraft("");
     setCityError("");
   }
-
-  function handleSelectLead(item) {
+  async function handleSelectLead(item) {
     setSelectedLeadId(item.id);
-    if (item.status === "Pending") {
+
+    if (item.status !== "Pending") return;
+
+    try {
+      const response = await updateVendorEnquiryStatus(item.id, {
+        status: "viewed",
+      });
+
+      if (!response?.success) {
+        throw new Error(response?.message || "Unable to update enquiry.");
+      }
+
       setEnquiries((prev) =>
         prev.map((entry) =>
           entry.id === item.id ? { ...entry, status: "Viewed" } : entry,
         ),
       );
+    } catch (error) {
+      console.error("Failed to mark enquiry as viewed:", error);
+      hotToast.error(error.message || "Unable to update enquiry.");
     }
   }
 
@@ -1163,35 +1366,61 @@ export default function VendorDashboard() {
     hotToast.success(`Inquiry ${id} updated to ${nextStatus}.`);
   }
 
-  function handleSendInquiryReply(event) {
+  async function handleSendInquiryReply(event) {
     event.preventDefault();
+
     if (!activeLead) return;
+
     const note = replyDraft.trim();
+
     if (note.length < 5) {
       setReplyError("Enter a response message of at least 5 characters.");
       return;
     }
 
-    setEnquiries((prev) =>
-      prev.map((entry) =>
-        entry.id === activeLead.id
-          ? {
-              ...entry,
-              status:
-                entry.status === "Pending" || entry.status === "Viewed"
-                  ? "Accepted"
-                  : entry.status,
-              replies: [
-                ...entry.replies,
-                { id: `r-${Date.now()}`, text: note, timestamp: "Just now" },
-              ],
-            }
-          : entry,
-      ),
-    );
-    setReplyDraft("");
-    setReplyError("");
-    hotToast.success("Response sent and logged to inquiry.");
+    if (!["Pending", "Viewed"].includes(activeLead.status)) {
+      setReplyError("This enquiry can no longer be responded to.");
+      return;
+    }
+
+    try {
+      const response = await updateVendorEnquiryStatus(activeLead.id, {
+        status: "accepted",
+        vendorResponse: note,
+      });
+
+      if (!response?.success) {
+        throw new Error(response?.message || "Unable to send response.");
+      }
+
+      setEnquiries((prev) =>
+        prev.map((entry) =>
+          entry.id === activeLead.id
+            ? {
+                ...entry,
+                status: "Accepted",
+                vendorResponse: note,
+                replies: [
+                  ...entry.replies,
+                  {
+                    id: `r-${Date.now()}`,
+                    text: note,
+                    timestamp: "Just now",
+                  },
+                ],
+              }
+            : entry,
+        ),
+      );
+
+      setReplyDraft("");
+      setReplyError("");
+
+      hotToast.success("Response saved successfully.");
+    } catch (error) {
+      console.error("Failed to send enquiry response:", error);
+      hotToast.error(error.message || "Unable to send response.");
+    }
   }
   async function saveVendorServices(nextServices) {
     // Update UI immediately.
@@ -2009,7 +2238,6 @@ export default function VendorDashboard() {
     BOOKING_HISTORY_BADGE,
     CalendarIcon,
     Crown,
-    INITIAL_PROFILE_VIEW_GROUPS,
     LEAD_SUB_ITEMS,
     MEMBERSHIP_PLANS,
     MessageSquare,
@@ -2172,6 +2400,11 @@ export default function VendorDashboard() {
     visibleCustomerServices,
     showCitySuggestions,
     setShowCitySuggestions,
+    enquiriesLoading,
+    enquiriesError,
+    profileViews,
+    profileViewsLoading,
+    profileViewsError,
   };
   if (profileLoading) {
     return null;
@@ -2185,6 +2418,7 @@ export default function VendorDashboard() {
       </div>
     );
   }
+
   return (
     <VendorDashboardContext.Provider value={dashboardContextValue}>
       <div className="vd-shell">

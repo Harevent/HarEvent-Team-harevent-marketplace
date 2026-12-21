@@ -94,14 +94,15 @@
     0 12px 35px rgba(65, 22, 40, 0.08);
 }
 
-.he-main-gallery > img {
+.he-main-gallery > img,
+.he-main-gallery > video {
   width: 100%;
   height: 100%;
-
   display: block;
-
   object-fit: cover;
+  object-position: center;
 }
+
 
 .he-verified-badge {
   position: absolute;

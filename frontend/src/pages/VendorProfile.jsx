@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import toast from "react-hot-toast";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
 import {
@@ -34,8 +35,13 @@ import Footer from "../components/Footer";
 import SearchableSelect from "../components/SearchableSelect";
 import CitySearchSelect from "../components/CitySearchSelect";
 import { getVendorById } from "../data/vendors";
-import { getPublicVendors, getPublicVendorBrochures } from "../services/api";
-
+import {
+  getPublicVendors,
+  getPublicVendorBrochures,
+  createEnquiry,
+  getCurrentAccount,
+  recordVendorProfileView,
+} from "../services/api";
 import { getVendorListingBySlug, vendorListings } from "../data/vendorListings";
 import "./VendorProfile.css";
 
@@ -68,26 +74,46 @@ const tabs = [
   "Gallery",
 ];
 
-const guestOptions = [
-  "Below 50",
-  "50 - 100",
-  "100 - 250",
-  "250 - 500",
-  "500 - 1000",
-  "1000+",
-];
-
-const budgetOptions = [
-  "Below ₹50,000",
-  "₹50,000 - ₹1 Lakh",
-  "₹1 Lakh - ₹3 Lakh",
-  "₹3 Lakh - ₹5 Lakh",
-  "Above ₹5 Lakh",
-];
-
 const verificationItems = ["Business", "Contact", "Photos", "Pricing"];
 
-function QuoteForm({ vendor, onSubmit }) {
+function QuoteForm({ vendor, onSubmit, onSuccess }) {
+  const [customerDetails, setCustomerDetails] = useState({
+    fullName: "",
+    email: "",
+    phoneNumber: "",
+  });
+
+  const [customerLoading, setCustomerLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+
+    const loadCustomerDetails = async () => {
+      try {
+        const response = await getCurrentAccount();
+
+        if (active) {
+          const account = response.user || {};
+
+          setCustomerDetails({
+            fullName: account.fullName || "",
+            email: account.email || "",
+            phoneNumber: account.phoneNumber || "",
+          });
+        }
+      } catch (error) {
+        console.error("Failed to load customer details:", error);
+      } finally {
+        if (active) setCustomerLoading(false);
+      }
+    };
+
+    loadCustomerDetails();
+
+    return () => {
+      active = false;
+    };
+  }, []);
   const [data, setData] = useState({
     name: "",
     email: "",
@@ -107,40 +133,59 @@ function QuoteForm({ vendor, onSubmit }) {
       [key]: value,
     }));
   };
+  const resetForm = () => {
+    setData((old) => ({
+      ...old,
+      date: "",
+      city: "",
+      guests: "",
+      budget: "",
+      requirements: "",
+    }));
 
-  const submit = (e) => {
+    setErrors({});
+  };
+
+  const submit = async (e) => {
     e.preventDefault();
 
+    console.log("SEND ENQUIRY BUTTON CLICKED", data);
+
     const next = {};
-
-    if (!data.name.trim()) {
-      next.name = "Enter your name.";
-    }
-
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) {
-      next.email = "Enter a valid email.";
-    }
-
-    if (!/^[6-9]\d{9}$/.test(data.phone)) {
-      next.phone = "Enter a valid 10-digit mobile number.";
-    }
 
     if (!data.date) {
       next.date = "Select event date.";
     }
 
-    if (!data.guests) {
-      next.guests = "Select guests.";
+    if (!data.guests || Number(data.guests) < 1) {
+      next.guests = "Enter a valid guest count.";
     }
 
     if (!data.city.trim()) {
       next.city = "Select or enter city.";
     }
 
+    if (!data.budget || Number(data.budget) < 1) {
+      next.budget = "Enter a valid budget.";
+    }
+
     setErrors(next);
 
-    if (Object.keys(next).length === 0) {
-      onSubmit(data);
+    if (Object.keys(next).length > 0) {
+      console.log("Enquiry validation failed:", next);
+      return;
+    }
+
+    try {
+      console.log("Calling onSubmit...");
+
+      const result = await onSubmit(data);
+
+      if (result?.success) {
+        resetForm();
+      }
+    } catch (error) {
+      console.error("Enquiry submission failed:", error);
     }
   };
 
@@ -159,118 +204,105 @@ function QuoteForm({ vendor, onSubmit }) {
 
       <div className="he-quote-body">
         <div className="he-quote-step">
-          <div className="he-quote-step">
-            <div className="he-quote-grid">
-              <label className="he-field">
-                <span>Full name</span>
-                <input
-                  type="text"
-                  placeholder="Your name"
-                  value={data.name}
-                  onChange={(e) => update("name", e.target.value)}
-                />
-                {errors.name && (
-                  <small className="he-error">{errors.name}</small>
-                )}
-              </label>
-
-              <label className="he-field">
-                <span>Mobile</span>
-                <input
-                  type="tel"
-                  inputMode="numeric"
-                  maxLength="10"
-                  placeholder="10-digit number"
-                  value={data.phone}
-                  onChange={(e) =>
-                    update(
-                      "phone",
-                      e.target.value.replace(/\D/g, "").slice(0, 10),
-                    )
-                  }
-                />
-                {errors.phone && (
-                  <small className="he-error">{errors.phone}</small>
-                )}
-              </label>
-            </div>
+          <div className="he-quote-grid">
+            <label className="he-field">
+              <span>Full name</span>
+              <input
+                type="text"
+                value={
+                  customerLoading ? "Loading..." : customerDetails.fullName
+                }
+                readOnly
+                placeholder="Customer name"
+              />
+            </label>
 
             <label className="he-field">
-              <span>Email</span>
+              <span>Mobile</span>
               <input
-                type="email"
-                placeholder="you@example.com"
-                value={data.email}
-                onChange={(e) => update("email", e.target.value)}
+                type="tel"
+                value={
+                  customerLoading ? "Loading..." : customerDetails.phoneNumber
+                }
+                readOnly
+                placeholder="Customer mobile"
               />
-              {errors.email && (
-                <small className="he-error">{errors.email}</small>
+            </label>
+          </div>
+
+          <label className="he-field">
+            <span>Email</span>
+            <input
+              type="email"
+              value={customerLoading ? "Loading..." : customerDetails.email}
+              readOnly
+              placeholder="Customer email"
+            />
+          </label>
+
+          <div className="he-quote-grid">
+            <label className="he-field">
+              <span>Event date</span>
+              <div className="he-input-icon">
+                <CalendarDays size={15} />
+                <input
+                  type="date"
+                  min={new Date().toISOString().split("T")[0]}
+                  value={data.date}
+                  onChange={(e) => update("date", e.target.value)}
+                />
+              </div>
+              {errors.date && <small className="he-error">{errors.date}</small>}
+            </label>
+
+            <label className="he-field">
+              <span>Number of guests</span>
+              <input
+                type="number"
+                min="1"
+                step="1"
+                placeholder="Enter expected number of guests"
+                value={data.guests}
+                onChange={(e) => update("guests", e.target.value)}
+              />
+              {errors.guests && (
+                <small className="he-error">{errors.guests}</small>
               )}
             </label>
-            <div className="he-quote-grid">
-              <label className="he-field">
-                <span>Event date</span>
-                <div className="he-input-icon">
-                  <CalendarDays size={15} />
-                  <input
-                    type="date"
-                    min={new Date().toISOString().split("T")[0]}
-                    value={data.date}
-                    onChange={(e) => update("date", e.target.value)}
-                  />
-                </div>
-                {errors.date && (
-                  <small className="he-error">{errors.date}</small>
-                )}
-              </label>
-
-              <div className="he-field">
-                <span>Guests</span>
-                <SearchableSelect
-                  searchable={false}
-                  showSearchIcon={false}
-                  value={data.guests}
-                  onChange={(value) => update("guests", value)}
-                  options={guestOptions}
-                  placeholder="Select guests"
-                  ariaLabel="Guests"
-                />
-                {errors.guests && (
-                  <small className="he-error">{errors.guests}</small>
-                )}
-              </div>
-            </div>
-
-            <div className="he-field">
-              <span>City</span>
-              <CitySearchSelect
-                value={data.city}
-                onChange={(value) => update("city", value)}
-                priorityCities={vendor.cities || []}
-                placeholder="Search or select city"
-                ariaLabel="City"
-              />
-              {errors.city && <small className="he-error">{errors.city}</small>}
-            </div>
-
-            <div className="he-field">
-              <span>Budget</span>
-              <SearchableSelect
-                searchable={false}
-                showSearchIcon={false}
-                value={data.budget}
-                onChange={(value) => update("budget", value)}
-                options={budgetOptions}
-                placeholder="Select budget"
-                ariaLabel="Budget"
-              />
-            </div>
           </div>
+
+          <div className="he-field">
+            <span>City</span>
+            <CitySearchSelect
+              value={data.city}
+              onChange={(value) => update("city", value)}
+              priorityCities={vendor.cities || []}
+              placeholder="Search or select city"
+              ariaLabel="City"
+            />
+            {errors.city && <small className="he-error">{errors.city}</small>}
+          </div>
+
+          <label className="he-field">
+            <span>Budget (₹)</span>
+            <input
+              type="number"
+              min="0"
+              step="1"
+              placeholder="Enter your total budget"
+              value={data.budget}
+              onChange={(e) => update("budget", e.target.value)}
+            />
+            {errors.budget && (
+              <small className="he-error">{errors.budget}</small>
+            )}
+          </label>
 
           <label className="he-field">
             <span>Customer requirements</span>
             <textarea
               rows={3}
+              maxLength={5000}
               placeholder="Share your event details, preferences, or special requests..."
               value={data.requirements}
               onChange={(e) => update("requirements", e.target.value)}
@@ -381,43 +413,7 @@ export default function VendorProfile() {
             })),
           );
 
-          console.log("Current profile slug:", vendorId);
-
           setBackendVendor(matchedVendor || null);
-          console.log("Matched HEV-001:", matchedVendor);
-          console.log("Vendor packages:", matchedVendor?.packages);
-          console.log("Profile photo:", matchedVendor?.profilePhoto);
-          console.log("Portfolio media:", matchedVendor?.portfolioMedia);
-          console.table(
-            (matchedVendor?.portfolioMedia || []).map((item) => ({
-              publicId: item.publicId,
-              resourceType: item.resourceType,
-              type: item.type,
-              format: item.format,
-              secureUrl: item.secureUrl,
-            })),
-          );
-          console.log("Event types:", matchedVendor?.eventTypeIds);
-          console.log("Contact details:", {
-            phone: matchedVendor?.contactPhone,
-            email: matchedVendor?.contactEmail,
-            whatsapp: matchedVendor?.whatsapp,
-            website: matchedVendor?.website,
-          });
-          console.log("Experience:", matchedVendor?.experienceYears);
-          console.log("Verification:", {
-            approvalStatus: matchedVendor?.approvalStatus,
-            isActive: matchedVendor?.isActive,
-          });
-          console.log(
-            "Backend category details:",
-            JSON.stringify(matchedVendor?.categoryIds, null, 2),
-          );
-
-          console.log(
-            "Backend location details:",
-            JSON.stringify(matchedVendor?.location, null, 2),
-          );
         }
       } catch (error) {
         console.error("Failed to load backend vendor:", error);
@@ -434,6 +430,35 @@ export default function VendorProfile() {
       isMounted = false;
     };
   }, [vendorId]);
+
+  // Record one unique daily profile view for logged-in customers.
+  useEffect(() => {
+    if (!backendVendor?._id) return;
+
+    let cancelled = false;
+
+    const trackProfileView = async () => {
+      try {
+        const response = await getCurrentAccount();
+
+        if (cancelled || response?.user?.role !== "customer") {
+          return;
+        }
+
+        await recordVendorProfileView(backendVendor._id);
+      } catch (error) {
+        if (!cancelled) {
+          console.log("Profile view tracking skipped:", error.message);
+        }
+      }
+    };
+
+    trackProfileView();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [backendVendor?._id]);
 
   const listing = getVendorListingBySlug(vendorId);
   const profileVendor = getVendorById(vendorId);
@@ -469,8 +494,12 @@ export default function VendorProfile() {
 
     const galleryImages = [...portfolioImages];
     const eventTypes = (backendVendor.eventTypeIds || [])
-      .map((event) => event?.name)
-      .filter(Boolean);
+      .filter((event) => event?._id && event?.name)
+      .map((event) => ({
+        id: event._id,
+        name: event.name,
+      }));
+    console.log("Vendor event types with IDs:", eventTypes);
 
     const selectedServices = (backendVendor.selectedVendorServiceIds || []).map(
       (service) => {
@@ -778,8 +807,64 @@ export default function VendorProfile() {
     });
   };
 
-  const handleQuoteSubmit = () => {
-    requireLogin("Submitting your quote request");
+  const handleQuoteSubmit = async (data) => {
+    console.log("SEND ENQUIRY HANDLER CALLED", data);
+
+    try {
+      if (!backendVendor?._id) {
+        showNotice("Vendor information is unavailable. Please try again.");
+        return;
+      }
+
+      const guestCount = Number(data.guests);
+      const budget = Number(data.budget);
+
+      if (!Number.isInteger(guestCount) || guestCount < 1) {
+        showNotice("Please enter a valid number of guests.");
+        return;
+      }
+
+      if (!Number.isFinite(budget) || budget < 1) {
+        showNotice("Please enter a valid budget.");
+        return;
+      }
+
+      const payload = {
+        vendorId: backendVendor._id,
+        eventDate: data.date,
+        eventLocation: data.city.trim(),
+        guestCount,
+        budget,
+        message: data.requirements?.trim() || undefined,
+      };
+
+      console.log("Enquiry payload:", payload);
+
+      const response = await createEnquiry(payload);
+
+      if (response?.success) {
+        toast.success(
+          response.message || "Your enquiry has been submitted successfully!",
+        );
+      } else {
+        toast.error(response?.message || "Failed to submit enquiry.");
+      }
+
+      return response;
+    } catch (error) {
+      console.error("Enquiry submission failed:", error);
+
+      if (error.message?.toLowerCase().includes("authentication")) {
+        requireLogin("Submitting your quote request");
+        return { success: false };
+      }
+
+      toast.error(
+        error.message || "Failed to submit enquiry. Please try again.",
+      );
+
+      return { success: false };
+    }
   };
 
   const handleCall = () => {
@@ -1422,13 +1507,35 @@ export default function VendorProfile() {
                             </div>
                           </article>
                         ) : media.type === "video" ? (
-                          <video
-                            src={media.url}
-                            controls
-                            preload="metadata"
-                            playsInline
-                            className="he-gallery-video"
-                          />
+                          <button
+                            type="button"
+                            className="he-photo-button"
+                            onClick={() => {
+                              const videoIndex = gallery.findIndex(
+                                (item) =>
+                                  item.type === "video" &&
+                                  item.url === media.url,
+                              );
+
+                              if (videoIndex !== -1) {
+                                setActiveImage(videoIndex);
+                                setLightbox(true);
+                              }
+                            }}
+                          >
+                            <video
+                              src={media.url}
+                              muted
+                              preload="metadata"
+                              playsInline
+                              className="he-gallery-video"
+                            />
+
+                            <span className="he-photo-overlay">
+                              <Video size={16} />
+                              View video
+                            </span>
+                          </button>
                         ) : (
                           <button
                             type="button"

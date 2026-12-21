@@ -1,9 +1,10 @@
 const User = require("../models/User");
 const Customer = require("../models/Customer");
 const Vendor = require("../models/Vendor");
-const EventType = require("../models/EventType");
+
 const Category = require("../models/Category");
 const Enquiry = require("../models/Enquiry");
+const Counter = require("../models/Counter");
 
 const { enquiryCreateSchema } = require("../validators/enquiryValidator");
 
@@ -27,7 +28,6 @@ async function createEnquiry(req, res, next) {
 
     const {
       vendorId,
-      eventTypeId,
       eventDate,
       eventLocation,
       guestCount,
@@ -36,6 +36,7 @@ async function createEnquiry(req, res, next) {
       message,
     } = validation.data;
 
+    // Find authenticated customer
     const customer = await Customer.findOne({
       userId: req.user.userId,
     });
@@ -56,6 +57,7 @@ async function createEnquiry(req, res, next) {
       });
     }
 
+    // Find approved vendor
     const vendor = await Vendor.findOne({
       _id: vendorId,
       approvalStatus: "approved",
@@ -70,52 +72,16 @@ async function createEnquiry(req, res, next) {
       });
     }
 
-    const eventType = await EventType.findOne({
-      _id: eventTypeId,
-      isActive: true,
-    }).select("_id vendorCategoryIds");
-
-    if (!eventType) {
-      return res.status(400).json({
-        success: false,
-        message: "Selected event type is unavailable",
-      });
-    }
-
-    const vendorEventTypeIds = vendor.eventTypeIds.map((id) => id.toString());
-
-    if (!vendorEventTypeIds.includes(eventTypeId)) {
-      return res.status(400).json({
-        success: false,
-        message: "This vendor does not provide the selected event type",
-      });
-    }
-
-    const vendorCategoryIds = vendor.categoryIds.map((id) => id.toString());
-
-    const allowedCategoryIds = eventType.vendorCategoryIds.map((id) =>
-      id.toString(),
-    );
-
-    const hasCompatibleCategory = vendorCategoryIds.some((id) =>
-      allowedCategoryIds.includes(id),
-    );
-
-    if (!hasCompatibleCategory) {
-      return res.status(400).json({
-        success: false,
-        message: "This vendor does not support the selected event type",
-      });
-    }
-
+    // Validate selected services
     const serviceIds = requiredServices || [];
 
     if (serviceIds.length > 0) {
-      const vendorServices = vendor.selectedCategories.flatMap((selection) =>
-        selection.serviceIds.map((serviceId) => ({
-          serviceId: serviceId.toString(),
-          categoryId: selection.categoryId.toString(),
-        })),
+      const vendorServices = (vendor.selectedCategories || []).flatMap(
+        (selection) =>
+          (selection.serviceIds || []).map((serviceId) => ({
+            serviceId: serviceId.toString(),
+            categoryId: selection.categoryId.toString(),
+          })),
       );
 
       const offeredServiceIds = new Set(
@@ -155,8 +121,7 @@ async function createEnquiry(req, res, next) {
         return (
           !validServices.has(serviceId) ||
           !vendorService ||
-          validServices.get(serviceId) !== vendorService.categoryId ||
-          !allowedCategoryIds.includes(vendorService.categoryId)
+          validServices.get(serviceId) !== vendorService.categoryId
         );
       });
 
@@ -168,13 +133,29 @@ async function createEnquiry(req, res, next) {
       }
     }
 
+    // Generate globally sequential enquiry number
+    const counter = await Counter.findByIdAndUpdate(
+      "enquiry",
+      {
+        $inc: { sequence: 1 },
+      },
+      {
+        new: true,
+        upsert: true,
+        setDefaultsOnInsert: true,
+      },
+    );
+
+    const enquiryNumber = `HEI-${String(counter.sequence).padStart(3, "0")}`;
+
+    // Create enquiry
     const enquiry = await Enquiry.create({
+      enquiryNumber,
       customerId: customer._id,
       vendorId: vendor._id,
       customerNameSnapshot: user.fullName,
       customerPhoneSnapshot: user.phoneNumber,
       ...(user.email ? { email: user.email } : {}),
-      eventTypeId: eventType._id,
       eventDate,
       eventLocation,
       guestCount,

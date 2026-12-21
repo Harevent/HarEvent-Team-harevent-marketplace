@@ -13,6 +13,9 @@ const enquiryRoutes = require("./routes/enquiries");
 const vendorEnquiryRoutes = require("./routes/vendorEnquiries");
 const vendorDashboardRoutes = require("./routes/vendorDashboard");
 const vendorProfileChangeRoutes = require("./routes/vendorProfileChange");
+const profileViewRoutes = require("./routes/profileViewRoutes");
+const vendorProfileViewsRoutes = require("./routes/vendorProfileViews");
+
 const adminVendorRoutes = require("./routes/adminVendors");
 
 const app = express();
@@ -72,10 +75,13 @@ app.use("/api/services", serviceRoutes);
 app.use("/api/vendor-categories", categoryRoutes);
 app.use("/api/customers", customerRoutes);
 app.use("/api/enquiries", enquiryRoutes);
-app.use("/api/vendor/enquiries", vendorEnquiryRoutes);
-app.use("/api/vendor/dashboard", vendorDashboardRoutes);
 
+app.use("/api/vendor/dashboard", vendorDashboardRoutes);
+app.use("/api/vendor/enquiries", vendorEnquiryRoutes);
+app.use("/api/vendor/profile-views", vendorProfileViewsRoutes);
+app.use("/api/profile-views", profileViewRoutes);
 app.use("/api/vendor/profile-change", vendorProfileChangeRoutes);
+
 app.use("/api/admin/vendors", adminVendorRoutes);
 // Handle unknown routes.
 app.use((req, res) => {

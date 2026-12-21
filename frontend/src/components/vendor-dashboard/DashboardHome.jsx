@@ -18,8 +18,7 @@ import { useVendorDashboard } from "./VendorDashboardContext";
 
 export default function DashboardHome() {
   const {
-    INITIAL_PROFILE_VIEW_GROUPS,
-
+    profileViews = [],
     PRO_TIPS,
     STATUS_BADGE_CLASS,
 
@@ -34,10 +33,9 @@ export default function DashboardHome() {
     setPreviewModalOpen,
   } = useVendorDashboard();
   const [verificationInfoOpen, setVerificationInfoOpen] = useState(false);
-  const totalViewCount = INITIAL_PROFILE_VIEW_GROUPS.reduce(
-    (sum, group) => sum + group.viewers.length,
-    0,
-  );
+  const totalViewCount = profileViews.filter(
+    (view) => view.countedInTotal,
+  ).length;
 
   return (
     <div className="space-y-6">

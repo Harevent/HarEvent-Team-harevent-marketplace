@@ -2,63 +2,27 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import SearchableSelect from "./SearchableSelect";
 import { searchIndianCities } from "../data/cities";
 
-const POPULAR_INDIAN_CITIES = [
-  "Mumbai",
-  "Delhi",
-  "Bengaluru",
-  "Pune",
-  "Hyderabad",
-  "Chennai",
-  "Kolkata",
-  "Jaipur",
-  "Ahmedabad",
-  "Surat",
-  "Goa",
-  "Udaipur",
-  "Chandigarh",
-  "Lucknow",
-  "Indore",
-  "Nagpur",
-  "Kochi",
-  "Bhopal",
-  "Vadodara",
-  "Coimbatore",
-  "Visakhapatnam",
-  "Patna",
-  "Guwahati",
-  "Varanasi",
-  "Agra",
-  "Amritsar",
-  "Dehradun",
-  "Mysuru",
-  "Nashik",
-  "Thane",
-  "Navi Mumbai",
-  "Gurugram",
-  "Noida",
-];
-
 function dedupeCities(list) {
   const seen = new Set();
-  const result = [];
-  for (const item of list) {
+
+  return list.filter((item) => {
     const clean = String(item ?? "").trim();
-    if (!clean) continue;
+    if (!clean) return false;
+
     const key = clean.toLowerCase();
-    if (!seen.has(key)) {
-      seen.add(key);
-      result.push(clean);
-    }
-  }
-  return result;
+
+    if (seen.has(key)) return false;
+
+    seen.add(key);
+    return true;
+  });
 }
 
 export default function CitySearchSelect({
   value,
   onChange,
-  priorityCities = [],
-  placeholder = "Search or select city",
-  searchPlaceholder = "Type city name...",
+  placeholder = "Search city",
+  searchPlaceholder = "Type at least 2 characters...",
   ariaLabel = "City",
   name,
   required = false,
@@ -71,13 +35,9 @@ export default function CitySearchSelect({
   const [apiCities, setApiCities] = useState([]);
   const [loading, setLoading] = useState(false);
 
-  const baseCities = useMemo(
-    () => dedupeCities([...priorityCities, ...POPULAR_INDIAN_CITIES]),
-    [priorityCities],
-  );
-
   const handleQueryChange = useCallback((nextQuery) => {
     setQuery(nextQuery);
+
     if (nextQuery.trim().length < 2) {
       setApiCities([]);
       setLoading(false);
@@ -88,19 +48,23 @@ export default function CitySearchSelect({
 
   useEffect(() => {
     const trimmed = query.trim();
-    if (trimmed.length < 2) {
-      return undefined;
-    }
+
+    if (trimmed.length < 2) return undefined;
 
     let cancelled = false;
 
     const timer = setTimeout(async () => {
       try {
-        const results = await searchIndianCities(trimmed, { limit: 15 });
+        const results = await searchIndianCities(trimmed, {
+          limit: 15,
+        });
+
         if (!cancelled) {
           setApiCities(Array.isArray(results) ? results : []);
         }
-      } catch {
+      } catch (error) {
+        console.error("City search failed:", error);
+
         if (!cancelled) {
           setApiCities([]);
         }
@@ -119,25 +83,13 @@ export default function CitySearchSelect({
 
   const options = useMemo(() => {
     const trimmed = query.trim();
-    if (!trimmed) {
-      return dedupeCities(value ? [value, ...baseCities] : baseCities);
+
+    if (trimmed.length < 2) {
+      return value ? [value] : [];
     }
 
-    const q = trimmed.toLowerCase();
-    const localMatches = baseCities.filter((city) =>
-      city.toLowerCase().includes(q),
-    );
-    const merged = dedupeCities([...localMatches, ...apiCities]);
-
-    if (
-      trimmed.length >= 2 &&
-      !merged.some((city) => city.toLowerCase() === q)
-    ) {
-      merged.push(trimmed);
-    }
-
-    return merged;
-  }, [apiCities, baseCities, query, value]);
+    return dedupeCities(apiCities);
+  }, [apiCities, query, value]);
 
   return (
     <SearchableSelect

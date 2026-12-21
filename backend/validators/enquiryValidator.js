@@ -1,4 +1,3 @@
-
 const { z } = require("zod");
 
 const objectIdSchema = z
@@ -11,11 +10,11 @@ const uniqueIds = (ids) => new Set(ids).size === ids.length;
 const enquiryCreateSchema = z.strictObject({
   vendorId: objectIdSchema,
 
-  eventTypeId: objectIdSchema,
-
-  eventDate: z.iso.date({
-    error: "Please provide a valid event date in YYYY-MM-DD format",
-  }).transform((value) => new Date(`${value}T00:00:00.000Z`)),
+  eventDate: z.iso
+    .date({
+      error: "Please provide a valid event date in YYYY-MM-DD format",
+    })
+    .transform((value) => new Date(`${value}T00:00:00.000Z`)),
 
   eventLocation: z
     .string()

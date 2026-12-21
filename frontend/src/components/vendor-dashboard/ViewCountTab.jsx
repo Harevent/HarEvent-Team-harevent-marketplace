@@ -8,56 +8,176 @@ const RANGE_FILTERS = [
   { id: "custom", label: "Custom Range" },
 ];
 
-// The same records can be read two ways: every individual profile view, or one
-// row per customer (a "new customer" is a customer seen in the selected range).
 const VIEW_MODE = {
   views: "views",
   newCustomers: "newCustomers",
 };
 
+const INDIA_TIMEZONE = "Asia/Kolkata";
+
+function getIndiaDateKey(date) {
+  if (!date) return "";
+
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: INDIA_TIMEZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date(date));
+
+  const values = Object.fromEntries(
+    parts.map(({ type, value }) => [type, value]),
+  );
+
+  return `${values.year}-${values.month}-${values.day}`;
+}
+
+function shiftDateKey(dateKey, days) {
+  const date = new Date(`${dateKey}T00:00:00.000Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+function formatIndiaDate(date) {
+  if (!date) return "";
+
+  return new Intl.DateTimeFormat("en-IN", {
+    timeZone: INDIA_TIMEZONE,
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  }).format(new Date(date));
+}
+
+function formatIndiaTime(date) {
+  if (!date) return "";
+
+  return new Intl.DateTimeFormat("en-IN", {
+    timeZone: INDIA_TIMEZONE,
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+  }).format(new Date(date));
+}
+
+function formatPhone(phone) {
+  if (!phone) return "Phone unavailable";
+
+  return phone.startsWith("+") ? phone : `+91 ${phone}`;
+}
+
 export default function ViewCountTab() {
-  const { INITIAL_PROFILE_VIEW_GROUPS } = useVendorDashboard();
+  const {
+    profileViews = [],
+    profileViewsLoading,
+    profileViewsError,
+  } = useVendorDashboard();
+
   const [range, setRange] = useState("today");
   const [viewMode, setViewMode] = useState(VIEW_MODE.views);
+  const [customRange, setCustomRange] = useState({
+    from: "",
+    to: "",
+  });
 
+  const todayKey = getIndiaDateKey(new Date());
+  const yesterdayKey = shiftDateKey(todayKey, -1);
+  const sevenDaysAgoKey = shiftDateKey(todayKey, -6);
+
+  // Filter records according to the selected date range.
   const groups = useMemo(() => {
-    if (range === "today" || range === "yesterday") {
-      return INITIAL_PROFILE_VIEW_GROUPS.filter((g) => g.range === range);
-    }
-    // Last 7 Days & Custom Range → all recorded day groups.
-    return INITIAL_PROFILE_VIEW_GROUPS;
-  }, [INITIAL_PROFILE_VIEW_GROUPS, range]);
+    const filteredViews = profileViews.filter((view) => {
+      const dateKey = getIndiaDateKey(view.viewDate || view.viewedAt);
 
+      if (range === "today") return dateKey === todayKey;
+
+      if (range === "yesterday") return dateKey === yesterdayKey;
+
+      if (range === "last7days") {
+        return dateKey >= sevenDaysAgoKey && dateKey <= todayKey;
+      }
+
+      if (range === "custom") {
+        if (customRange.from && dateKey < customRange.from) return false;
+        if (customRange.to && dateKey > customRange.to) return false;
+      }
+
+      return true;
+    });
+
+    const grouped = new Map();
+
+    filteredViews.forEach((viewer) => {
+      const date = viewer.viewDate || viewer.viewedAt;
+      const dateKey = getIndiaDateKey(date);
+
+      if (!grouped.has(dateKey)) {
+        grouped.set(dateKey, []);
+      }
+
+      grouped.get(dateKey).push(viewer);
+    });
+
+    return Array.from(grouped.entries())
+      .sort(([a], [b]) => b.localeCompare(a))
+      .map(([dateKey, viewers]) => ({
+        day:
+          dateKey === todayKey
+            ? "Today"
+            : dateKey === yesterdayKey
+              ? "Yesterday"
+              : formatIndiaDate(viewers[0]?.viewDate || viewers[0]?.viewedAt),
+        dateLabel: formatIndiaDate(
+          viewers[0]?.viewDate || viewers[0]?.viewedAt,
+        ),
+        viewers,
+      }));
+  }, [
+    profileViews,
+    range,
+    todayKey,
+    yesterdayKey,
+    sevenDaysAgoKey,
+    customRange,
+  ]);
+
+  // Total Views = acknowledged records only.
   const totalViews = useMemo(
-    () => groups.reduce((sum, g) => sum + g.viewers.length, 0),
+    () =>
+      groups.reduce(
+        (sum, group) =>
+          sum + group.viewers.filter((view) => view.countedInTotal).length,
+        0,
+      ),
     [groups],
   );
 
-  // One row per unique customer in the selected range (their first view wins).
-  const newCustomers = useMemo(() => {
-    const byPhone = new Map();
-    groups.forEach((group) => {
-      group.viewers.forEach((viewer) => {
-        if (!byPhone.has(viewer.phone)) {
-          byPhone.set(viewer.phone, { ...viewer, day: group.day });
-        }
-      });
-    });
-    return Array.from(byPhone.values());
-  }, [groups]);
+  // New Customers = pending records only.
+  const newCustomers = useMemo(
+    () =>
+      groups.flatMap((group) =>
+        group.viewers
+          .filter((view) => !view.countedInTotal)
+          .map((view) => ({
+            ...view,
+            day: group.dateLabel,
+          })),
+      ),
+    [groups],
+  );
 
   const stats = [
     {
       id: VIEW_MODE.views,
       label: "Total Views",
       value: totalViews,
-      hint: "Show every profile view",
+      hint: "Show every counted profile view",
     },
     {
       id: VIEW_MODE.newCustomers,
       label: "New Customers",
       value: newCustomers.length,
-      hint: "Show one row per customer",
+      hint: "Show pending new customers",
     },
   ];
 
@@ -72,9 +192,10 @@ export default function ViewCountTab() {
           <p className="mt-0.5 text-[14px] text-[#778DA9]">
             {viewMode === VIEW_MODE.views
               ? "Day-wise record of customers who viewed your profile."
-              : "One row per customer who viewed your profile in this period."}
+              : "Customers who viewed your profile in this period."}
           </p>
         </div>
+
         <div className="flex flex-wrap gap-2">
           {RANGE_FILTERS.map((f) => (
             <button
@@ -93,10 +214,57 @@ export default function ViewCountTab() {
         </div>
       </div>
 
-      {/* Stats — click a card to switch the records shown below */}
+      {/* Custom Date Range */}
+      {range === "custom" && (
+        <div className="mt-4 flex flex-wrap items-end gap-3">
+          <label className="flex flex-col gap-1 text-[13px] font-medium text-[#415A77]">
+            From
+            <input
+              type="date"
+              value={customRange.from}
+              max={customRange.to || todayKey}
+              onChange={(e) =>
+                setCustomRange((prev) => ({
+                  ...prev,
+                  from: e.target.value,
+                }))
+              }
+              className="rounded-lg border border-[#E0E1DD] px-3 py-2 text-[13px]"
+            />
+          </label>
+
+          <label className="flex flex-col gap-1 text-[13px] font-medium text-[#415A77]">
+            To
+            <input
+              type="date"
+              value={customRange.to}
+              min={customRange.from || undefined}
+              max={todayKey}
+              onChange={(e) =>
+                setCustomRange((prev) => ({
+                  ...prev,
+                  to: e.target.value,
+                }))
+              }
+              className="rounded-lg border border-[#E0E1DD] px-3 py-2 text-[13px]"
+            />
+          </label>
+
+          <button
+            type="button"
+            onClick={() => setCustomRange({ from: "", to: "" })}
+            className="rounded-lg border border-[#E0E1DD] px-3 py-2 text-[13px] font-medium text-[#415A77] hover:bg-[#F4F5F3]"
+          >
+            Clear dates
+          </button>
+        </div>
+      )}
+
+      {/* Stats */}
       <div className="mt-5 grid max-w-md grid-cols-2 gap-4">
         {stats.map((stat) => {
           const active = viewMode === stat.id;
+
           return (
             <button
               key={stat.id}
@@ -121,9 +289,17 @@ export default function ViewCountTab() {
         })}
       </div>
 
-      {/* Day-wise Viewer List (Total Views) OR customer list (New Customers) */}
+      {/* Records */}
       <div className="mt-5 space-y-5">
-        {viewMode === VIEW_MODE.views ? (
+        {profileViewsLoading ? (
+          <p className="rounded-xl border border-[#E0E1DD] px-4 py-8 text-center text-[14px] text-[#778DA9]">
+            Loading profile views...
+          </p>
+        ) : profileViewsError ? (
+          <p className="rounded-xl border border-[#E0E1DD] px-4 py-8 text-center text-[14px] text-red-600">
+            {profileViewsError}
+          </p>
+        ) : viewMode === VIEW_MODE.views ? (
           groups.length === 0 ? (
             <p className="rounded-xl border border-[#E0E1DD] px-4 py-8 text-center text-[14px] text-[#778DA9]">
               No profile views in this period.
@@ -131,7 +307,7 @@ export default function ViewCountTab() {
           ) : (
             groups.map((group) => (
               <div
-                key={group.day}
+                key={group.day + group.dateLabel}
                 className="overflow-hidden rounded-xl border border-[#E0E1DD]"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 bg-[#F4F5F3] px-4 py-2.5">
@@ -144,28 +320,35 @@ export default function ViewCountTab() {
                     </span>
                   </div>
                   <span className="text-[13px] font-semibold text-[#415A77]">
-                    {group.viewers.length} views
+                    {group.viewers.filter((view) => view.countedInTotal).length}{" "}
+                    views
                   </span>
                 </div>
+
                 <div className="divide-y divide-[#E0E1DD] bg-white">
-                  {group.viewers.map((viewer) => (
-                    <div
-                      key={viewer.id}
-                      className="flex items-center justify-between gap-3 px-4 py-3"
-                    >
-                      <div className="min-w-0">
-                        <p className="truncate text-[15px] font-semibold text-[#0D1B2A]">
-                          {viewer.name}
-                        </p>
-                        <p className="mt-0.5 truncate text-[13px] text-[#415A77]">
-                          +91 {viewer.phone} · {viewer.city} · {viewer.source}
-                        </p>
+                  {group.viewers
+                    .filter((view) => view.countedInTotal)
+                    .map((viewer) => (
+                      <div
+                        key={viewer.id}
+                        className="flex items-center justify-between gap-3 px-4 py-3"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate text-[15px] font-semibold text-[#0D1B2A]">
+                            {viewer.name}
+                          </p>
+                          <p className="mt-0.5 truncate text-[13px] text-[#415A77]">
+                            {viewer.email || "Email unavailable"} ·{" "}
+                            {formatPhone(viewer.phone)} ·{" "}
+                            {viewer.city || "City unavailable"}
+                          </p>
+                        </div>
+
+                        <span className="shrink-0 text-[13px] text-[#778DA9]">
+                          {formatIndiaTime(viewer.viewedAt)}
+                        </span>
                       </div>
-                      <span className="shrink-0 text-[13px] text-[#778DA9]">
-                        {viewer.time}
-                      </span>
-                    </div>
-                  ))}
+                    ))}
                 </div>
               </div>
             ))
@@ -187,12 +370,15 @@ export default function ViewCountTab() {
                       {customer.name}
                     </p>
                     <p className="mt-0.5 truncate text-[13px] text-[#415A77]">
-                      +91 {customer.phone} · {customer.city} · {customer.source}
+                      {customer.email || "Email unavailable"} ·{" "}
+                      {formatPhone(customer.phone)} ·{" "}
+                      {customer.city || "City unavailable"}
                     </p>
                   </div>
+
                   <div className="shrink-0 text-right">
                     <p className="text-[13px] text-[#778DA9]">
-                      {customer.time}
+                      {formatIndiaTime(customer.viewedAt)}
                     </p>
                     <p className="text-[12px] text-[#778DA9]">{customer.day}</p>
                   </div>

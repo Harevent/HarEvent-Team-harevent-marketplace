@@ -5,6 +5,13 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const enquirySchema = new mongoose.Schema(
   {
+    enquiryNumber: {
+      type: String,
+      unique: true,
+      sparse: true,
+      immutable: true,
+      trim: true,
+    },
     customerId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Customer",
@@ -27,20 +34,26 @@ const enquirySchema = new mongoose.Schema(
       required: true,
       trim: true,
       immutable: true,
-      match: [E164_PHONE_PATTERN, "Customer phone snapshot must be in E.164 format"],
+      match: [
+        E164_PHONE_PATTERN,
+        "Customer phone snapshot must be in E.164 format",
+      ],
     },
     email: {
       type: String,
       trim: true,
       lowercase: true,
       immutable: true,
-      set: (value) => typeof value === "string" && !value.trim() ? undefined : value,
+      set: (value) =>
+        typeof value === "string" && !value.trim() ? undefined : value,
       match: [EMAIL_PATTERN, "Enquiry email address is invalid"],
     },
+
     eventTypeId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "EventType",
-      required: true,
+      required: false,
+      default: undefined,
     },
     eventDate: {
       type: Date,
@@ -59,10 +72,17 @@ const enquirySchema = new mongoose.Schema(
       },
     },
     requiredServices: {
-      type: [{ type: mongoose.Schema.Types.ObjectId, ref: "Category", required: true }],
+      type: [
+        {
+          type: mongoose.Schema.Types.ObjectId,
+          ref: "Category",
+          required: true,
+        },
+      ],
       default: [],
       validate: {
-        validator: (values) => Array.isArray(values) &&
+        validator: (values) =>
+          Array.isArray(values) &&
           values.every((value) => value != null) &&
           new Set(values.map(String)).size === values.length,
         message: "Required services must contain unique, non-null Category IDs",
@@ -72,7 +92,10 @@ const enquirySchema = new mongoose.Schema(
       type: Number,
       required: true,
       min: [0, "Budget cannot be negative"],
-      validate: { validator: Number.isFinite, message: "Budget must be a finite number" },
+      validate: {
+        validator: Number.isFinite,
+        message: "Budget must be a finite number",
+      },
     },
     message: {
       type: String,

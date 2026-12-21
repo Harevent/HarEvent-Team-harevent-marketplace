@@ -17,6 +17,8 @@ export default function LeadsInquiryTab() {
     setLeadSearch,
     setReplyDraft,
     setReplyError,
+    enquiriesLoading,
+    enquiriesError,
   } = useVendorDashboard();
 
   return (
@@ -52,43 +54,62 @@ export default function LeadsInquiryTab() {
         </div>
 
         <div className="flex-1 divide-y divide-[#E0E1DD] overflow-y-auto">
-          {filteredEnquiries.map((item) => {
-            const active = activeLead?.id === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => handleSelectLead(item)}
-                className={`block w-full border-l-3 p-4 text-left transition ${
-                  active
-                    ? "border-l-[#1B263B] bg-[#F4F5F3]"
-                    : "border-l-transparent hover:bg-[#F8F9F8]"
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="truncate text-[15px] font-semibold text-[#0D1B2A]">
-                    {item.clientName}
-                  </span>
-                  <span className="text-[12px] text-[#778DA9]">
-                    {item.receivedAt}
-                  </span>
-                </div>
-                <p className="mt-1 text-[13px] text-[#415A77]">
-                  {item.eventType} · {item.city}
-                </p>
-                <div className="mt-2 flex items-center justify-between">
-                  <span className="text-[13px] font-medium tabular-nums text-[#778DA9]">
-                    {item.eventDate} · {item.budget}
-                  </span>
-                  <span
-                    className={`rounded-md px-2.5 py-0.5 text-[12px] font-semibold ${STATUS_BADGE_CLASS[item.status]}`}
-                  >
-                    {item.status}
-                  </span>
-                </div>
-              </button>
-            );
-          })}
+          {enquiriesLoading ? (
+            <p className="p-6 text-center text-sm text-[#778DA9]">
+              Loading enquiries...
+            </p>
+          ) : enquiriesError ? (
+            <p className="p-6 text-center text-sm text-red-600">
+              {enquiriesError}
+            </p>
+          ) : filteredEnquiries.length === 0 ? (
+            <p className="p-6 text-center text-sm text-[#778DA9]">
+              No enquiries received yet.
+            </p>
+          ) : (
+            filteredEnquiries.map((item) => {
+              const active = activeLead?.id === item.id;
+
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleSelectLead(item)}
+                  className={`block w-full border-l-3 p-4 text-left transition ${
+                    active
+                      ? "border-l-[#1B263B] bg-[#F4F5F3]"
+                      : "border-l-transparent hover:bg-[#F8F9F8]"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="truncate text-[15px] font-semibold text-[#0D1B2A]">
+                      {item.clientName}
+                    </span>
+
+                    <span className="text-[12px] text-[#778DA9]">
+                      {item.receivedAt}
+                    </span>
+                  </div>
+
+                  <p className="mt-1 text-[13px] text-[#415A77]">{item.city}</p>
+
+                  <div className="mt-2 flex items-center justify-between">
+                    <span className="text-[13px] font-medium tabular-nums text-[#778DA9]">
+                      {item.eventDate} · {item.budget}
+                    </span>
+
+                    <span
+                      className={`rounded-md px-2.5 py-0.5 text-[12px] font-semibold ${
+                        STATUS_BADGE_CLASS[item.status]
+                      }`}
+                    >
+                      {item.status}
+                    </span>
+                  </div>
+                </button>
+              );
+            })
+          )}
         </div>
       </div>
 
@@ -100,7 +121,7 @@ export default function LeadsInquiryTab() {
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
                   <span className="text-[12px] font-bold uppercase tracking-wider text-[#778DA9]">
-                    {activeLead.id}
+                    {activeLead.enquiryNumber}
                   </span>
                   <span
                     className={`rounded-md px-2.5 py-0.5 text-[12px] font-semibold ${STATUS_BADGE_CLASS[activeLead.status]}`}
@@ -112,19 +133,19 @@ export default function LeadsInquiryTab() {
                   {activeLead.clientName}
                 </h2>
                 <p className="break-words text-[14px] text-[#415A77]">
-                  +91 {activeLead.phone} · {activeLead.email}
+                  {activeLead.phone} · {activeLead.email}
                 </p>
               </div>
 
               <div className="flex flex-wrap gap-2">
                 <a
-                  href={`tel:+91${digitsOnly(activeLead.phone)}`}
+                  href={`tel:${activeLead.phone}`}
                   className="vd-btn-call h-9 px-3.5"
                 >
                   <Phone size={14} /> Call
                 </a>
                 <a
-                  href={`https://wa.me/91${digitsOnly(activeLead.phone)}`}
+                  href={`https://wa.me/${digitsOnly(activeLead.phone)}`}
                   target="_blank"
                   rel="noreferrer"
                   className="vd-btn-whatsapp h-9 px-3.5"

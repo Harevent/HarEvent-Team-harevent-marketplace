@@ -798,3 +798,65 @@ export const updateMyVendorEnquiry = async (
     },
   );
 };
+
+export const createEnquiry = async (enquiryData) =>
+  apiRequest("/enquiries", {
+    method: "POST",
+    body: JSON.stringify(enquiryData),
+  });
+
+// GET logged-in vendor's enquiries
+export const getVendorEnquiries = async () => {
+  return apiRequest("/vendor/enquiries", {
+    method: "GET",
+  });
+};
+
+// Update enquiry status and vendor response
+export const updateVendorEnquiryStatus = async (
+  enquiryId,
+  { status, vendorResponse } = {},
+) => {
+  return apiRequest(
+    `/vendor/enquiries/${encodeURIComponent(enquiryId)}/status`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({ status, vendorResponse }),
+    },
+  );
+};
+
+/**
+ * Record a customer viewing a vendor's public profile.
+ * POST /api/profile-views/:vendorId
+ */
+export const recordVendorProfileView = async (vendorId) => {
+  if (!vendorId) {
+    throw new Error("Vendor ID is required.");
+  }
+
+  return apiRequest(`/profile-views/${encodeURIComponent(vendorId)}`, {
+    method: "POST",
+  });
+};
+
+/**
+ * Get profile views and pending new customers for the logged-in vendor.
+ * GET /api/vendor/profile-views
+ */
+export const getMyVendorProfileViews = async () => {
+  return apiRequest("/vendor/profile-views", {
+    method: "GET",
+  });
+};
+
+/**
+ * Mark pending profile views as counted.
+ * POST /api/vendor/profile-views/acknowledge
+ */
+export const acknowledgeMyVendorProfileViews = async (viewIds) => {
+  return apiRequest("/vendor/profile-views/acknowledge", {
+    method: "POST",
+    body: JSON.stringify({ viewIds }),
+  });
+};
