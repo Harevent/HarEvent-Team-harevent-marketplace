@@ -9,6 +9,24 @@ function escapeRegex(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+function escapeCsvCell(value) {
+  let text = value === null || value === undefined ? "" : String(value);
+
+  // Prevent spreadsheet formula injection.
+  if (/^[\s]*[=+\-@\t\r]/.test(text)) {
+    text = `'${text}`;
+  }
+
+  return `"${text.replace(/"/g, '""')}"`;
+}
+
+function createCsv(headers, rows) {
+  return [
+    headers.map(escapeCsvCell).join(","),
+    ...rows.map((row) => row.map(escapeCsvCell).join(",")),
+  ].join("\r\n");
+}
+
 // GET: List and filter vendor app lications.
 async function getVendorApplications(req, res, next) {
   try {
@@ -153,6 +171,143 @@ async function getVendorApplications(req, res, next) {
     return next(error);
   }
 }
+
+
+// GET: Export filtered vendors as CSV.
+async function exportVendorsCsv(req, res, next) {
+  try {
+    const {
+      status = "pending",
+      search,
+      city,
+      state,
+      categoryId,
+      eventTypeId,
+      isActive,
+    } = req.query;
+
+    // Validate filters using the same rules as vendor listing.
+    if (!["pending", "approved", "rejected", "all"].includes(status)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid vendor status.",
+      });
+    }
+
+    if (
+      (categoryId && !mongoose.isValidObjectId(categoryId)) ||
+      (eventTypeId && !mongoose.isValidObjectId(eventTypeId))
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid category ID or event type ID.",
+      });
+    }
+
+    if (
+      isActive !== undefined &&
+      !["true", "false"].includes(isActive)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "isActive must be true or false.",
+      });
+    }
+
+    const filter = {
+      deletedAt: null,
+    };
+
+    if (status !== "all") {
+      filter.approvalStatus = status;
+    }
+
+    if (search && search.trim()) {
+      const searchRegex = {
+        $regex: escapeRegex(search.trim()),
+        $options: "i",
+      };
+
+      filter.$or = [
+        { businessName: searchRegex },
+        { publicVendorId: searchRegex },
+      ];
+    }
+
+    if (city && city.trim()) {
+      filter["location.city"] = {
+        $regex: escapeRegex(city.trim()),
+        $options: "i",
+      };
+    }
+
+    if (state && state.trim()) {
+      filter["location.state"] = {
+        $regex: escapeRegex(state.trim()),
+        $options: "i",
+      };
+    }
+
+    if (categoryId) {
+      filter.categoryIds = categoryId;
+    }
+
+    if (eventTypeId) {
+      filter.eventTypeIds = eventTypeId;
+    }
+
+    if (isActive !== undefined) {
+      filter.isActive = isActive === "true";
+    }
+
+    const vendors = await Vendor.find(filter)
+      .select("-__v")
+      .populate("userId", "fullName phoneNumber email")
+      .sort({ createdAt: -1 })
+      .lean();
+
+    const headers = [
+      "Vendor ID",
+      "Business Name",
+      "Contact Name",
+      "Phone Number",
+      "Email",
+      "City",
+      "State",
+      "Approval Status",
+      "Active",
+      "Registration Date",
+    ];
+
+    const rows = vendors.map((vendor) => [
+      vendor.publicVendorId,
+      vendor.businessName,
+      vendor.userId?.fullName,
+      vendor.userId?.phoneNumber,
+      vendor.userId?.email,
+      vendor.location?.city,
+      vendor.location?.state,
+      vendor.approvalStatus,
+      vendor.isActive ? "Yes" : "No",
+      vendor.createdAt
+        ? new Date(vendor.createdAt).toISOString()
+        : "",
+    ]);
+
+    const csv = createCsv(headers, rows);
+
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader(
+      "Content-Disposition",
+      'attachment; filename="vendors-export.csv"'
+    );
+
+    return res.status(200).send("\uFEFF" + csv);
+  } catch (error) {
+    return next(error);
+  }
+}
+
 
 // GET: View one vendor application.
 async function getVendorApplicationById(req, res, next) {
@@ -578,6 +733,96 @@ async function getVendorDashboardStats(req, res, next) {
   }
 }
 
+// GET: Vendor distribution grouped by city and state.
+async function getVendorLocationStats(req, res, next) {
+  try {
+    const locations = await Vendor.aggregate([
+      {
+        $match: { deletedAt: null },
+      },
+      {
+        $set: {
+          cityName: {
+            $trim: {
+              input: { $ifNull: ["$location.city", ""] },
+            },
+          },
+          stateName: {
+            $trim: {
+              input: { $ifNull: ["$location.state", ""] },
+            },
+          },
+        },
+      },
+      {
+        $set: {
+          cityName: {
+            $cond: [{ $eq: ["$cityName", ""] }, "Unknown", "$cityName"],
+          },
+          stateName: {
+            $cond: [{ $eq: ["$stateName", ""] }, "Unknown", "$stateName"],
+          },
+        },
+      },
+      {
+        $group: {
+          _id: {
+            city: "$cityName",
+            state: "$stateName",
+          },
+          totalVendors: { $sum: 1 },
+          pendingVendors: {
+            $sum: { $cond: [{ $eq: ["$approvalStatus", "pending"] }, 1, 0] },
+          },
+          approvedVendors: {
+            $sum: { $cond: [{ $eq: ["$approvalStatus", "approved"] }, 1, 0] },
+          },
+          rejectedVendors: {
+            $sum: { $cond: [{ $eq: ["$approvalStatus", "rejected"] }, 1, 0] },
+          },
+          activeVendors: {
+            $sum: { $cond: [{ $eq: ["$isActive", true] }, 1, 0] },
+          },
+          inactiveVendors: {
+            $sum: { $cond: [{ $eq: ["$isActive", false] }, 1, 0] },
+          },
+        },
+      },
+      {
+        $project: {
+          _id: 0,
+          city: "$_id.city",
+          state: "$_id.state",
+          totalVendors: 1,
+          pendingVendors: 1,
+          approvedVendors: 1,
+          rejectedVendors: 1,
+          activeVendors: 1,
+          inactiveVendors: 1,
+        },
+      },
+      { $sort: { state: 1, city: 1 } },
+    ]);
+
+    const totalVendors = locations.reduce(
+      (total, location) => total + location.totalVendors,
+      0
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: "Vendor location statistics fetched successfully.",
+      data: {
+        totalVendors,
+        totalLocations: locations.length,
+        locations,
+      },
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
 module.exports = {
   getVendorApplications,
   getVendorApplicationById,
@@ -585,4 +830,6 @@ module.exports = {
   rejectVendor,
   updateVendorActivationStatus,
   getVendorDashboardStats,
+  getVendorLocationStats,
+  exportVendorsCsv,
 };

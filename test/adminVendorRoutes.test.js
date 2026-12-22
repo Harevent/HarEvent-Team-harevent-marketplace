@@ -1303,3 +1303,342 @@ test("PATCH /api/admin/vendors/:id/activation returns 404 for a missing vendor",
     await closeServer(server);
   }
 });
+
+
+// Vendor location statistics tests.
+
+test("GET /api/admin/vendors/location-stats returns city-wise vendor statistics", async (t) => {
+  mockAuthentication(t);
+
+  const mockLocations = [
+    {
+      city: "Mumbai",
+      state: "Maharashtra",
+      totalVendors: 10,
+      pendingVendors: 2,
+      approvedVendors: 6,
+      rejectedVendors: 2,
+      activeVendors: 5,
+      inactiveVendors: 5,
+    },
+    {
+      city: "Pune",
+      state: "Maharashtra",
+      totalVendors: 4,
+      pendingVendors: 1,
+      approvedVendors: 3,
+      rejectedVendors: 0,
+      activeVendors: 3,
+      inactiveVendors: 1,
+    },
+  ];
+
+  let receivedPipeline;
+
+  t.mock.method(Vendor, "aggregate", async (pipeline) => {
+    receivedPipeline = pipeline;
+    return mockLocations;
+  });
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/admin/vendors/location-stats`,
+      {
+        headers: {
+          Authorization: "Bearer valid-test-token",
+        },
+      }
+    );
+
+    const body = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.equal(body.success, true);
+    assert.equal(body.data.totalVendors, 14);
+    assert.equal(body.data.totalLocations, 2);
+    assert.deepEqual(body.data.locations, mockLocations);
+
+    assert.ok(Array.isArray(receivedPipeline));
+    assert.ok(
+      receivedPipeline.some((stage) => stage.$match?.deletedAt === null),
+      "Aggregation should exclude soft-deleted vendors"
+    );
+  } finally {
+    await closeServer(server);
+  }
+});
+
+test("GET /api/admin/vendors/location-stats returns empty statistics when no vendors exist", async (t) => {
+  mockAuthentication(t);
+
+  t.mock.method(Vendor, "aggregate", async () => []);
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/admin/vendors/location-stats`,
+      {
+        headers: {
+          Authorization: "Bearer valid-test-token",
+        },
+      }
+    );
+
+    const body = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.equal(body.success, true);
+    assert.equal(body.data.totalVendors, 0);
+    assert.equal(body.data.totalLocations, 0);
+    assert.deepEqual(body.data.locations, []);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+test("GET /api/admin/vendors/location-stats returns 401 without authentication", async () => {
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/admin/vendors/location-stats`
+    );
+
+    const body = await response.json();
+
+    assert.equal(response.status, 401);
+    assert.equal(body.success, false);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+test("GET /api/admin/vendors/location-stats returns 403 for a customer", async (t) => {
+  mockAuthentication(t, "customer");
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/admin/vendors/location-stats`,
+      {
+        headers: {
+          Authorization: "Bearer valid-test-token",
+        },
+      }
+    );
+
+    const body = await response.json();
+
+    assert.equal(response.status, 403);
+    assert.equal(body.success, false);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+
+test("GET /api/admin/vendors/export returns downloadable CSV with vendor data", async (t) => {
+  mockAuthentication(t);
+
+  const vendor = {
+    publicVendorId: "VEN-001",
+    businessName: "Test Events",
+    userId: {
+      fullName: "Test Vendor",
+      phoneNumber: "+919876543210",
+      email: "test@example.com",
+    },
+    location: {
+      city: "Mumbai",
+      state: "Maharashtra",
+    },
+    approvalStatus: "approved",
+    isActive: true,
+    createdAt: new Date("2026-12-01T10:00:00.000Z"),
+  };
+
+  t.mock.method(Vendor, "find", () => createQuery([vendor]));
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/admin/vendors/export`,
+      {
+        headers: {
+          Authorization: "Bearer valid-test-token",
+        },
+      }
+    );
+
+    const csv = await response.text();
+
+    assert.equal(response.status, 200);
+    assert.match(
+      response.headers.get("content-type"),
+      /text\/csv/
+    );
+    assert.match(
+      response.headers.get("content-disposition"),
+      /attachment; filename="vendors-export\.csv"/
+    );
+
+    assert.ok(csv.includes("Vendor ID"));
+    assert.ok(csv.includes("Business Name"));
+    assert.ok(csv.includes("Contact Name"));
+    assert.ok(csv.includes("Phone Number"));
+    assert.ok(csv.includes("Email"));
+    assert.ok(csv.includes("City"));
+    assert.ok(csv.includes("State"));
+    assert.ok(csv.includes("Approval Status"));
+
+    assert.ok(csv.includes("VEN-001"));
+    assert.ok(csv.includes("Test Events"));
+    assert.ok(csv.includes("Test Vendor"));
+    assert.ok(csv.includes("Mumbai"));
+    assert.ok(csv.includes("Maharashtra"));
+    assert.ok(csv.includes("approved"));
+  } finally {
+    await closeServer(server);
+  }
+});
+
+test("GET /api/admin/vendors/export applies vendor filters", async (t) => {
+  mockAuthentication(t);
+
+  let receivedFilter;
+
+  t.mock.method(Vendor, "find", (filter) => {
+    receivedFilter = filter;
+    return createQuery([]);
+  });
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/admin/vendors/export?status=approved&city=Mumbai&state=Maharashtra&isActive=true`,
+      {
+        headers: {
+          Authorization: "Bearer valid-test-token",
+        },
+      }
+    );
+
+    assert.equal(response.status, 200);
+    assert.equal(receivedFilter.deletedAt, null);
+    assert.equal(receivedFilter.approvalStatus, "approved");
+    assert.equal(receivedFilter["location.city"].$regex, "Mumbai");
+    assert.equal(receivedFilter["location.state"].$regex, "Maharashtra");
+    assert.equal(receivedFilter.isActive, true);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+test("GET /api/admin/vendors/export returns 400 for invalid status", async (t) => {
+  mockAuthentication(t);
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/admin/vendors/export?status=unknown`,
+      {
+        headers: {
+          Authorization: "Bearer valid-test-token",
+        },
+      }
+    );
+
+    const body = await response.json();
+
+    assert.equal(response.status, 400);
+    assert.equal(body.success, false);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+test("GET /api/admin/vendors/export returns 401 without authentication", async () => {
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/admin/vendors/export`
+    );
+
+    assert.equal(response.status, 401);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+test("GET /api/admin/vendors/export returns 403 for a customer", async (t) => {
+  mockAuthentication(t, "customer");
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/admin/vendors/export`,
+      {
+        headers: {
+          Authorization: "Bearer valid-test-token",
+        },
+      }
+    );
+
+    assert.equal(response.status, 403);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+test("GET /api/admin/vendors/export protects CSV cells against formula injection", async (t) => {
+  mockAuthentication(t);
+
+  const vendor = {
+    publicVendorId: "VEN-002",
+    businessName: "=2+2",
+    userId: {
+      fullName: "Test Vendor",
+      phoneNumber: "1234567890",
+      email: "test@example.com",
+    },
+    location: {
+      city: "Pune",
+      state: "Maharashtra",
+    },
+    approvalStatus: "pending",
+    isActive: false,
+    createdAt: new Date("2026-12-01T10:00:00.000Z"),
+  };
+
+  t.mock.method(Vendor, "find", () => createQuery([vendor]));
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/admin/vendors/export`,
+      {
+        headers: {
+          Authorization: "Bearer valid-test-token",
+        },
+      }
+    );
+
+    const csv = await response.text();
+
+    assert.equal(response.status, 200);
+    assert.ok(csv.includes("\"'=2+2\""));
+  } finally {
+    await closeServer(server);
+  }
+});
+

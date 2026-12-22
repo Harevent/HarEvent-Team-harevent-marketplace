@@ -9,11 +9,13 @@ const { requireRole } = require("../middleware/requireRole");
 
 const {
   getVendorApplications,
+  getVendorLocationStats,
   getVendorApplicationById,
   approveVendor,
   rejectVendor,
   updateVendorActivationStatus,
   getVendorDashboardStats,
+  exportVendorsCsv, // Add this
 } = require("../controllers/adminVendorController");
 
 const router = express.Router();
@@ -30,6 +32,12 @@ router.get("/dashboard/stats", getVendorDashboardStats);
 
 // GET /api/admin/vendors
 router.get("/", getVendorApplications);
+
+// GET /api/admin/vendors/location-stats
+router.get("/location-stats", getVendorLocationStats);
+
+// GET /api/admin/vendors/export
+router.get("/export", exportVendorsCsv);
 
 // GET /api/admin/vendors/:id
 router.get("/:id", getVendorApplicationById);
