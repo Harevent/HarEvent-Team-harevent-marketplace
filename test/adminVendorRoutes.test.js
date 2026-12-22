@@ -1076,3 +1076,230 @@ test("GET /api/admin/vendors returns 400 for an invalid category ID", async (t) 
     await closeServer(server);
   }
 });
+
+// 25. Admin can activate an approved vendor.
+test("PATCH /api/admin/vendors/:id/activation activates an approved vendor", async (t) => {
+  mockAuthentication(t);
+
+  let capturedFilter;
+  let capturedUpdate;
+  let capturedOptions;
+
+  const activatedVendor = {
+    _id: vendorId,
+    approvalStatus: "approved",
+    isActive: true,
+  };
+
+  t.mock.method(
+    Vendor,
+    "findOneAndUpdate",
+    async (filter, update, options) => {
+      capturedFilter = filter;
+      capturedUpdate = update;
+      capturedOptions = options;
+      return activatedVendor;
+    },
+  );
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/admin/vendors/${vendorId}/activation`,
+      {
+        method: "PATCH",
+        headers: {
+          Authorization: "Bearer valid-test-token",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ isActive: true }),
+      },
+    );
+
+    const body = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.equal(body.success, true);
+    assert.equal(body.data.isActive, true);
+
+    assert.deepEqual(capturedFilter, {
+      _id: vendorId,
+      approvalStatus: "approved",
+      deletedAt: null,
+    });
+
+    assert.deepEqual(capturedUpdate, {
+      $set: { isActive: true },
+    });
+
+    assert.equal(capturedOptions.new, true);
+    assert.equal(capturedOptions.runValidators, true);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+// 26. Admin can deactivate an approved vendor.
+test("PATCH /api/admin/vendors/:id/activation deactivates an approved vendor", async (t) => {
+  mockAuthentication(t);
+
+  const deactivatedVendor = {
+    _id: vendorId,
+    approvalStatus: "approved",
+    isActive: false,
+  };
+
+  t.mock.method(
+    Vendor,
+    "findOneAndUpdate",
+    async () => deactivatedVendor,
+  );
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/admin/vendors/${vendorId}/activation`,
+      {
+        method: "PATCH",
+        headers: {
+          Authorization: "Bearer valid-test-token",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ isActive: false }),
+      },
+    );
+
+    const body = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.equal(body.success, true);
+    assert.equal(body.data.isActive, false);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+// 27. Invalid vendor IDs are rejected.
+test("PATCH /api/admin/vendors/:id/activation returns 400 for an invalid ID", async (t) => {
+  mockAuthentication(t);
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/admin/vendors/invalid-id/activation`,
+      {
+        method: "PATCH",
+        headers: {
+          Authorization: "Bearer valid-test-token",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ isActive: true }),
+      },
+    );
+
+    const body = await response.json();
+
+    assert.equal(response.status, 400);
+    assert.equal(body.success, false);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+// 28. Invalid activation request bodies are rejected.
+test("PATCH /api/admin/vendors/:id/activation returns 400 for an invalid body", async (t) => {
+  mockAuthentication(t);
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/admin/vendors/${vendorId}/activation`,
+      {
+        method: "PATCH",
+        headers: {
+          Authorization: "Bearer valid-test-token",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ isActive: "true" }),
+      },
+    );
+
+    const body = await response.json();
+
+    assert.equal(response.status, 400);
+    assert.equal(body.success, false);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+// 29. Vendors that are not approved cannot be activated or deactivated.
+test("PATCH /api/admin/vendors/:id/activation returns 409 for a non-approved vendor", async (t) => {
+  mockAuthentication(t);
+
+  t.mock.method(Vendor, "findOneAndUpdate", async () => null);
+
+  t.mock.method(
+    Vendor,
+    "findOne",
+    () => createQuery({ approvalStatus: "pending" }),
+  );
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/admin/vendors/${vendorId}/activation`,
+      {
+        method: "PATCH",
+        headers: {
+          Authorization: "Bearer valid-test-token",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ isActive: true }),
+      },
+    );
+
+    const body = await response.json();
+
+    assert.equal(response.status, 409);
+    assert.equal(body.success, false);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+// 30. Return 404 when the vendor does not exist.
+test("PATCH /api/admin/vendors/:id/activation returns 404 for a missing vendor", async (t) => {
+  mockAuthentication(t);
+
+  t.mock.method(Vendor, "findOneAndUpdate", async () => null);
+  t.mock.method(Vendor, "findOne", () => createQuery(null));
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/admin/vendors/${vendorId}/activation`,
+      {
+        method: "PATCH",
+        headers: {
+          Authorization: "Bearer valid-test-token",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ isActive: true }),
+      },
+    );
+
+    const body = await response.json();
+
+    assert.equal(response.status, 404);
+    assert.equal(body.success, false);
+  } finally {
+    await closeServer(server);
+  }
+});

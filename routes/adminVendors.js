@@ -12,6 +12,7 @@ const {
   getVendorApplicationById,
   approveVendor,
   rejectVendor,
+  updateVendorActivationStatus,
   getVendorDashboardStats,
 } = require("../controllers/adminVendorController");
 
@@ -39,4 +40,6 @@ router.patch("/:id/approve", approveVendor);
 // PATCH /api/admin/vendors/:id/reject
 router.patch("/:id/reject", rejectVendor);
 
+// PATCH /api/admin/vendors/:id/activation
+router.patch("/:id/activation", updateVendorActivationStatus);
 module.exports = router;

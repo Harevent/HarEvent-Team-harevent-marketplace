@@ -428,6 +428,81 @@ async function rejectVendor(req, res, next) {
   }
 }
 
+
+// PATCH: Activate or deactivate an approved vendor.
+async function updateVendorActivationStatus(req, res, next) {
+  try {
+    const { id } = req.params;
+    const body = req.body || {};
+
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid vendor ID.",
+      });
+    }
+
+    if (
+      Object.keys(body).length !== 1 ||
+      typeof body.isActive !== "boolean"
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Only isActive with a boolean value is allowed.",
+      });
+    }
+
+    const vendor = await Vendor.findOneAndUpdate(
+      {
+        _id: id,
+        approvalStatus: "approved",
+        deletedAt: null,
+      },
+      {
+        $set: {
+          isActive: body.isActive,
+        },
+      },
+      {
+        new: true,
+        runValidators: true,
+      },
+    );
+
+    if (!vendor) {
+      const existingVendor = await Vendor.findOne({
+        _id: id,
+        deletedAt: null,
+      })
+        .select("approvalStatus")
+        .lean();
+
+      if (!existingVendor) {
+        return res.status(404).json({
+          success: false,
+          message: "Vendor not found.",
+        });
+      }
+
+      return res.status(409).json({
+        success: false,
+        message: "Only approved vendors can be activated or deactivated.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: body.isActive
+        ? "Vendor activated successfully."
+        : "Vendor deactivated successfully.",
+      data: vendor,
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+
 // GET: Vendor dashboard statistics.
 async function getVendorDashboardStats(req, res, next) {
   try {
@@ -508,5 +583,6 @@ module.exports = {
   getVendorApplicationById,
   approveVendor,
   rejectVendor,
+  updateVendorActivationStatus,
   getVendorDashboardStats,
 };
