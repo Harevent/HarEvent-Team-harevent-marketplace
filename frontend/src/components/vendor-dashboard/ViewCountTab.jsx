@@ -305,6 +305,15 @@ export default function ViewCountTab() {
               >
                 <div className="overflow-x-auto">
                   <table className="w-full border-collapse text-center">
+                    <colgroup>
+                      <col style={{ width: "10%" }} />
+                      <col style={{ width: "12%" }} />
+                      <col style={{ width: "10%" }} />
+                      <col style={{ width: "14%" }} />
+                      <col style={{ width: "25%" }} />
+                      <col style={{ width: "19%" }} />
+                      <col style={{ width: "10%" }} />
+                    </colgroup>
                     <thead>
                       <tr className="bg-[#1B263B] text-white">
                         <th className="px-4 py-3 text-[12px] font-semibold uppercase tracking-wider">
@@ -354,10 +363,10 @@ export default function ViewCountTab() {
                             <td className="px-4 py-3.5 text-[14px] font-semibold text-[#0D1B2A]">
                               {viewer.name}
                             </td>
-                            <td className="px-4 py-3.5 text-[13px] text-[#415A77]">
+                            <td className="px-4 py-3.5 text-[13px] text-[#415A77] break-words">
                               {viewer.email || "Email unavailable"}
                             </td>
-                            <td className="px-4 py-3.5 text-[13px] tabular-nums text-[#415A77]">
+                            <td className="px-4 py-3.5 text-[13px] tabular-nums text-[#415A77] break-words">
                               {formatPhone(viewer.phone)}
                             </td>
                             <td className="px-4 py-3.5 text-[13px] tabular-nums text-[#778DA9]">
@@ -407,7 +416,7 @@ export default function ViewCountTab() {
                       <td className="px-4 py-3.5 text-[14px] font-semibold text-[#0D1B2A]">
                         {customer.name}
                       </td>
-                      <td className="px-4 py-3.5 text-[13px] text-[#415A77]">
+                      <td className="px-4 py-3.5 text-[13px] text-[#415A77] break-words">
                         {customer.email || "Email unavailable"}
                       </td>
                       <td className="px-4 py-3.5 text-[13px] tabular-nums text-[#415A77]">

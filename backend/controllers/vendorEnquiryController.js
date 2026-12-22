@@ -1,6 +1,6 @@
-
 const mongoose = require("mongoose");
 const Enquiry = require("../models/Enquiry");
+const VendorBooking = require("../models/VendorBooking");
 
 const VALID_TRANSITIONS = {
   pending: ["viewed", "accepted", "rejected"],
@@ -67,6 +67,15 @@ async function updateVendorEnquiryStatus(req, res, next) {
   try {
     const { id } = req.params;
     const { status, vendorResponse } = req.body;
+    if (
+      typeof status !== "string" ||
+      !Object.prototype.hasOwnProperty.call(VALID_TRANSITIONS, status)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid enquiry status.",
+      });
+    }
 
     if (!mongoose.isValidObjectId(id)) {
       return res.status(400).json({
@@ -107,6 +116,28 @@ async function updateVendorEnquiryStatus(req, res, next) {
       });
     }
 
+    if (status === "accepted") {
+      const manuallyBlockedDate = await VendorBooking.exists({
+        vendorId: enquiry.vendorId,
+        bookedDate: enquiry.eventDate,
+      });
+
+      const alreadyBookedDate = await Enquiry.exists({
+        vendorId: enquiry.vendorId,
+        eventDate: enquiry.eventDate,
+        status: "accepted",
+        _id: { $ne: enquiry._id },
+      });
+
+      if (manuallyBlockedDate || alreadyBookedDate) {
+        return res.status(409).json({
+          success: false,
+          message:
+            "This date is unavailable. It may already be blocked or booked.",
+        });
+      }
+    }
+
     enquiry.status = status;
     enquiry.statusUpdatedAt = new Date();
 
@@ -122,6 +153,18 @@ async function updateVendorEnquiryStatus(req, res, next) {
       data: enquiry,
     });
   } catch (error) {
+    // Handle concurrent acceptance of the same vendor/date.
+    if (
+      error.code === 11000 &&
+      error.keyPattern?.vendorId &&
+      error.keyPattern?.eventDate
+    ) {
+      return res.status(409).json({
+        success: false,
+        message: "This date has already been booked.",
+      });
+    }
+
     return next(error);
   }
 }

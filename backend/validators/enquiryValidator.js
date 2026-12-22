@@ -14,7 +14,7 @@ const enquiryCreateSchema = z.strictObject({
     .date({
       error: "Please provide a valid event date in YYYY-MM-DD format",
     })
-    .transform((value) => new Date(`${value}T00:00:00.000Z`)),
+    .transform((value) => new Date(`${value}T00:00:00+05:30`)),
 
   eventLocation: z
     .string()

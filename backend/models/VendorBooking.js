@@ -12,13 +12,27 @@ const vendorBookingSchema = new mongoose.Schema(
       type: Date,
       required: true,
     },
+
+    status: {
+      type: String,
+      enum: ["blocked", "booked"],
+      default: "blocked",
+      required: true,
+    },
+
+    reason: {
+      type: String,
+      trim: true,
+      maxlength: 500,
+      default: "",
+    },
   },
   {
     timestamps: true,
   },
 );
 
-// Prevent duplicate booked dates for the same vendor
+// Prevent duplicate manual entries for the same vendor and date.
 vendorBookingSchema.index(
   {
     vendorId: 1,

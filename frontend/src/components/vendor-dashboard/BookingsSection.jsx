@@ -21,10 +21,10 @@ export default function BookingsSection() {
     blockDateInput,
     blockError,
     blockReasonInput,
-    bookingHistoryFilter,
     bookingHistoryRange,
+    calendarMap,
+    calendarLoading,
     currentMonthSchedule,
-    filteredBookingHistory,
     handleBlockSpecificDate,
     handleCycleCalendarDay,
     monthGridCells,
@@ -33,7 +33,6 @@ export default function BookingsSection() {
     setBlockDateInput,
     setBlockError,
     setBlockReasonInput,
-    setBookingHistoryFilter,
     setBookingHistoryRange,
     upcomingThreeMonthEvents,
   } = useVendorDashboard();
@@ -52,82 +51,71 @@ export default function BookingsSection() {
   );
 
   const handleCalendarDayClick = (monthKey, day) => {
-    setRecentEventKey(`${monthKey}-${String(day).padStart(2, "0")}`);
-    handleCycleCalendarDay(monthKey, day);
-  };
+    const entry = calendarMap[monthKey]?.[day];
 
-  const handleMarkSelectedDateAsBooked = () => {
-    if (!blockDateInput) {
-      setBlockError("Please select a date to book.");
+    // Accepted Harevent bookings cannot be removed.
+    if (entry?.bookingType === "accepted") {
       return;
     }
 
-    const [year, month, day] = blockDateInput.split("-");
-    const monthKey = `${year}-${month}`;
-    const dayNumber = Number(day);
-    const selectedMonth = nextThreeMonths.find((m) => m.key === monthKey);
-
-    if (!selectedMonth) {
-      setBlockError("Choose a date within the next 3 upcoming months.");
-      return;
+    // Only manually created entries can be removed.
+    if (entry?.bookingType === "manual") {
+      setRecentEventKey(`${monthKey}-${String(day).padStart(2, "0")}`);
+      handleCycleCalendarDay(monthKey, day);
     }
-
-    setRecentEventKey(`${monthKey}-${String(dayNumber).padStart(2, "0")}`);
-    setActiveMonthKey(monthKey);
-
-    if (monthKey === activeMonthMeta.key) {
-      const currentState =
-        currentMonthSchedule[dayNumber]?.state || "available";
-      if (currentState === "available") {
-        handleCycleCalendarDay(monthKey, dayNumber);
-        handleCycleCalendarDay(monthKey, dayNumber);
-      } else if (currentState === "blocked") {
-        handleCycleCalendarDay(monthKey, dayNumber);
-      }
-    } else {
-      handleCycleCalendarDay(monthKey, dayNumber);
-      handleCycleCalendarDay(monthKey, dayNumber);
-    }
-
-    setBlockDateInput("");
-    setBlockReasonInput("");
-    setBlockError("");
   };
-
-  const handleSideBlock = (event) => {
+  const handleSideBlock = async (event, status) => {
     event.preventDefault();
+
     if (!blockDateInput) {
-      handleBlockSpecificDate(event);
+      setBlockError("Please select a date.");
       return;
     }
 
     setRecentEventKey(
       `${blockDateInput.slice(0, 7)}-${blockDateInput.slice(8).padStart(2, "0")}`,
     );
-    handleBlockSpecificDate(event);
+
+    await handleBlockSpecificDate(event, status);
   };
 
   const calendarBookingHistory = useMemo(() => {
-    const { from, to } = bookingHistoryRange;
+    const entries = [];
 
-    return [...sortedUpcomingEvents]
-      .map((event) => {
-        const [year, month] = event.monthKey.split("-");
-        const eventDate = `${year}-${month}-${String(event.day).padStart(2, "0")}`;
-        return {
-          id: `${event.monthKey}-${event.day}-${event.state}`,
-          key: `${event.monthKey}-${String(event.day).padStart(2, "0")}`,
+    Object.entries(calendarMap).forEach(([monthKey, days]) => {
+      Object.entries(days || {}).forEach(([day, event]) => {
+        if (!["blocked", "booked"].includes(event.state)) return;
+
+        const eventDate = `${monthKey}-${String(day).padStart(2, "0")}`;
+
+        entries.push({
+          id:
+            event.bookingId || event.enquiryId || `${eventDate}-${event.state}`,
+          key: eventDate,
           eventDate,
           status: event.state === "blocked" ? "Blocked" : "Booked",
-          notes: event.note,
-        };
-      })
+          bookingSource:
+            event.bookingType === "accepted"
+              ? "Harevent"
+              : event.bookingType === "manual"
+                ? "External / Manual"
+                : "Unknown",
+          notes: event.note || "",
+        });
+      });
+    });
+
+    const { from, to } = bookingHistoryRange;
+
+    return entries
       .filter((booking) => {
         if (historyFilter !== "All" && booking.status !== historyFilter) {
           return false;
         }
+
         if (from && booking.eventDate < from) return false;
         if (to && booking.eventDate > to) return false;
+
         return true;
       })
       .sort((a, b) => {
@@ -135,15 +123,15 @@ export default function BookingsSection() {
         if (b.key === recentEventKey) return 1;
         return b.eventDate.localeCompare(a.eventDate);
       });
-  }, [
-    sortedUpcomingEvents,
-    historyFilter,
-    bookingHistoryRange,
-    recentEventKey,
-  ]);
+  }, [calendarMap, historyFilter, bookingHistoryRange, recentEventKey]);
 
   return (
     <div className="space-y-6">
+      {calendarLoading && (
+        <p className="mb-2 text-center text-[13px] text-[#778DA9]">
+          Loading calendar availability...
+        </p>
+      )}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
         <div className="vd-card p-5 sm:p-6 xl:col-span-8">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -152,7 +140,8 @@ export default function BookingsSection() {
                 Next 3 Months Availability
               </h2>
               <p className="text-[13px] text-[#778DA9]">
-                View booked dates and click any date to block or unblock.
+                Accepted bookings are automatic. Click a manually blocked or
+                booked date to remove it.
               </p>
             </div>
 
@@ -210,6 +199,7 @@ export default function BookingsSection() {
                 <button
                   key={day}
                   type="button"
+                  disabled={calendarLoading || info?.bookingType !== "manual"}
                   onClick={() =>
                     handleCalendarDayClick(activeMonthMeta.key, day)
                   }
@@ -246,10 +236,14 @@ export default function BookingsSection() {
         </div>
 
         <div className="space-y-5 xl:col-span-4">
-          <form onSubmit={handleSideBlock} className="vd-card space-y-3 p-5">
+          <form
+            onSubmit={(event) => event.preventDefault()}
+            className="vd-card space-y-3 p-5"
+          >
             <p className="text-[13px] font-bold uppercase tracking-wider text-[#0D1B2A]">
-              Block or Book a Date
+              Manage Calendar Availability
             </p>
+            {/* Date */}
             <input
               type="date"
               value={blockDateInput}
@@ -259,6 +253,7 @@ export default function BookingsSection() {
               }}
               className={`vd-input h-10 px-3 ${blockError ? "is-error" : ""}`}
             />
+            {/* Reason */}
             <input
               type="text"
               placeholder="Reason (optional, e.g. Private event)"
@@ -266,19 +261,27 @@ export default function BookingsSection() {
               onChange={(e) => setBlockReasonInput(e.target.value)}
               className="vd-input h-10 px-3"
             />
-            {blockError && <p className="vd-error-text">{blockError}</p>}
+            {/* Status buttons BELOW reason */}
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
-                className="vd-btn-primary h-10"
-                onClick={handleMarkSelectedDateAsBooked}
+                disabled={calendarLoading}
+                onClick={(e) => handleSideBlock(e, "blocked")}
+                className="vd-btn-primary h-10 w-full disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                Blocked
+              </button>
+
+              <button
+                type="button"
+                disabled={calendarLoading}
+                onClick={(e) => handleSideBlock(e, "booked")}
+                className="vd-btn-primary h-10 w-full disabled:cursor-not-allowed disabled:opacity-60"
               >
                 Booked
               </button>
-              <button type="submit" className="vd-btn-primary h-10">
-                Blocked
-              </button>
             </div>
+            {blockError && <p className="vd-error-text">{blockError}</p>}
           </form>
 
           <div className="vd-card p-5">
@@ -406,7 +409,12 @@ export default function BookingsSection() {
                     >
                       {bk.status}
                     </span>
-                    <span className="text-[#415A77]">{bk.notes}</span>
+                    <div>
+                      <p className="text-[#415A77]">{bk.notes}</p>
+                      <p className="mt-0.5 text-[11px] font-medium text-[#778DA9]">
+                        {bk.bookingSource}
+                      </p>
+                    </div>
                   </div>
                 ))}
               </div>

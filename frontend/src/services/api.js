@@ -860,3 +860,82 @@ export const acknowledgeMyVendorProfileViews = async (viewIds) => {
     body: JSON.stringify({ viewIds }),
   });
 };
+
+/**
+ * Get the logged-in vendor's manually blocked dates.
+ * GET /api/vendor/bookings
+ */
+export const getMyVendorBlockedDates = async () => {
+  return apiRequest("/vendor/bookings", {
+    method: "GET",
+  });
+};
+
+/**
+ * Manually block or book a full calendar date.
+ * POST /api/vendor/bookings
+ */
+export const createMyVendorBlockedDate = async (
+  bookedDate,
+  status = "blocked",
+  reason = "",
+) => {
+  if (!bookedDate) {
+    throw new Error("Please select a date.");
+  }
+
+  if (!["blocked", "booked"].includes(status)) {
+    throw new Error("Invalid calendar status.");
+  }
+
+  return apiRequest("/vendor/bookings", {
+    method: "POST",
+    body: JSON.stringify({
+      bookedDate,
+      status,
+      reason,
+    }),
+  });
+};
+
+/**
+ * Remove a manually blocked or booked date.
+ * DELETE /api/vendor/bookings/:id
+ */
+export const deleteMyVendorBlockedDate = async (bookingId) => {
+  if (!bookingId) {
+    throw new Error("Manual booking ID is required.");
+  }
+
+  return apiRequest(`/vendor/bookings/${encodeURIComponent(bookingId)}`, {
+    method: "DELETE",
+  });
+};
+
+/**
+ * Get the vendor's calendar availability.
+ * Returns manually blocked dates, manual bookings,
+ * and accepted Harevent bookings.
+ */
+export const getMyVendorCalendarAvailability = async () => {
+  return apiRequest("/vendor/bookings/calendar", {
+    method: "GET",
+  });
+};
+
+/**
+ * Get public vendor calendar availability.
+ * GET /api/vendor/bookings/public/:vendorId/calendar
+ */
+export const getPublicVendorCalendarAvailability = async (vendorId) => {
+  if (!vendorId) {
+    throw new Error("Vendor ID is required.");
+  }
+
+  return publicApiRequest(
+    `/vendor/bookings/public/${encodeURIComponent(vendorId)}/calendar`,
+    {
+      method: "GET",
+    },
+  );
+};

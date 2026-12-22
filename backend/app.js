@@ -15,6 +15,7 @@ const vendorDashboardRoutes = require("./routes/vendorDashboard");
 const vendorProfileChangeRoutes = require("./routes/vendorProfileChange");
 const profileViewRoutes = require("./routes/profileViewRoutes");
 const vendorProfileViewsRoutes = require("./routes/vendorProfileViews");
+const vendorBookingRoutes = require("./routes/vendorBookings");
 
 const adminVendorRoutes = require("./routes/adminVendors");
 
@@ -81,6 +82,8 @@ app.use("/api/vendor/enquiries", vendorEnquiryRoutes);
 app.use("/api/vendor/profile-views", vendorProfileViewsRoutes);
 app.use("/api/profile-views", profileViewRoutes);
 app.use("/api/vendor/profile-change", vendorProfileChangeRoutes);
+
+app.use("/api/vendor/bookings", vendorBookingRoutes);
 
 app.use("/api/admin/vendors", adminVendorRoutes);
 // Handle unknown routes.

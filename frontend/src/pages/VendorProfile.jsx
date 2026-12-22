@@ -43,6 +43,7 @@ import {
   createEnquiry,
   getCurrentAccount,
   recordVendorProfileView,
+  getPublicVendorCalendarAvailability,
 } from "../services/api";
 import { getVendorListingBySlug, vendorListings } from "../data/vendorListings";
 import "./VendorProfile.css";
@@ -53,12 +54,9 @@ function toVendorProfile(listing) {
   return {
     ...listing,
     fullName: listing.fullName || listing.businessName,
-    startingPrice: [
-      listing.priceFrom,
-      listing.priceNote !== "sample rate" ? listing.priceNote : null,
-    ]
-      .filter(Boolean)
-      .join(" "),
+    startingPrice:
+      listing.startingPrice ||
+      [listing.priceFrom, listing.priceNote].filter(Boolean).join(" "),
     rating: listing.rating ?? "New",
     reviewCount: listing.reviewCount ?? 0,
     primaryMarket:
@@ -338,7 +336,13 @@ function formatVendorPrice(price) {
   }).format(numericPrice);
 }
 
-function AvailabilityCalendar({ open, onClose, onSelect, selectedDate }) {
+function AvailabilityCalendar({
+  open,
+  onClose,
+  onSelect,
+  selectedDate,
+  publicAvailability,
+}) {
   const [viewMonth, setViewMonth] = useState(new Date());
 
   const year = viewMonth.getFullYear();
@@ -357,22 +361,67 @@ function AvailabilityCalendar({ open, onClose, onSelect, selectedDate }) {
     year: "numeric",
   });
 
+  // Convert dates into YYYY-MM-DD consistently.
+  const getDateKey = (value) => {
+    if (!value) return "";
+    if (typeof value === "string") return value.slice(0, 10);
+
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "";
+
+    return [
+      date.getUTCFullYear(),
+      String(date.getUTCMonth() + 1).padStart(2, "0"),
+      String(date.getUTCDate()).padStart(2, "0"),
+    ].join("-");
+  };
+
+  const blockedDates = new Set(
+    (publicAvailability?.blockedDates || []).map((item) =>
+      getDateKey(item.bookedDate),
+    ),
+  );
+
+  const manualBookedDates = new Set(
+    (publicAvailability?.manualBookedDates || []).map((item) =>
+      getDateKey(item.bookedDate),
+    ),
+  );
+
+  const acceptedBookedDates = new Set(
+    (publicAvailability?.bookedDates || []).map((item) =>
+      getDateKey(item.eventDate),
+    ),
+  );
+
   const goPrev = () =>
     setViewMonth((v) => new Date(v.getFullYear(), v.getMonth() - 1, 1));
+
   const goNext = () =>
     setViewMonth((v) => new Date(v.getFullYear(), v.getMonth() + 1, 1));
+
+  const getDayKey = (d) =>
+    `${year}-${String(monthIndex + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+
+  const getDayStatus = (d) => {
+    const key = getDayKey(d);
+
+    if (blockedDates.has(key)) return "blocked";
+    if (manualBookedDates.has(key)) return "booked";
+    if (acceptedBookedDates.has(key)) return "booked";
+
+    return "";
+  };
 
   const isDisabled = (d) => {
     const date = new Date(year, monthIndex, d);
     date.setHours(0, 0, 0, 0);
-    return date < minDate;
+
+    return date < minDate || Boolean(getDayStatus(d));
   };
 
   const isSelected = (d) => {
-    if (!selectedDate) return false;
-    const date = new Date(year, monthIndex, d);
-    date.setHours(0, 0, 0, 0);
-    return date.toISOString().slice(0, 10) === selectedDate;
+    return getDayKey(d) === selectedDate;
   };
 
   const isToday = (d) => {
@@ -383,9 +432,11 @@ function AvailabilityCalendar({ open, onClose, onSelect, selectedDate }) {
 
   const handleDay = (d) => {
     if (isDisabled(d)) return;
-    const date = new Date(year, monthIndex, d);
-    onSelect(date.toISOString().slice(0, 10));
+    onSelect(getDayKey(d));
   };
+
+  if (!open) return null;
+
   return (
     <div
       className="he-calendar-modal"
@@ -394,6 +445,7 @@ function AvailabilityCalendar({ open, onClose, onSelect, selectedDate }) {
       aria-label="Check availability"
     >
       <div className="he-calendar-backdrop" onClick={onClose} />
+
       <section
         className="he-calendar-card"
         onClick={(e) => e.stopPropagation()}
@@ -423,7 +475,9 @@ function AvailabilityCalendar({ open, onClose, onSelect, selectedDate }) {
           >
             <ChevronLeft size={16} />
           </button>
+
           <span className="he-calendar-month">{monthLabel}</span>
+
           <button
             type="button"
             className="he-calendar-nav-btn"
@@ -449,17 +503,28 @@ function AvailabilityCalendar({ open, onClose, onSelect, selectedDate }) {
 
           {[...Array(daysInMonth)].map((_, i) => {
             const d = i + 1;
+            const status = getDayStatus(d);
+            const disabled = isDisabled(d);
+
             return (
               <button
                 key={d}
                 type="button"
-                className={`he-calendar-day ${
-                  isDisabled(d) ? "disabled" : ""
-                } ${isSelected(d) ? "selected" : ""} ${
-                  isToday(d) ? "today" : ""
-                }`}
+                className={`he-calendar-day
+                  ${disabled ? "disabled" : ""}
+                  ${status}
+                  ${isSelected(d) ? "selected" : ""}
+                  ${isToday(d) ? "today" : ""}
+                `}
                 onClick={() => handleDay(d)}
-                disabled={isDisabled(d)}
+                disabled={disabled}
+                title={
+                  status === "blocked"
+                    ? "Blocked by vendor"
+                    : status === "booked"
+                      ? "Already booked"
+                      : ""
+                }
               >
                 {d}
               </button>
@@ -474,7 +539,7 @@ function AvailabilityCalendar({ open, onClose, onSelect, selectedDate }) {
         <button
           type="button"
           className="he-calendar-done"
-          onClick={() => onClose()}
+          onClick={onClose}
           disabled={!selectedDate}
         >
           Done{selectedDate ? ` — ${selectedDate}` : ""}
@@ -490,6 +555,12 @@ export default function VendorProfile() {
   const [backendVendor, setBackendVendor] = useState(null);
   const [vendorLoading, setVendorLoading] = useState(true);
   const [brochures, setBrochures] = useState([]);
+
+  const [publicAvailability, setPublicAvailability] = useState({
+    blockedDates: [],
+    manualBookedDates: [],
+    bookedDates: [],
+  });
 
   useEffect(() => {
     if (!vendorId) return;
@@ -572,6 +643,40 @@ export default function VendorProfile() {
       isMounted = false;
     };
   }, [vendorId]);
+
+  useEffect(() => {
+    if (!backendVendor?._id) return;
+
+    let cancelled = false;
+
+    const loadPublicAvailability = async () => {
+      try {
+        const response = await getPublicVendorCalendarAvailability(
+          backendVendor._id,
+        );
+
+        if (!response?.success) {
+          throw new Error("Unable to load vendor availability.");
+        }
+
+        if (!cancelled) {
+          setPublicAvailability({
+            blockedDates: response.data?.blockedDates || [],
+            manualBookedDates: response.data?.manualBookedDates || [],
+            bookedDates: response.data?.bookedDates || [],
+          });
+        }
+      } catch (error) {
+        console.error("Failed to load public vendor availability:", error);
+      }
+    };
+
+    loadPublicAvailability();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [backendVendor?._id]);
 
   // Record one unique daily profile view for logged-in customers.
   useEffect(() => {
@@ -2019,10 +2124,12 @@ export default function VendorProfile() {
           </button>
         </div>
       )}
+
       {calendarOpen && (
         <AvailabilityCalendar
           open={calendarOpen}
           selectedDate={selectedDate}
+          publicAvailability={publicAvailability}
           onClose={() => setCalendarOpen(false)}
           onSelect={(date) => {
             setSelectedDate(date);

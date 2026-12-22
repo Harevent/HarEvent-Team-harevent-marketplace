@@ -5,6 +5,7 @@ const Vendor = require("../models/Vendor");
 const Category = require("../models/Category");
 const Enquiry = require("../models/Enquiry");
 const Counter = require("../models/Counter");
+const VendorBooking = require("../models/VendorBooking");
 
 const { enquiryCreateSchema } = require("../validators/enquiryValidator");
 
@@ -69,6 +70,26 @@ async function createEnquiry(req, res, next) {
       return res.status(404).json({
         success: false,
         message: "Vendor not found or unavailable",
+      });
+    }
+
+    // Check whether the selected date is manually blocked.
+    const manuallyBlockedDate = await VendorBooking.exists({
+      vendorId: vendor._id,
+      bookedDate: eventDate,
+    });
+
+    // Check whether another enquiry has already been accepted.
+    const alreadyBookedDate = await Enquiry.exists({
+      vendorId: vendor._id,
+      eventDate,
+      status: "accepted",
+    });
+
+    if (manuallyBlockedDate || alreadyBookedDate) {
+      return res.status(409).json({
+        success: false,
+        message: "This vendor is not available on the selected date.",
       });
     }
 

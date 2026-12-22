@@ -71,6 +71,9 @@ import {
   updateVendorEnquiryStatus,
   getMyVendorProfileViews,
   acknowledgeMyVendorProfileViews,
+  getMyVendorCalendarAvailability,
+  createMyVendorBlockedDate,
+  deleteMyVendorBlockedDate,
 } from "../services/api";
 import {
   getAllIndianStates,
@@ -82,20 +85,14 @@ import {
   ACCOUNT_SUB_ITEMS,
   BOOKING_HISTORY_BADGE,
   CalendarIcon,
-  createInitialCalendarMap,
   Crown,
   INITIAL_ACCOUNT,
   INITIAL_AD_FORM,
-  INITIAL_BOOKING_HISTORY,
-  INITIAL_CAMPAIGNS,
   INITIAL_DOCUMENTS,
-  INITIAL_ENQUIRIES,
   INITIAL_NOTIFICATIONS,
   INITIAL_PASSWORD_FORM,
   INITIAL_PACKAGE_FORM,
   INITIAL_PRIVACY,
-  INITIAL_PROFILE_VIEW_GROUPS,
-  INITIAL_REMINDERS,
   INITIAL_REMINDER_DRAFT,
   LEAD_SUB_ITEMS,
   MEMBERSHIP_PLANS,
@@ -220,7 +217,7 @@ export default function VendorDashboard() {
   const [toast, setToast] = useState("");
 
   // Dashboard Reminders
-  const [reminders, setReminders] = useState(INITIAL_REMINDERS);
+  const [reminders, setReminders] = useState([]);
   const [reminderDraft, setReminderDraft] = useState(INITIAL_REMINDER_DRAFT);
   const [reminderError, setReminderError] = useState("");
 
@@ -922,20 +919,108 @@ export default function VendorDashboard() {
 
   // Bookings & 3-Month Calendar + Booking History
   const [activeMonthKey, setActiveMonthKey] = useState(nextThreeMonths[0].key);
-  const [calendarMap, setCalendarMap] = useState(() =>
-    createInitialCalendarMap(nextThreeMonths),
-  );
+  const [calendarMap, setCalendarMap] = useState({});
+  const [calendarLoading, setCalendarLoading] = useState(true);
   const [blockDateInput, setBlockDateInput] = useState("");
+  const [blockStatus, setBlockStatus] = useState("blocked");
   const [blockReasonInput, setBlockReasonInput] = useState("");
   const [blockError, setBlockError] = useState("");
   const [bookingHistoryFilter, setBookingHistoryFilter] = useState("All");
-  // Optional date range (from / to) so the vendor can review any period.
+
   const [bookingHistoryRange, setBookingHistoryRange] = useState({
     from: "",
     to: "",
   });
+
+  useEffect(() => {
+    let isMounted = true;
+
+    async function loadCalendarAvailability() {
+      try {
+        setCalendarLoading(true);
+
+        const response = await getMyVendorCalendarAvailability();
+
+        if (!isMounted) return;
+
+        const blockedDates = response.data?.blockedDates || [];
+        const manualBookedDates = response.data?.manualBookedDates || [];
+        const bookedDates = response.data?.bookedDates || [];
+
+        const nextCalendarMap = {};
+
+        const addCalendarEntry = (dateValue, entry) => {
+          const date = new Date(dateValue);
+
+          if (Number.isNaN(date.getTime())) return;
+
+          const year = date.getUTCFullYear();
+          const month = String(date.getUTCMonth() + 1).padStart(2, "0");
+          const day = date.getUTCDate();
+
+          const monthKey = `${year}-${month}`;
+
+          nextCalendarMap[monthKey] ||= {};
+
+          const existingEntry = nextCalendarMap[monthKey][day];
+
+          // Accepted Harevent bookings always take priority.
+          if (entry.bookingType === "accepted" || !existingEntry) {
+            nextCalendarMap[monthKey][day] = entry;
+          }
+        };
+
+        blockedDates.forEach((booking) => {
+          addCalendarEntry(booking.bookedDate, {
+            state: "blocked",
+            bookingType: "manual",
+            note: booking.reason || "Blocked by vendor",
+            bookingId: booking._id,
+          });
+        });
+
+        manualBookedDates.forEach((booking) => {
+          addCalendarEntry(booking.bookedDate, {
+            state: "booked",
+            bookingType: "manual",
+            note: booking.reason || "External booking",
+            bookingId: booking._id,
+          });
+        });
+
+        bookedDates.forEach((booking) => {
+          addCalendarEntry(booking.eventDate, {
+            state: "booked",
+            bookingType: "accepted",
+            note: "Accepted event reservation",
+            enquiryId: booking._id,
+          });
+        });
+
+        setCalendarMap(nextCalendarMap);
+      } catch (error) {
+        if (isMounted) {
+          console.error("Calendar availability loading failed:", error);
+          hotToast.error(
+            error.message || "Unable to load calendar availability.",
+          );
+        }
+      } finally {
+        if (isMounted) {
+          setCalendarLoading(false);
+        }
+      }
+    }
+
+    loadCalendarAvailability();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
   // Ad Management
-  const [campaigns, setCampaigns] = useState(INITIAL_CAMPAIGNS);
+  const [campaigns, setCampaigns] = useState([]);
   const [newAdForm, setNewAdForm] = useState(INITIAL_AD_FORM);
   const [adErrors, setAdErrors] = useState({});
 
@@ -1155,21 +1240,6 @@ export default function VendorDashboard() {
       null,
     [enquiries, selectedLeadId, filteredEnquiries],
   );
-
-  const filteredBookingHistory = useMemo(() => {
-    const { from, to } = bookingHistoryRange;
-    return INITIAL_BOOKING_HISTORY.filter((booking) => {
-      if (
-        bookingHistoryFilter !== "All" &&
-        booking.status !== bookingHistoryFilter
-      ) {
-        return false;
-      }
-      if (from && booking.eventDate < from) return false;
-      if (to && booking.eventDate > to) return false;
-      return true;
-    });
-  }, [bookingHistoryFilter, bookingHistoryRange]);
 
   function goToSection(navId, subTab) {
     setActiveNav(navId);
@@ -2081,66 +2151,114 @@ export default function VendorDashboard() {
     hotToast.success("Reminder added to Dashboard.");
   }
 
-  function handleCycleCalendarDay(monthKey, day) {
-    if (!day) return;
-    setCalendarMap((prev) => {
-      const monthEntries = prev[monthKey] || {};
-      const current = monthEntries[day]?.state || "available";
-      const nextState =
-        current === "available"
-          ? "blocked"
-          : current === "blocked"
-            ? "booked"
-            : "available";
+  async function handleCycleCalendarDay(monthKey, day) {
+    if (!day || calendarLoading) return;
 
-      const nextMonth = { ...monthEntries };
-      if (nextState === "available") {
-        delete nextMonth[day];
-      } else {
-        nextMonth[day] = {
-          state: nextState,
-          note:
-            nextState === "blocked"
-              ? "Blocked by vendor"
-              : "Booked event reservation",
-        };
-      }
-      return { ...prev, [monthKey]: nextMonth };
-    });
-  }
+    const entry = calendarMap[monthKey]?.[day];
 
-  function handleBlockSpecificDate(event) {
-    event.preventDefault();
-    if (!blockDateInput) {
-      setBlockError("Please select a date to block.");
+    // Only manually created entries can be removed.
+    if (!entry || entry.bookingType !== "manual") return;
+
+    if (!entry.bookingId) {
+      hotToast.error("Unable to identify this manual calendar entry.");
       return;
     }
-    const [yr, mo, dy] = blockDateInput.split("-");
-    const monthKey = `${yr}-${mo}`;
-    const dayNum = Number(dy);
+
+    try {
+      await deleteMyVendorBlockedDate(entry.bookingId);
+
+      setCalendarMap((prev) => {
+        const next = { ...prev };
+        const monthEntries = { ...(next[monthKey] || {}) };
+
+        delete monthEntries[day];
+        next[monthKey] = monthEntries;
+
+        return next;
+      });
+
+      hotToast.success(
+        entry.state === "booked"
+          ? "Manual booking removed successfully."
+          : "Date unblocked successfully.",
+      );
+    } catch (error) {
+      hotToast.error(error.message || "Unable to remove this calendar entry.");
+    }
+  }
+  async function handleBlockSpecificDate(event, status) {
+    event.preventDefault();
+    if (!["blocked", "booked"].includes(status)) {
+      setBlockError("Invalid calendar status.");
+      return;
+    }
+    if (calendarLoading) return;
+
+    if (!blockDateInput) {
+      setBlockError("Please select a date.");
+      return;
+    }
+
+    const [year, month, day] = blockDateInput.split("-");
+    const monthKey = `${year}-${month}`;
+    const dayNum = Number(day);
 
     if (!nextThreeMonths.some((m) => m.key === monthKey)) {
       setBlockError("Choose a date within the next 3 upcoming months.");
       return;
     }
 
-    setCalendarMap((prev) => ({
-      ...prev,
-      [monthKey]: {
-        ...(prev[monthKey] || {}),
-        [dayNum]: {
-          state: "blocked",
-          note: blockReasonInput.trim() || "Blocked by vendor",
+    const existingEntry = calendarMap[monthKey]?.[dayNum];
+
+    if (existingEntry) {
+      setBlockError(
+        existingEntry.state === "booked"
+          ? "This date already has a booking."
+          : "This date is already blocked.",
+      );
+      return;
+    }
+
+    try {
+      setBlockError("");
+
+      const response = await createMyVendorBlockedDate(
+        blockDateInput,
+        status,
+        blockReasonInput.trim(),
+      );
+
+      const savedBooking = response.data;
+
+      setCalendarMap((prev) => ({
+        ...prev,
+        [monthKey]: {
+          ...(prev[monthKey] || {}),
+          [dayNum]: {
+            state: status,
+            bookingType: "manual",
+            note:
+              blockReasonInput.trim() ||
+              (status === "booked" ? "External booking" : "Blocked by vendor"),
+            bookingId: savedBooking._id,
+          },
         },
-      },
-    }));
-    setActiveMonthKey(monthKey);
-    setBlockDateInput("");
-    setBlockReasonInput("");
-    setBlockError("");
-    hotToast.success(
-      `Blocked ${blockDateInput} on your availability calendar.`,
-    );
+      }));
+
+      setActiveMonthKey(monthKey);
+      setBlockDateInput("");
+      setBlockReasonInput("");
+
+      hotToast.success(
+        status === "booked"
+          ? `External booking added for ${blockDateInput}.`
+          : `Blocked ${blockDateInput} on your availability calendar.`,
+      );
+    } catch (error) {
+      setBlockError(
+        error.message || "Unable to update this date. Please try again.",
+      );
+    }
   }
 
   function handleCreateAd(event) {
@@ -2248,14 +2366,19 @@ export default function VendorDashboard() {
     accountErrors,
     accountTab,
     activeLead,
-    activeMonthKey,
+
     activeMonthMeta,
+    activeMonthKey,
+
+    calendarLoading,
     activePlan,
     adErrors,
     availableDistricts,
     availableStates,
     availableSubdistricts,
     blockDateInput,
+    blockStatus,
+    setBlockStatus,
     blockError,
     blockReasonInput,
     bookingHistoryFilter,
@@ -2267,6 +2390,8 @@ export default function VendorDashboard() {
     brochureTitle,
     brochures,
     businessVideo,
+    calendarMap,
+    calendarLoading,
     campaigns,
     categoriesLoading,
     cityDraft,
@@ -2279,7 +2404,6 @@ export default function VendorDashboard() {
     documents,
     editingPackageId,
     enquiries,
-    filteredBookingHistory,
     filteredEnquiries,
     goToSection,
     getVendorDocumentView,

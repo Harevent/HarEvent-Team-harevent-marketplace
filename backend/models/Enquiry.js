@@ -123,4 +123,15 @@ const enquirySchema = new mongoose.Schema(
 enquirySchema.index({ customerId: 1, createdAt: -1 });
 enquirySchema.index({ vendorId: 1, createdAt: -1 });
 
+// Prevent multiple accepted enquiries for the same vendor and event date.
+enquirySchema.index(
+  { vendorId: 1, eventDate: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      status: "accepted",
+    },
+  },
+);
+
 module.exports = mongoose.model("Enquiry", enquirySchema);
