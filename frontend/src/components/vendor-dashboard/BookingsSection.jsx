@@ -38,6 +38,15 @@ export default function BookingsSection() {
   } = useVendorDashboard();
   const today = new Date();
 
+  today.setHours(0, 0, 0, 0);
+
+  const isPastDate = (dateString) => {
+    if (!dateString) return false;
+
+    const selected = new Date(`${dateString}T00:00:00`);
+    return selected < today;
+  };
+
   const sortedUpcomingEvents = useMemo(
     () =>
       [...upcomingThreeMonthEvents].sort((a, b) => {
@@ -72,6 +81,11 @@ export default function BookingsSection() {
       return;
     }
 
+    if (isPastDate(blockDateInput)) {
+      setBlockError("Past dates cannot be booked or blocked.");
+      return;
+    }
+
     setRecentEventKey(
       `${blockDateInput.slice(0, 7)}-${blockDateInput.slice(8).padStart(2, "0")}`,
     );
@@ -94,12 +108,7 @@ export default function BookingsSection() {
           key: eventDate,
           eventDate,
           status: event.state === "blocked" ? "Blocked" : "Booked",
-          bookingSource:
-            event.bookingType === "accepted"
-              ? "Harevent"
-              : event.bookingType === "manual"
-                ? "External / Manual"
-                : "Unknown",
+          bookingSource: event.bookingType === "accepted" ? "Harevent" : "",
           notes: event.note || "",
         });
       });
@@ -190,6 +199,15 @@ export default function BookingsSection() {
             {monthGridCells.map((day, idx) => {
               if (!day) return <div key={`e-${idx}`} className="h-14" />;
               const info = currentMonthSchedule[day];
+
+              const cellDate = new Date(
+                activeMonthMeta.year,
+                activeMonthMeta.monthIndex,
+                day,
+              );
+              cellDate.setHours(0, 0, 0, 0);
+
+              const isPast = cellDate < today;
               const state = info?.state || "available";
               const isToday =
                 activeMonthMeta.year === today.getFullYear() &&
@@ -199,16 +217,20 @@ export default function BookingsSection() {
                 <button
                   key={day}
                   type="button"
-                  disabled={calendarLoading || info?.bookingType !== "manual"}
+                  disabled={
+                    calendarLoading || isPast || info?.bookingType !== "manual"
+                  }
                   onClick={() =>
                     handleCalendarDayClick(activeMonthMeta.key, day)
                   }
                   className={`vd-cal-day ${
-                    state === "booked"
-                      ? "is-booked"
-                      : state === "blocked"
-                        ? "is-blocked"
-                        : ""
+                    isPast
+                      ? "cursor-not-allowed border-[#E0E1DD] bg-[#E0E1DD]/60 text-[#778DA9] opacity-50"
+                      : state === "booked"
+                        ? "is-booked"
+                        : state === "blocked"
+                          ? "is-blocked"
+                          : ""
                   } ${
                     isToday
                       ? "!border-[#1EBE5A] !bg-[#1EBE5A] !text-[#7C2D12] ring-2 ring-[#1EBE5A] ring-offset-2"
@@ -246,6 +268,7 @@ export default function BookingsSection() {
             {/* Date */}
             <input
               type="date"
+              min={`${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`}
               value={blockDateInput}
               onChange={(e) => {
                 setBlockDateInput(e.target.value);
@@ -381,45 +404,63 @@ export default function BookingsSection() {
           </div>
         </div>
 
-        <div className="overflow-x-auto">
-          <div className="min-w-[560px]">
-            <div className="grid grid-cols-[140px_130px_1fr] gap-3 border-b border-[#E0E1DD] bg-[#F4F5F3] px-5 py-2.5 text-[11.5px] font-bold uppercase tracking-wider text-[#778DA9]">
-              <span>Date</span>
-              <span>Status</span>
-              <span>Reason</span>
-            </div>
+        <div className="overflow-hidden rounded-xl border border-[#E0E1DD]">
+          {calendarBookingHistory.length === 0 ? (
+            <p className="px-4 py-8 text-center text-[14px] text-[#778DA9]">
+              No bookings found for the selected filter.
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-center">
+                <colgroup>
+                  <col style={{ width: "30%" }} />
+                  <col style={{ width: "20%" }} />
+                  <col style={{ width: "50%" }} />
+                </colgroup>
 
-            {calendarBookingHistory.length === 0 ? (
-              <p className="px-5 py-8 text-center text-[14px] text-[#778DA9]">
-                No bookings found for the selected filter.
-              </p>
-            ) : (
-              <div className="divide-y divide-[#E0E1DD]">
-                {calendarBookingHistory.map((bk) => (
-                  <div
-                    key={bk.id}
-                    className="grid grid-cols-[140px_130px_1fr] items-center gap-3 px-5 py-3.5 text-[14px] hover:bg-[#F8F9F8]"
-                  >
-                    <span className="flex items-center gap-2 tabular-nums text-[#0D1B2A]">
-                      <CalendarIcon size={15} className="text-[#778DA9]" />
-                      {bk.eventDate}
-                    </span>
-                    <span
-                      className={`w-fit rounded px-2.5 py-0.5 text-[12px] font-semibold ${BOOKING_HISTORY_BADGE[bk.status]}`}
+                <thead>
+                  <tr className="bg-[#1B263B] text-white">
+                    <th className="px-4 py-3 text-[12px] font-semibold uppercase tracking-wider">
+                      Date
+                    </th>
+                    <th className="px-4 py-3 text-[12px] font-semibold uppercase tracking-wider">
+                      Status
+                    </th>
+                    <th className="px-4 py-3 text-[12px] font-semibold uppercase tracking-wider">
+                      Reason
+                    </th>
+                  </tr>
+                </thead>
+
+                <tbody className="divide-y divide-[#E0E1DD]">
+                  {calendarBookingHistory.map((bk) => (
+                    <tr
+                      key={bk.id}
+                      className="bg-white transition hover:bg-[#F8F9F8]"
                     >
-                      {bk.status}
-                    </span>
-                    <div>
-                      <p className="text-[#415A77]">{bk.notes}</p>
-                      <p className="mt-0.5 text-[11px] font-medium text-[#778DA9]">
-                        {bk.bookingSource}
-                      </p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
+                      <td className="px-4 py-3.5 text-[13px] tabular-nums text-[#415A77]">
+                        {bk.eventDate}
+                      </td>
+
+                      <td className="px-4 py-3.5">
+                        <span
+                          className={`inline-block rounded px-2.5 py-1 text-[12px] font-semibold ${
+                            BOOKING_HISTORY_BADGE[bk.status]
+                          }`}
+                        >
+                          {bk.status}
+                        </span>
+                      </td>
+
+                      <td className="break-words px-4 py-3.5 text-[13px] text-[#415A77]">
+                        {bk.notes || "—"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       </section>
     </div>

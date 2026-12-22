@@ -102,6 +102,12 @@ import {
   STATUS_BADGE_CLASS,
   SUPPORT_INFO,
 } from "../data/vendorDashboardData";
+import {
+  getMonthGrid,
+  getNextThreeMonths,
+  readAvailabilityMap,
+  writeAvailabilityMap,
+} from "../data/vendorAvailability";
 import hotToast from "react-hot-toast";
 
 /**
@@ -133,38 +139,6 @@ function validatePinCode(value) {
     return "Enter a valid 6-digit Indian PIN code";
   }
   return "";
-}
-
-function getNextThreeMonths() {
-  const now = new Date();
-  const baseYear = now.getFullYear();
-  const baseMonth = now.getMonth();
-  return [0, 1, 2].map((offset) => {
-    const date = new Date(baseYear, baseMonth + offset, 1);
-    const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
-    return {
-      key,
-      year: date.getFullYear(),
-      monthIndex: date.getMonth(),
-      label: date.toLocaleDateString("en-IN", {
-        month: "long",
-        year: "numeric",
-      }),
-      shortLabel: date.toLocaleDateString("en-IN", {
-        month: "short",
-        year: "numeric",
-      }),
-    };
-  });
-}
-
-function getMonthGrid(year, monthIndex) {
-  const firstDay = new Date(year, monthIndex, 1).getDay();
-  const totalDays = new Date(year, monthIndex + 1, 0).getDate();
-  const cells = [];
-  for (let i = 0; i < firstDay; i += 1) cells.push(null);
-  for (let day = 1; day <= totalDays; day += 1) cells.push(day);
-  return cells;
 }
 function getRelativeEnquiryTime(date) {
   if (!date) return "";
@@ -919,7 +893,9 @@ export default function VendorDashboard() {
 
   // Bookings & 3-Month Calendar + Booking History
   const [activeMonthKey, setActiveMonthKey] = useState(nextThreeMonths[0].key);
-  const [calendarMap, setCalendarMap] = useState({});
+  const [calendarMap, setCalendarMap] = useState(() =>
+    readAvailabilityMap(nextThreeMonths),
+  );
   const [calendarLoading, setCalendarLoading] = useState(true);
   const [blockDateInput, setBlockDateInput] = useState("");
   const [blockStatus, setBlockStatus] = useState("blocked");
@@ -1033,6 +1009,10 @@ export default function VendorDashboard() {
   useEffect(() => {
     document.title = `${account.businessName || "Vendor Studio"} · HarEvent Vendor Panel`;
   }, [account.businessName]);
+
+  useEffect(() => {
+    writeAvailabilityMap(calendarMap);
+  }, [calendarMap]);
 
   useEffect(() => {
     if (!notifPopoverOpen) return;
@@ -2179,8 +2159,8 @@ export default function VendorDashboard() {
 
       hotToast.success(
         entry.state === "booked"
-          ? "Manual booking removed successfully."
-          : "Date unblocked successfully.",
+          ? "Booking removed successfully."
+          : "Unblocked successfully.",
       );
     } catch (error) {
       hotToast.error(error.message || "Unable to remove this calendar entry.");
@@ -2250,9 +2230,7 @@ export default function VendorDashboard() {
       setBlockReasonInput("");
 
       hotToast.success(
-        status === "booked"
-          ? `External booking added for ${blockDateInput}.`
-          : `Blocked ${blockDateInput} on your availability calendar.`,
+        status === "booked" ? `Successfully booked.` : `Successfully blocked.`,
       );
     } catch (error) {
       setBlockError(

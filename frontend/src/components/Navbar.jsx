@@ -7,11 +7,8 @@ import {
   X,
   ChevronDown,
   ArrowRight,
-  LogOut,
-  User,
   ShieldCheck,
   Heart,
-  Calendar,
 } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 
@@ -446,11 +443,6 @@ function Navbar({ onLoginClick }) {
   const prefersReducedMotion = useReducedMotion();
 
   const isVendor = user?.role === "vendor";
-  const accountPath = isVendor ? "/vendor-dashboard" : "/my-profile";
-  const accountLabel = isVendor ? "Dashboard" : "My Profile";
-  const accountDescription = isVendor
-    ? "Manage services, leads & bookings"
-    : "View your profile & saved events";
 
   const handleLogout = () => {
     try {
@@ -467,7 +459,7 @@ function Navbar({ onLoginClick }) {
   const handleAccountNavigate = () => {
     setUserMenuOpen(false);
     setOpen(false);
-    navigate(accountPath);
+    navigate("/my-profile");
   };
 
   const links = [
@@ -674,65 +666,38 @@ function Navbar({ onLoginClick }) {
 
           {/* Login or User Profile Icon */}
           {user ? (
-            <div className="relative" ref={userMenuRef}>
-              <button
-                type="button"
-                onClick={() => setUserMenuOpen((prev) => !prev)}
-                aria-label="User account"
-                className="btn-lift group flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-tr from-[#D4145A] to-[#FF7628] p-0.5 shadow-[0_4px_16px_rgba(212,20,90,0.22)] transition hover:scale-105 hover:shadow-[0_6px_20px_rgba(212,20,90,0.32)]"
-              >
-                <div className="flex h-full w-full items-center justify-center rounded-full bg-white text-[#D4145A] transition group-hover:bg-[#FFF7FA]">
-                  <UserRound size={20} className="text-[#D4145A]" />
-                </div>
-              </button>
+            isVendor ? null : (
+              <div className="relative" ref={userMenuRef}>
+                <button
+                  type="button"
+                  onClick={() => setUserMenuOpen((prev) => !prev)}
+                  aria-label="User account"
+                  className="flex h-10 w-10 items-center justify-center rounded-full border border-[#F0DDE5] text-[#D4145A]"
+                >
+                  <UserRound size={20} />
+                </button>
 
-              {userMenuOpen && (
-                <div className="absolute right-0 top-12 z-50 w-64 overflow-hidden rounded-xl border border-[#E7DFE2] bg-white shadow-[0_10px_28px_rgba(32,24,28,0.12)] animate-in fade-in zoom-in-95">
-                  {/* Header Card */}
-                  <div className="border-b border-[#EDE6E9] px-4 py-3.5">
-                    <p className="truncate text-[14px] font-bold text-[#202020]">
-                      {user.fullName ||
-                        (isVendor ? "Vendor Partner" : "HarEvent User")}
-                    </p>
-                    <p className="mt-1 truncate text-[12px] font-medium text-[#777777]">
-                      {user.phone || user.email || "Member"}
-                    </p>
-                    <span className="mt-2 inline-flex items-center rounded-full bg-[#FFF0F4] px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-[#D4145A]">
-                      {isVendor ? "Vendor" : "Customer"}
-                    </span>
-                  </div>
-
-                  {/* Menu Items */}
-                  <div className="p-2">
+                {userMenuOpen && (
+                  <div className="absolute right-0 top-12 z-50 w-56 rounded-xl border border-[#E7DFE2] bg-white py-2 shadow-[0_10px_28px_rgba(32,24,28,0.12)]">
                     <button
                       type="button"
                       onClick={handleAccountNavigate}
-                      className="flex w-full items-center rounded-lg px-3 py-2.5 text-left text-[#202020]"
+                      className="block w-full px-4 py-2.5 text-left text-[14px] font-semibold text-[#202020]"
                     >
-                      <div className="flex-1">
-                        <p className="text-[13px] font-bold leading-tight">
-                          {accountLabel}
-                        </p>
-                        <p className="mt-1 text-[12px] font-normal text-[#777777]">
-                          {accountDescription}
-                        </p>
-                      </div>
+                      My Profile
                     </button>
-                  </div>
 
-                  {/* Logout Button */}
-                  <div className="border-t border-[#EDE6E9] p-2">
                     <button
                       type="button"
                       onClick={handleLogout}
-                      className="flex w-full items-center rounded-lg px-3 py-2.5 text-left text-[13px] font-semibold text-[#C93045]"
+                      className="block w-full px-4 py-2.5 text-left text-[14px] font-semibold text-[#C93045]"
                     >
-                      <span>Logout from HarEvent</span>
+                      Logout
                     </button>
                   </div>
-                </div>
-              )}
-            </div>
+                )}
+              </div>
+            )
           ) : onLoginClick ? (
             <motion.button
               type="button"
@@ -1028,24 +993,15 @@ function Navbar({ onLoginClick }) {
           {/* Mobile Login / User Profile */}
           <div className="mt-4 grid grid-cols-1 gap-3 border-t border-[#F0DDE5] pt-4">
             {user ? (
-              <div className="rounded-2xl border border-[#F1DDE5] bg-gradient-to-br from-[#FFF8FA] to-[#FFF1EC] p-3.5 shadow-sm">
-                <div className="flex items-center justify-between">
-                  <div className="flex min-w-0 items-center gap-3">
-                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-tr from-[#D4145A] to-[#FF7628] p-0.5 shadow-sm">
-                      <div className="flex h-full w-full items-center justify-center rounded-full bg-white text-[#D4145A]">
-                        <UserRound size={20} className="text-[#D4145A]" />
-                      </div>
-                    </div>
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-bold text-[#30232B]">
-                        {user.fullName ||
-                          (isVendor ? "Vendor Partner" : "HarEvent User")}
-                      </p>
-                      <span className="text-[11px] font-semibold uppercase tracking-wider text-[#D4145A]">
-                        {isVendor ? "Vendor" : "Customer"}
-                      </span>
-                    </div>
-                  </div>
+              isVendor ? null : (
+                <div className="rounded-xl border border-[#F1DDE5] bg-white p-2">
+                  <button
+                    type="button"
+                    onClick={handleAccountNavigate}
+                    className="block w-full rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-[#202020]"
+                  >
+                    My Profile
+                  </button>
 
                   <button
                     type="button"
@@ -1053,24 +1009,12 @@ function Navbar({ onLoginClick }) {
                       closeMenu();
                       handleLogout();
                     }}
-                    className="flex shrink-0 items-center gap-1.5 rounded-full border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-600 transition hover:bg-red-50"
+                    className="block w-full rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-[#C93045]"
                   >
-                    <LogOut size={13} />
-                    <span>Logout</span>
+                    Logout
                   </button>
                 </div>
-
-                <div className="mt-3 border-t border-[#F0DDE5]/80 pt-2.5">
-                  <button
-                    type="button"
-                    onClick={handleAccountNavigate}
-                    className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-white px-3 py-2.5 text-xs font-bold text-[#D4145A] shadow-sm ring-1 ring-[#F0DDE5]"
-                  >
-                    {isVendor ? <Calendar size={14} /> : <User size={14} />}
-                    {accountLabel}
-                  </button>
-                </div>
-              </div>
+              )
             ) : onLoginClick ? (
               <motion.button
                 type="button"

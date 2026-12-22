@@ -58,9 +58,6 @@ export function VendorCard({
             ) : (
               <p className="flex items-baseline gap-1 text-[15px] font-bold leading-none text-[#382832]">
                 {vendor.priceFrom}
-                <span className="text-[11px] font-medium text-[#8A7580]">
-                  {vendor.priceNote}
-                </span>
               </p>
             )}
 
@@ -69,9 +66,6 @@ export function VendorCard({
                 <p className="text-[15px] font-bold leading-[1.3] text-[#382832]">
                   {vendor.priceFrom}
                 </p>
-                <span className="text-[10px] font-medium leading-tight text-[#8A7580]">
-                  {vendor.priceNote}
-                </span>
               </div>
             ) : (
               <p className="flex shrink-0 items-center gap-1 text-[12px] font-medium text-[#8A7580]">

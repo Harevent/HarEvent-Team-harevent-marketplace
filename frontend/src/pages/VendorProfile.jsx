@@ -35,7 +35,6 @@ import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
 import SearchableSelect from "../components/SearchableSelect";
 import CitySearchSelect from "../components/CitySearchSelect";
-import { FaInstagram, FaLinkedinIn } from "react-icons/fa";
 import { getVendorById } from "../data/vendors";
 import {
   getPublicVendors,
@@ -46,6 +45,11 @@ import {
   getPublicVendorCalendarAvailability,
 } from "../services/api";
 import { getVendorListingBySlug, vendorListings } from "../data/vendorListings";
+import {
+  CALENDAR_STATE_LABELS,
+  getMonthGrid,
+  getNextThreeMonths,
+} from "../data/vendorAvailability";
 import "./VendorProfile.css";
 
 function toVendorProfile(listing) {
@@ -343,23 +347,21 @@ function AvailabilityCalendar({
   selectedDate,
   publicAvailability,
 }) {
-  const [viewMonth, setViewMonth] = useState(new Date());
+  const months = useMemo(() => getNextThreeMonths(), []);
+  const [activeMonthKey, setActiveMonthKey] = useState(months[0].key);
 
-  const year = viewMonth.getFullYear();
-  const monthIndex = viewMonth.getMonth();
-  const firstDay = new Date(year, monthIndex, 1).getDay();
-  const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+  const activeMonth =
+    months.find((month) => month.key === activeMonthKey) || months[0];
+  const cells = getMonthGrid(activeMonth.year, activeMonth.monthIndex);
+
+  const year = activeMonth.year;
+  const monthIndex = activeMonth.monthIndex;
 
   const today = new Date();
   today.setHours(0, 0, 0, 0);
 
   const minDate = new Date();
   minDate.setHours(0, 0, 0, 0);
-
-  const monthLabel = viewMonth.toLocaleDateString("en-IN", {
-    month: "long",
-    year: "numeric",
-  });
 
   // Convert dates into YYYY-MM-DD consistently.
   const getDateKey = (value) => {
@@ -394,12 +396,6 @@ function AvailabilityCalendar({
     ),
   );
 
-  const goPrev = () =>
-    setViewMonth((v) => new Date(v.getFullYear(), v.getMonth() - 1, 1));
-
-  const goNext = () =>
-    setViewMonth((v) => new Date(v.getFullYear(), v.getMonth() + 1, 1));
-
   const getDayKey = (d) =>
     `${year}-${String(monthIndex + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 
@@ -417,7 +413,7 @@ function AvailabilityCalendar({
     const date = new Date(year, monthIndex, d);
     date.setHours(0, 0, 0, 0);
 
-    return date < minDate || Boolean(getDayStatus(d));
+    return date < today || Boolean(getDayStatus(d));
   };
 
   const isSelected = (d) => {
@@ -427,7 +423,15 @@ function AvailabilityCalendar({
   const isToday = (d) => {
     const date = new Date(year, monthIndex, d);
     date.setHours(0, 0, 0, 0);
+
     return date.getTime() === today.getTime();
+  };
+
+  const isPast = (d) => {
+    const date = new Date(year, monthIndex, d);
+    date.setHours(0, 0, 0, 0);
+
+    return date < today;
   };
 
   const handleDay = (d) => {
@@ -450,100 +454,124 @@ function AvailabilityCalendar({
         className="he-calendar-card"
         onClick={(e) => e.stopPropagation()}
       >
-        <button
-          type="button"
-          className="he-calendar-close"
-          onClick={onClose}
-          aria-label="Close calendar"
-        >
-          <X size={18} />
-        </button>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-[19px] font-bold text-[#0D1B2A]">
+              Next 3 Months Availability
+            </h2>
+            <p className="text-[13px] text-[#778DA9]">
+              View booked dates and click any available date to select it.
+            </p>
+          </div>
 
-        <div className="he-calendar-head">
-          <h2 className="he-calendar-title">Check availability</h2>
-          <p className="he-calendar-sub">
-            Pick your event date. We will use it in your enquiry to this vendor.
-          </p>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {months.map((month) => (
+              <button
+                key={month.key}
+                type="button"
+                onClick={() => setActiveMonthKey(month.key)}
+                style={
+                  activeMonthKey === month.key
+                    ? {
+                        backgroundImage:
+                          "linear-gradient(135deg,#d4145a 0%,#ff7628 100%)",
+                      }
+                    : undefined
+                }
+                className={`rounded-lg px-3 py-1.5 text-[13px] font-medium transition ${
+                  activeMonthKey === month.key
+                    ? "text-white shadow-[0_8px_18px_rgba(212,20,90,0.28)]"
+                    : "border border-[#E0E1DD] bg-white text-[#415A77] hover:border-[#778DA9]"
+                }`}
+              >
+                {month.shortLabel}
+              </button>
+            ))}
+
+            <button
+              type="button"
+              className="he-calendar-close"
+              onClick={onClose}
+              aria-label="Close calendar"
+            >
+              <X size={18} />
+            </button>
+          </div>
         </div>
 
-        <div className="he-calendar-nav">
-          <button
-            type="button"
-            className="he-calendar-nav-btn"
-            onClick={goPrev}
-            aria-label="Previous month"
-          >
-            <ChevronLeft size={16} />
-          </button>
-
-          <span className="he-calendar-month">{monthLabel}</span>
-
-          <button
-            type="button"
-            className="he-calendar-nav-btn"
-            onClick={goNext}
-            aria-label="Next month"
-          >
-            <ChevronRight size={16} />
-          </button>
+        <div className="mb-3 flex flex-wrap gap-4 text-[13px] text-[#415A77]">
+          <span className="flex items-center gap-1.5">
+            <span
+              className="h-3.5 w-3.5 rounded border border-transparent"
+              style={{
+                backgroundImage:
+                  "linear-gradient(135deg,#d4145a 0%,#ff7628 100%)",
+              }}
+            />
+            Booked
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="h-3.5 w-3.5 rounded border border-[#778DA9] bg-[#E0E1DD]" />
+            Blocked
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="h-3.5 w-3.5 rounded border border-[#E0E1DD] bg-white" />
+            Available
+          </span>
         </div>
 
-        <div className="he-calendar-week">
+        <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-bold uppercase tracking-wider text-[#778DA9] sm:gap-2 sm:text-[12px]">
           {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
-            <div key={d} className="he-calendar-weekday">
+            <div key={d} className="py-1">
               {d}
             </div>
           ))}
         </div>
 
-        <div className="he-calendar-grid">
-          {[...Array(firstDay)].map((_, i) => (
-            <div key={`pad-${i}`} className="he-calendar-day pad" />
-          ))}
+        <div className="mt-1 grid grid-cols-7 gap-1 sm:gap-2">
+          {cells.map((day, idx) => {
+            if (!day) return <div key={`e-${idx}`} className="h-14" />;
 
-          {[...Array(daysInMonth)].map((_, i) => {
-            const d = i + 1;
-            const status = getDayStatus(d);
-            const disabled = isDisabled(d);
+            const state = getDayStatus(day);
 
             return (
               <button
-                key={d}
+                key={day}
                 type="button"
-                className={`he-calendar-day
-                  ${disabled ? "disabled" : ""}
-                  ${status}
-                  ${isSelected(d) ? "selected" : ""}
-                  ${isToday(d) ? "today" : ""}
-                `}
-                onClick={() => handleDay(d)}
-                disabled={disabled}
-                title={
-                  status === "blocked"
-                    ? "Blocked by vendor"
-                    : status === "booked"
-                      ? "Already booked"
-                      : ""
-                }
+                disabled={isDisabled(day)}
+                onClick={() => handleDay(day)}
+                className={`he-calendar-day ${
+                  isPast(day)
+                    ? "cursor-not-allowed border-[#E0E1DD] bg-[#E0E1DD]/60 text-[#778DA9] opacity-50"
+                    : state === "booked"
+                      ? "is-booked"
+                      : state === "blocked"
+                        ? "is-blocked"
+                        : ""
+                } ${
+                  isToday(day)
+                    ? "!border-[#1EBE5A] !bg-[#1EBE5A] !text-[#7C2D12] ring-2 ring-[#1EBE5A] ring-offset-2"
+                    : ""
+                } ${isSelected(day) ? "is-selected" : ""}`}
               >
-                {d}
+                <span
+                  className={`text-[13px] font-semibold tabular-nums sm:text-[14px] ${
+                    isToday(day)
+                      ? "flex h-5 min-w-5 items-center justify-center rounded-full bg-[#1EBE5A] px-1 text-[11px] text-white"
+                      : ""
+                  }`}
+                >
+                  {day}
+                </span>
+                {state && (
+                  <span className="w-full truncate text-[10px] font-medium capitalize sm:text-[11px]">
+                    {CALENDAR_STATE_LABELS[state] || state}
+                  </span>
+                )}
               </button>
             );
           })}
-
-          {[...Array(Math.max(0, 42 - firstDay - daysInMonth))].map((_, i) => (
-            <div key={`pad2-${i}`} className="he-calendar-day pad" />
-          ))}
         </div>
-
-        <button
-          type="button"
-          className="he-calendar-done"
-          onClick={onClose}
-          disabled={!selectedDate}
-        >
-          Done{selectedDate ? ` — ${selectedDate}` : ""}
-        </button>
       </section>
     </div>
   );
@@ -931,7 +959,6 @@ export default function VendorProfile() {
         icon: Video,
         count: gallery.filter((item) => item.type === "video").length,
       },
-      { key: "Documents", icon: FileText, count: 0 },
       { key: "Brochures", icon: BookOpen, count: brochures.length },
     ],
     [allMedia.length, gallery, brochures.length],
@@ -1298,201 +1325,173 @@ export default function VendorProfile() {
           </div>
 
           {/* RIGHT - VENDOR SUMMARY */}
-          <div className="he-vendor-summary">
-            <div className="he-summary-title">
-              <h1 className="he-heading-playfair" title={vendor.fullName}>
-                {vendor.fullName}
-              </h1>
-              <div className="he-summary-address">
-                <div className="he-summary-location-row">
-                  <span className="he-summary-location">
-                    <MapPin size={14} />
-                    {vendor.location}
-                  </span>
+          <div className="he-summary-column">
+            <div className="he-vendor-summary">
+              <div className="he-summary-title">
+                <h1 className="he-heading-playfair" title={vendor.fullName}>
+                  {vendor.fullName}
+                </h1>
+                <div className="he-summary-address">
+                  <div className="he-summary-meta">
+                    <span className="he-summary-location">
+                      <MapPin size={14} />
+                      {vendor.location}
+                    </span>
 
-                  <div
-                    className="he-summary-toolbar"
-                    aria-label="Profile actions"
-                  >
-                    <button
-                      type="button"
-                      className="he-quick-icon he-toolbar-icon"
-                      onClick={handleShareProfile}
-                      aria-label="Share profile"
-                      title="Share profile"
-                    >
-                      <Share2 size={17} />
-                    </button>
-
-                    <button
-                      type="button"
-                      className={`he-quick-icon he-quick-save${isSaved ? " is-saved" : ""}`}
-                      onClick={handleToggleSaveVendor}
-                      aria-label={
-                        isSaved ? "Remove saved vendor" : "Save vendor"
-                      }
-                      title={isSaved ? "Remove saved vendor" : "Save vendor"}
-                    >
-                      <Bookmark
-                        size={17}
-                        fill={isSaved ? "currentColor" : "none"}
-                      />
-                    </button>
-                  </div>
-                </div>
-
-                {vendor.rating !== "New" && vendor.reviewCount > 0 && (
-                  <span className="he-summary-rating">
-                    <Star size={14} fill="currentColor" />
-                    {vendor.rating}
-                    <span>({vendor.reviewCount} reviews)</span>
-                  </span>
-                )}
-
-                {vendor.fullAddress && (
-                  <span className="he-summary-full-address">
-                    {vendor.fullAddress}
-                  </span>
-                )}
-              </div>
-            </div>
-
-            <div className="he-summary-price">
-              <div className="he-summary-price-copy">
-                <span>Starting price</span>
-
-                <div className="he-summary-price-value">
-                  <strong>
-                    {formatVendorPrice(
-                      vendor.startingPrice ?? vendor.priceFrom,
+                    {vendor.rating !== "New" && vendor.reviewCount > 0 && (
+                      <span className="he-summary-rating">
+                        <Star size={14} fill="currentColor" />
+                        {vendor.rating}
+                        <span>({vendor.reviewCount} reviews)</span>
+                      </span>
                     )}
-                  </strong>
+                  </div>
+
+                  {vendor.fullAddress && (
+                    <span className="he-summary-full-address">
+                      {vendor.fullAddress}
+                    </span>
+                  )}
                 </div>
-
-                <small>Serving {vendor.primaryMarket}</small>
               </div>
-            </div>
 
-            <div className="he-summary-services">
-              <span className="he-summary-label">Specialises in</span>
+              <div className="he-summary-price">
+                <div className="he-summary-price-copy">
+                  <span className="he-summary-price-label">Starting price</span>
 
-              <div className="he-summary-chips">
-                {vendor.services.slice(0, 3).map((service, index) => {
-                  const serviceName =
-                    typeof service === "string"
-                      ? service
-                      : service?.name || "Service";
+                  <div className="he-summary-price-value">
+                    <strong>
+                      {formatVendorPrice(
+                        vendor.startingPrice ?? vendor.priceFrom,
+                      )}
+                    </strong>
+                  </div>
 
-                  return (
-                    <span key={`${serviceName}-${index}`}>{serviceName}</span>
-                  );
-                })}
+                  <small>Serving {vendor.primaryMarket}</small>
+                </div>
               </div>
-            </div>
 
-            <div className="he-summary-actions">
-              <button
-                type="button"
-                className="he-primary-action"
-                onClick={() => {
-                  setCalendarOpen(true);
-                  setSelectedDate("");
-                }}
-              >
-                <CalendarDays size={17} />
-                Check availability
-              </button>
+              <div className="he-summary-services">
+                <span className="he-summary-label">Specialises in</span>
 
-              <button
-                type="button"
-                className="he-secondary-action"
-                onClick={() => {
-                  scrollToQuote();
-                  showNotice(
-                    "Fill the enquiry form to send this vendor a hiring enquiry.",
-                  );
-                }}
-              >
-                Send Enquiry
-              </button>
-            </div>
+                <div className="he-summary-chips">
+                  {vendor.services.slice(0, 3).map((service, index) => {
+                    const serviceName =
+                      typeof service === "string"
+                        ? service
+                        : service?.name || "Service";
 
-            <div className="he-summary-quick">
-              <button
-                type="button"
-                className="he-quick-icon he-quick-call"
-                onClick={handleCall}
-                aria-label="Call vendor"
-                title="Call vendor"
-              >
-                <Phone size={17} />
-              </button>
+                    return (
+                      <span key={`${serviceName}-${index}`}>{serviceName}</span>
+                    );
+                  })}
+                </div>
+              </div>
 
-              <button
-                type="button"
-                className="he-quick-icon he-quick-whatsapp"
-                onClick={() =>
-                  window.open(
-                    "https://wa.me/917448181396",
-                    "_blank",
-                    "noopener,noreferrer",
-                  )
-                }
-                aria-label="WhatsApp"
-                title="WhatsApp"
-              >
-                <MessageCircle size={17} />
-              </button>
+              <div className="he-summary-actions">
+                <button
+                  type="button"
+                  className="he-primary-action"
+                  onClick={() => {
+                    setCalendarOpen(true);
+                    setSelectedDate("");
+                  }}
+                >
+                  <CalendarDays size={17} />
+                  Check availability
+                </button>
 
-              <button
-                type="button"
-                className="he-quick-icon he-quick-instagram"
-                onClick={() =>
-                  vendor.instagram
-                    ? window.open(
-                        `https://www.instagram.com/${String(
-                          vendor.instagram,
-                        ).replace(/^@/, "")}`,
-                        "_blank",
-                        "noopener,noreferrer",
-                      )
-                    : null
-                }
-                aria-label="Instagram"
-                title="Instagram"
-              >
-                <FaInstagram size={17} />
-              </button>
+                <button
+                  type="button"
+                  className="he-secondary-action"
+                  onClick={() => {
+                    scrollToQuote();
+                    showNotice(
+                      "Fill the enquiry form to send this vendor a hiring enquiry.",
+                    );
+                  }}
+                >
+                  Send Enquiry
+                </button>
+              </div>
 
-              <button
-                type="button"
-                className="he-quick-icon he-quick-linkedin"
-                onClick={() =>
-                  vendor.linkedin
-                    ? window.open(
-                        vendor.linkedin,
-                        "_blank",
-                        "noopener,noreferrer",
-                      )
-                    : null
-                }
-                aria-label="LinkedIn"
-                title="LinkedIn"
-              >
-                <FaLinkedinIn size={17} />
-              </button>
-            </div>
+              <div className="he-summary-quick">
+                <button
+                  type="button"
+                  className="he-quick-icon he-quick-call"
+                  onClick={handleCall}
+                  aria-label="Call vendor"
+                  title="Call vendor"
+                >
+                  <img src="/call.png" alt="Call" />
+                </button>
 
-            <div className="he-summary-footer">
-              <span>
-                <ShieldCheck size={14} />
-                Verified profile
-              </span>
+                <button
+                  type="button"
+                  className="he-quick-icon he-quick-whatsapp"
+                  onClick={() =>
+                    window.open(
+                      "https://wa.me/917448181396",
+                      "_blank",
+                      "noopener,noreferrer",
+                    )
+                  }
+                  aria-label="WhatsApp"
+                  title="WhatsApp"
+                >
+                  <img src="/whatsapp.webp" alt="WhatsApp" />
+                </button>
 
-              <span>
-                <Clock3 size={14} />
-                Flexible packages
-              </span>
+                <button
+                  type="button"
+                  className="he-quick-icon he-quick-instagram"
+                  onClick={() =>
+                    vendor.instagram
+                      ? window.open(
+                          `https://www.instagram.com/${String(
+                            vendor.instagram,
+                          ).replace(/^@/, "")}`,
+                          "_blank",
+                          "noopener,noreferrer",
+                        )
+                      : null
+                  }
+                  aria-label="Instagram"
+                  title="Instagram"
+                >
+                  <img src="/instagram.webp" alt="Instagram" />
+                </button>
+
+                <button
+                  type="button"
+                  className="he-quick-icon he-quick-linkedin"
+                  onClick={() =>
+                    vendor.linkedin
+                      ? window.open(
+                          vendor.linkedin,
+                          "_blank",
+                          "noopener,noreferrer",
+                        )
+                      : null
+                  }
+                  aria-label="LinkedIn"
+                  title="LinkedIn"
+                >
+                  <img src="/linkedin.jpg.jpeg" alt="LinkedIn" />
+                </button>
+              </div>
+
+              <div className="he-summary-footer">
+                <span>
+                  <ShieldCheck size={14} />
+                  Verified profile
+                </span>
+
+                <span>
+                  <Clock3 size={14} />
+                  Flexible packages
+                </span>
+              </div>
             </div>
           </div>
         </section>
@@ -1910,57 +1909,8 @@ export default function VendorProfile() {
                 initialDate={selectedDate}
               />
             </div>
-
-            {/* Similar Vendors */}
-            {similarVendors.length > 0 && (
-              <div className="he-sidebar-card">
-                <div className="he-sidebar-card-header">
-                  <h3>Similar vendors</h3>
-                </div>
-
-                <div className="he-similar-list">
-                  {similarVendors.map((item) => (
-                    <button
-                      key={item.id}
-                      onClick={() => navigate(`/vendors/${item.slug}`)}
-                    >
-                      <img
-                        src={item.portfolioImage}
-                        alt={item.fullName}
-                        onError={(e) => {
-                          e.currentTarget.src = "/preview.png";
-                        }}
-                      />
-
-                      <div>
-                        <strong>{item.fullName}</strong>
-
-                        <div className="he-similar-meta">
-                          <span className="he-similar-price">
-                            {item.startingPrice}
-                          </span>
-
-                          {Number(item.rating) ? (
-                            <span className="he-similar-rate">
-                              <Star size={11} fill="currentColor" />
-                              {item.rating}
-                            </span>
-                          ) : (
-                            <span className="he-similar-rate is-new">New</span>
-                          )}
-                        </div>
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-            {/* Contact */}
+            {/* NEED HELP */}
             <div className="he-contact-card">
-              <div>
-                <Phone size={24} />
-              </div>
-
               <h3>Need help?</h3>
 
               <p>Talk to our event experts for free guidance.</p>
@@ -1998,12 +1948,7 @@ export default function VendorProfile() {
 
             <div className="he-recommend-grid">
               {recommendedVendors.map((item) => (
-                <button
-                  type="button"
-                  className="he-recommend-card"
-                  key={item.id}
-                  onClick={() => navigate(`/vendors/${item.slug}`)}
-                >
+                <article className="he-recommend-card" key={item.id}>
                   <span className="he-recommend-media">
                     <img
                       src={item.portfolioImage}
@@ -2012,41 +1957,46 @@ export default function VendorProfile() {
                         e.currentTarget.src = "/preview.png";
                       }}
                     />
-
-                    <span className="he-recommend-badge">
-                      <BadgeCheck size={12} />
-                      Verified
-                    </span>
                   </span>
 
                   <span className="he-recommend-body">
-                    <span className="he-recommend-cat">{item.category}</span>
-
-                    <strong className="he-recommend-name">
-                      {item.fullName}
-                    </strong>
+                    <span className="he-recommend-title-row">
+                      <strong className="he-recommend-name">
+                        {item.fullName}
+                      </strong>
+                      <span className="he-recommend-price-block">
+                        <strong className="he-recommend-price">
+                          {item.priceFrom || item.startingPrice}
+                        </strong>
+                      </span>
+                    </span>
 
                     <span className="he-recommend-meta">
                       <MapPin size={13} />
                       {item.location}
                     </span>
 
-                    <span className="he-recommend-foot">
-                      <strong>{item.startingPrice}</strong>
+                    <p className="he-recommend-desc">
+                      {item.description || item.about || item.category}
+                    </p>
 
-                      <span className="he-recommend-rate">
-                        {Number(item.rating) ? (
-                          <>
-                            <Star size={11} fill="currentColor" />
-                            {item.rating}
-                          </>
-                        ) : (
-                          "New"
-                        )}
-                      </span>
+                    <span className="he-recommend-actions">
+                      <Link
+                        to="/enquiry"
+                        state={{ returnTo: `/vendors/${item.slug}` }}
+                        className="he-recommend-inquiry"
+                      >
+                        Send Inquiry
+                      </Link>
+                      <Link
+                        to={`/vendors/${item.slug}`}
+                        className="he-recommend-profile"
+                      >
+                        View Profile
+                      </Link>
                     </span>
                   </span>
-                </button>
+                </article>
               ))}
             </div>
           </section>

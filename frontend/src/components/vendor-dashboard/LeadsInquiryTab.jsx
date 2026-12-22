@@ -36,7 +36,7 @@ export default function LeadsInquiryTab() {
             />
           </div>
           <div className="flex flex-wrap gap-1.5">
-            {["All", "Pending", "Viewed", "Accepted", "Rejected"].map((st) => (
+            {["All", "Pending", "Viewed"].map((st) => (
               <button
                 key={st}
                 type="button"
