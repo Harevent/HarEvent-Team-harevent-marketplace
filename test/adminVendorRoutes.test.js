@@ -807,6 +807,13 @@ test("PATCH /api/admin/vendors/:id/reject returns 404 when vendor is missing", a
 // 17. Admin can fetch vendor dashboard statistics.
 test("GET /api/admin/vendors/dashboard/stats returns vendor statistics", async (t) => {
   mockAuthentication(t);
+    t.mock.method(SubscriptionPlan, "findOne", () => ({
+    select: () => ({
+      lean: async () => ({ _id: basicPlanId }),
+    }),
+  }));
+
+  t.mock.method(VendorSubscription, "countDocuments", async () => 55);
 
 const counts = [100, 20, 70, 10, 60, 40, 12, 12];
   let callIndex = 0;
@@ -842,6 +849,9 @@ const counts = [100, 20, 70, 10, 60, 40, 12, 12];
       newVendors: 12,
       suspendedVendors: 12,
       newVendorsPeriod: "Last 30 days",
+      freeVendors: 55,
+      paidVendors: null,
+      paidVendorCountAvailable: false,
     });
 
     assert.equal(callIndex, 8);
@@ -896,7 +906,7 @@ test("GET /api/admin/vendors/dashboard/stats returns 403 for a customer", async 
 // 20. Dashboard statistics return zero counts when no vendors exist.
 test("GET /api/admin/vendors/dashboard/stats returns zero counts when no vendors exist", async (t) => {
   mockAuthentication(t);
-
+    t.mock.method(VendorSubscription, "countDocuments", async () => 0);
   t.mock.method(Vendor, "countDocuments", async () => 0);
 
   const { server, baseUrl } = await startServer();
@@ -923,6 +933,9 @@ test("GET /api/admin/vendors/dashboard/stats returns zero counts when no vendors
     assert.equal(body.data.activeVendors, 0);
     assert.equal(body.data.inactiveVendors, 0);
     assert.equal(body.data.newVendors, 0);
+    assert.equal(body.data.freeVendors, 0);
+    assert.equal(body.data.paidVendors, null);
+    assert.equal(body.data.paidVendorCountAvailable, false);
   } finally {
     await closeServer(server);
   }

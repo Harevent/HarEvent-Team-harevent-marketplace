@@ -1,3 +1,4 @@
+
 const mongoose = require("mongoose");
 const Vendor = require("../models/Vendor");
 const SubscriptionPlan = require("../models/SubscriptionPlan");
@@ -48,10 +49,7 @@ function buildVendorFilter(query) {
     return { error: "Invalid category ID or event type ID." };
   }
 
-  if (
-    isActive !== undefined &&
-    !["true", "false"].includes(isActive)
-  ) {
+  if (isActive !== undefined && !["true", "false"].includes(isActive)) {
     return { error: "isActive must be true or false." };
   }
 
@@ -233,9 +231,7 @@ async function exportVendorsCsv(req, res, next) {
       vendor.isActive ? "Yes" : "No",
       vendor.isSuspended ? "Yes" : "No",
       vendor.suspensionReason,
-      vendor.createdAt
-        ? new Date(vendor.createdAt).toISOString()
-        : "",
+      vendor.createdAt ? new Date(vendor.createdAt).toISOString() : "",
     ]);
 
     res.setHeader("Content-Type", "text/csv; charset=utf-8");
@@ -281,7 +277,8 @@ async function getVendorApplicationById(req, res, next) {
         message: "Vendor application not found.",
       });
     }
-        const onboarding = vendor.userId
+
+    const onboarding = vendor.userId
       ? await VendorOnboarding.findOne({
           userId: vendor.userId._id || vendor.userId,
         }).lean()
@@ -393,22 +390,21 @@ async function approveVendor(req, res, next) {
           currency: basicPlan.currency || "INR",
         }));
 
-        const [createdSubscription] =
-          await VendorSubscription.create(
-            [
-              {
-                vendorId: vendor._id,
-                planId: basicPlan._id,
-                selectedCategoryIds: vendor.categoryIds,
-                priceBreakdown,
-                finalAmount: 0,
-                status: "active",
-                startsAt: approvedAt,
-                expiresAt,
-              },
-            ],
-            { session },
-          );
+        const [createdSubscription] = await VendorSubscription.create(
+          [
+            {
+              vendorId: vendor._id,
+              planId: basicPlan._id,
+              selectedCategoryIds: vendor.categoryIds,
+              priceBreakdown,
+              finalAmount: 0,
+              status: "active",
+              startsAt: approvedAt,
+              expiresAt,
+            },
+          ],
+          { session },
+        );
 
         subscription = createdSubscription;
       }
@@ -811,6 +807,11 @@ async function getVendorDashboardStats(req, res, next) {
       }),
     ]);
 
+    const freeVendors = await VendorSubscription.countDocuments({
+      status: "active",
+      finalAmount: 0,
+    });
+
     return res.status(200).json({
       success: true,
       message: "Vendor dashboard statistics fetched successfully.",
@@ -824,6 +825,9 @@ async function getVendorDashboardStats(req, res, next) {
         suspendedVendors,
         newVendors,
         newVendorsPeriod: "Last 30 days",
+        freeVendors,
+        paidVendors: null,
+        paidVendorCountAvailable: false,
       },
     });
   } catch (error) {
@@ -861,18 +865,10 @@ async function getVendorLocationStats(req, res, next) {
       {
         $set: {
           cityName: {
-            $cond: [
-              { $eq: ["$cityName", ""] },
-              "Unknown",
-              "$cityName",
-            ],
+            $cond: [{ $eq: ["$cityName", ""] }, "Unknown", "$cityName"],
           },
           stateName: {
-            $cond: [
-              { $eq: ["$stateName", ""] },
-              "Unknown",
-              "$stateName",
-            ],
+            $cond: [{ $eq: ["$stateName", ""] }, "Unknown", "$stateName"],
           },
         },
       },
@@ -882,34 +878,20 @@ async function getVendorLocationStats(req, res, next) {
             city: "$cityName",
             state: "$stateName",
           },
-          totalVendors: {
-            $sum: 1,
-          },
+          totalVendors: { $sum: 1 },
           pendingVendors: {
             $sum: {
-              $cond: [
-                { $eq: ["$approvalStatus", "pending"] },
-                1,
-                0,
-              ],
+              $cond: [{ $eq: ["$approvalStatus", "pending"] }, 1, 0],
             },
           },
           approvedVendors: {
             $sum: {
-              $cond: [
-                { $eq: ["$approvalStatus", "approved"] },
-                1,
-                0,
-              ],
+              $cond: [{ $eq: ["$approvalStatus", "approved"] }, 1, 0],
             },
           },
           rejectedVendors: {
             $sum: {
-              $cond: [
-                { $eq: ["$approvalStatus", "rejected"] },
-                1,
-                0,
-              ],
+              $cond: [{ $eq: ["$approvalStatus", "rejected"] }, 1, 0],
             },
           },
           activeVendors: {
@@ -999,7 +981,6 @@ async function getVendorLocationStats(req, res, next) {
   }
 }
 
-
 // PATCH /api/admin/vendors/:id/documents/:documentType/review
 async function reviewVendorDocument(req, res, next) {
   try {
@@ -1030,9 +1011,7 @@ async function reviewVendorDocument(req, res, next) {
     }
 
     const reason =
-      typeof rejectionReason === "string"
-        ? rejectionReason.trim()
-        : "";
+      typeof rejectionReason === "string" ? rejectionReason.trim() : "";
 
     if (status === "rejected" && !reason) {
       return res.status(400).json({
@@ -1060,7 +1039,7 @@ async function reviewVendorDocument(req, res, next) {
       });
     }
 
-        if (!vendor.userId) {
+    if (!vendor.userId) {
       return res.status(409).json({
         success: false,
         message: "Vendor is not linked to an onboarding record.",
@@ -1105,7 +1084,6 @@ async function reviewVendorDocument(req, res, next) {
     return next(error);
   }
 }
-
 
 module.exports = {
   getVendorApplications,

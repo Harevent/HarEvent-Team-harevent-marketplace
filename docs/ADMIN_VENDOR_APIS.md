@@ -492,6 +492,9 @@ No query parameters or request body required.
     "suspendedVendors": 12,
     "newVendors": 12,
     "newVendorsPeriod": "Last 30 days"
+    "freeVendors": 55,
+"paidVendors": null,
+"paidVendorCountAvailable": false
   }
 }
 ```
