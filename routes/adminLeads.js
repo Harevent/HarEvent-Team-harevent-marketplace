@@ -1,4 +1,3 @@
-
 const express = require("express");
 
 const {
@@ -14,22 +13,29 @@ const {
   getAdminLeadById,
 } = require("../controllers/adminLeadController");
 
+const {
+  assignLeadToVendor,
+  bulkAssignLead,
+  getLeadAssignmentHistory,
+} = require("../controllers/adminLeadAssignmentController");
+
 const router = express.Router();
 
-// All Admin Lead Management routes require authentication.
+// All Admin Lead Management routes require Admin authentication.
 router.use(
   verifyFirebaseToken,
   requireAuth,
   requireRole("admin", "super_admin")
 );
 
-// GET /api/admin/leads/dashboard
+// Assignment routes
+router.post("/:id/assign", assignLeadToVendor);
+router.post("/:id/bulk-assign", bulkAssignLead);
+router.get("/:id/assignments", getLeadAssignmentHistory);
+
+// Existing Admin Lead Management routes
 router.get("/dashboard", getLeadDashboardStats);
-
-// GET /api/admin/leads
 router.get("/", getAdminLeads);
-
-// GET /api/admin/leads/:id
 router.get("/:id", getAdminLeadById);
 
 module.exports = router;

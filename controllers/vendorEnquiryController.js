@@ -1,4 +1,4 @@
-
+const LeadAssignment = require("../models/LeadAssignment");
 const mongoose = require("mongoose");
 const Enquiry = require("../models/Enquiry");
 
@@ -222,9 +222,70 @@ async function completeVendorBooking(req, res, next) {
   }
 }
 
+
+
+// GET /api/vendor/enquiries/assigned
+async function getAssignedVendorEnquiries(req, res, next) {
+  try {
+    const assignments = await LeadAssignment.find({
+      vendorId: req.user.vendorId,
+    })
+      .populate("enquiryId")
+      .sort({ assignedAt: -1 })
+      .lean();
+
+    return res.status(200).json({
+      success: true,
+      count: assignments.length,
+      data: assignments,
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+// GET /api/vendor/enquiries/:id/assignment
+async function getAssignedVendorEnquiryById(req, res, next) {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid enquiry ID.",
+      });
+    }
+
+    const assignment = await LeadAssignment.findOne({
+      enquiryId: id,
+      vendorId: req.user.vendorId,
+    })
+      .populate("enquiryId")
+      .lean();
+
+    if (!assignment) {
+      return res.status(404).json({
+        success: false,
+        message: "Assigned enquiry not found.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      data: assignment,
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+
+
 module.exports = {
   getVendorEnquiries,
   getVendorEnquiryById,
   updateVendorEnquiryStatus,
   completeVendorBooking,
+  getAssignedVendorEnquiries,
+  getAssignedVendorEnquiryById,
 };
