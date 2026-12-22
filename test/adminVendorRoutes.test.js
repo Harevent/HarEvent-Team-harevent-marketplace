@@ -8,6 +8,7 @@ process.env.CLIENT_URL = "http://localhost:5173";
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const mongoose = require("mongoose");
+const VendorOnboarding = require("../models/VendorOnboarding");
 
 const { firebaseAuth } = require("../config/firebase");
 
@@ -1782,3 +1783,198 @@ test("GET /api/admin/vendors/export protects CSV cells against formula injection
   }
 });
 
+
+test("GET /api/admin/vendors/:id includes onboarding documents", async (t) => {
+  mockAuthentication(t);
+
+  const onboardingUserId = "507f1f77bcf86cd799439022";
+  const onboarding = {
+    businessName: "Royal Events",
+    documents: {
+      pan: { status: "pending", secureUrl: "https://example.com/pan" },
+      gst: { status: "approved", secureUrl: "https://example.com/gst" },
+      businessLicense: { status: "not_submitted" },
+    },
+  };
+
+  t.mock.method(Vendor, "findOne", () =>
+    createQuery({ _id: vendorId, userId: onboardingUserId }),
+  );
+
+  t.mock.method(VendorOnboarding, "findOne", () =>
+    createQuery(onboarding),
+  );
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/admin/vendors/${vendorId}`,
+      { headers: { Authorization: "Bearer valid-test-token" } },
+    );
+
+    const body = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.equal(body.data.onboarding.businessName, "Royal Events");
+    assert.equal(body.data.onboarding.documents.pan.status, "pending");
+  } finally {
+    await closeServer(server);
+  }
+});
+
+test("PATCH /api/admin/vendors/:id/documents/pan/review rejects without a reason", async (t) => {
+  mockAuthentication(t);
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/admin/vendors/${vendorId}/documents/pan/review`,
+      {
+        method: "PATCH",
+        headers: {
+          Authorization: "Bearer valid-test-token",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ status: "rejected" }),
+      },
+    );
+
+    const body = await response.json();
+
+    assert.equal(response.status, 400);
+    assert.equal(body.success, false);
+    assert.equal(body.message, "Rejection reason is required.");
+  } finally {
+    await closeServer(server);
+  }
+});
+
+test("PATCH /api/admin/vendors/:id/documents/pan/review approves a pending document", async (t) => {
+  mockAuthentication(t);
+
+  const onboardingUserId = "507f1f77bcf86cd799439022";
+  const reviewedAt = new Date();
+
+  const approvedDocument = {
+    status: "approved",
+    secureUrl: "https://example.com/pan",
+    rejectionReason: "",
+    reviewedAt,
+  };
+
+  t.mock.method(Vendor, "findOne", () => ({
+    select: () => Promise.resolve({ userId: onboardingUserId }),
+  }));
+
+  t.mock.method(VendorOnboarding, "findOneAndUpdate", (filter, update, options) => {
+    assert.equal(filter.userId, onboardingUserId);
+    assert.equal(filter["documents.pan.status"], "pending");
+assert.deepEqual(filter["documents.pan.secureUrl"], {
+  $exists: true,
+  $nin: ["", null],
+});
+    assert.equal(update.$set["documents.pan.status"], "approved");
+    assert.equal(update.$set["documents.pan.rejectionReason"], "");
+    assert.ok(update.$set["documents.pan.reviewedAt"] instanceof Date);
+    assert.equal(options.new, true);
+    assert.equal(options.runValidators, true);
+
+    return {
+      select: () =>
+        Promise.resolve({
+          documents: { pan: approvedDocument },
+        }),
+    };
+  });
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/admin/vendors/${vendorId}/documents/pan/review`,
+      {
+        method: "PATCH",
+        headers: {
+          Authorization: "Bearer valid-test-token",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ status: "approved" }),
+      },
+    );
+
+    const body = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.equal(body.success, true);
+    assert.equal(body.data.status, "approved");
+    assert.equal(body.data.rejectionReason, "");
+    assert.ok(body.data.reviewedAt);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+test("PATCH /api/admin/vendors/:id/documents/gst/review rejects a pending document with a reason", async (t) => {
+  mockAuthentication(t);
+
+  const onboardingUserId = "507f1f77bcf86cd799439022";
+
+  const rejectedDocument = {
+    status: "rejected",
+    secureUrl: "https://example.com/gst",
+    rejectionReason: "Document is unclear.",
+    reviewedAt: new Date(),
+  };
+
+  t.mock.method(Vendor, "findOne", () => ({
+    select: () => Promise.resolve({ userId: onboardingUserId }),
+  }));
+
+  t.mock.method(VendorOnboarding, "findOneAndUpdate", (filter, update) => {
+    assert.equal(filter.userId, onboardingUserId);
+    assert.equal(filter["documents.gst.status"], "pending");
+    assert.equal(update.$set["documents.gst.status"], "rejected");
+    assert.equal(
+      update.$set["documents.gst.rejectionReason"],
+      "Document is unclear.",
+    );
+
+    return {
+      select: () =>
+        Promise.resolve({
+          documents: { gst: rejectedDocument },
+        }),
+    };
+  });
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/admin/vendors/${vendorId}/documents/gst/review`,
+      {
+        method: "PATCH",
+        headers: {
+          Authorization: "Bearer valid-test-token",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          status: "rejected",
+          rejectionReason: "  Document is unclear.  ",
+        }),
+      },
+    );
+
+    const body = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.equal(body.success, true);
+    assert.equal(body.data.status, "rejected");
+    assert.equal(body.data.rejectionReason, "Document is unclear.");
+    assert.ok(body.data.reviewedAt);
+  } finally {
+    await closeServer(server);
+  }
+});

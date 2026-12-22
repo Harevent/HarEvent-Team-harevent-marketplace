@@ -1,6 +1,6 @@
 # Admin Vendor Management APIs
 
-## Overview
+## 1. Overview
 
 **Base URL:** `/api/admin/vendors`
 
@@ -8,27 +8,28 @@ All endpoints require Firebase authentication and an authenticated application u
 
 ### Authentication
 
-Include the Firebase ID token in the request header:
+Include the Firebase ID token:
 
 ```http
 Authorization: Bearer <FIREBASE_ID_TOKEN>
 ```
 
 The router applies:
+
 1. `verifyFirebaseToken`
 2. `requireAuth`
 3. `requireRole("admin", "super_admin")`
 
 ---
 
-## 1. List Vendor Applications
+## 2. List Vendor Applications
 
-**Method:** GET  
+**Method:** `GET`
 **Endpoint:** `/api/admin/vendors`
 
 Returns a paginated list of vendor applications.
 
-### Query Parameters
+### Query parameters
 
 | Parameter | Default | Description |
 |---|---|---|
@@ -39,16 +40,17 @@ Returns a paginated list of vendor applications.
 | `categoryId` | — | Valid MongoDB ObjectId |
 | `eventTypeId` | — | Valid MongoDB ObjectId |
 | `isActive` | — | `true` or `false` |
+| `isSuspended` | — | `true` or `false` |
 | `page` | `1` | Positive integer |
 | `limit` | `10` | Integer between 1 and 50 |
 
-### Example Request
+### Example
 
 ```http
 GET /api/admin/vendors?status=pending&city=Mumbai&page=1&limit=10
 ```
 
-### Success Response — 200
+### Success response — 200
 
 ```json
 {
@@ -58,21 +60,13 @@ GET /api/admin/vendors?status=pending&city=Mumbai&page=1&limit=10
   "page": 1,
   "limit": 10,
   "totalPages": 1,
-  "filters": {
-    "status": "pending",
-    "search": null,
-    "city": "Mumbai",
-    "state": null,
-    "categoryId": null,
-    "eventTypeId": null,
-    "isActive": null
-  },
   "data": [
     {
       "_id": "VENDOR_OBJECT_ID",
       "businessName": "Example Events",
       "approvalStatus": "pending",
       "isActive": false,
+      "isSuspended": false,
       "userId": {
         "fullName": "Example User",
         "phoneNumber": "9999999999",
@@ -83,53 +77,32 @@ GET /api/admin/vendors?status=pending&city=Mumbai&page=1&limit=10
 }
 ```
 
-The vendor object contains the vendor document fields, excluding `__v`. `userId` is populated with `fullName`, `phoneNumber`, and `email`.
-
 ### Behavior
+
 - Excludes soft-deleted vendors.
-- Sorts results by `createdAt` descending.
-- Supports search by business name or public Vendor ID.
-- Supports city, state, category, event type, and active-status filters.
+- Sorts results by creation date, newest first.
+- Supports business name and public Vendor ID search.
+- Supports location, category, event type, active-status and suspension filters.
 - Returns pagination metadata.
-
-### Error Responses
-
-| HTTP | Condition |
-|---|---|
-| 400 | Invalid status or pagination |
-| 400 | Invalid category or event type ID |
-| 400 | Invalid `isActive` value |
 
 ---
 
-## 2. Export Vendors as CSV
+## 3. Export Vendors as CSV
 
-**Method:** GET  
+**Method:** `GET`
 **Endpoint:** `/api/admin/vendors/export`
 
 Downloads matching vendor records as a CSV file.
 
-### Query Parameters
+Uses the vendor-list filters, except pagination.
 
-Uses the same filters as the vendor listing API, except pagination is not supported.
-
-- `status`
-- `search`
-- `city`
-- `state`
-- `categoryId`
-- `eventTypeId`
-- `isActive`
-
-Default status is `pending`.
-
-### Example Request
+### Example
 
 ```http
 GET /api/admin/vendors/export?status=approved&state=Maharashtra
 ```
 
-### CSV Columns
+### CSV columns
 
 1. Vendor ID
 2. Business Name
@@ -142,43 +115,31 @@ GET /api/admin/vendors/export?status=approved&state=Maharashtra
 9. Active
 10. Registration Date
 
-### Download Headers
+The response includes a UTF-8 BOM and protects against spreadsheet formula injection.
+
+### Download headers
 
 ```http
 Content-Type: text/csv; charset=utf-8
 Content-Disposition: attachment; filename="vendors-export.csv"
 ```
 
-The CSV includes a UTF-8 BOM and protects against spreadsheet formula injection.
-
-### Error Responses
-
-| HTTP | Condition |
-|---|---|
-| 400 | Invalid vendor status |
-| 400 | Invalid category or event type ID |
-| 400 | Invalid `isActive` value |
-
 ---
 
-## 3. Get Vendor Application Details
+## 4. Get Vendor Application Details
 
-**Method:** GET  
+**Method:** `GET`
 **Endpoint:** `/api/admin/vendors/:id`
 
-Returns details for one vendor application.
+Returns vendor details, populated references and the associated onboarding record, including submitted KYC document metadata.
 
-### Path Parameter
-
-`id` — Vendor MongoDB ObjectId.
-
-### Example Request
+### Example
 
 ```http
 GET /api/admin/vendors/VENDOR_OBJECT_ID
 ```
 
-### Success Response — 200
+### Success response — 200
 
 ```json
 {
@@ -188,37 +149,54 @@ GET /api/admin/vendors/VENDOR_OBJECT_ID
     "businessName": "Example Events",
     "approvalStatus": "pending",
     "isActive": false,
+    "isSuspended": false,
     "userId": {
       "fullName": "Example User",
       "phoneNumber": "9999999999",
       "email": "example@example.com"
     },
-    "categoryIds": [
-      {
-        "_id": "CATEGORY_OBJECT_ID",
-        "name": "Photography",
-        "slug": "photography"
+    "categoryIds": [],
+    "eventTypeIds": [],
+    "reviewedBy": null,
+    "onboarding": {
+      "businessName": "Example Events",
+      "status": "pending",
+      "documents": {
+        "pan": {
+          "secureUrl": "DOCUMENT_SECURE_URL",
+          "originalName": "pan-document.pdf",
+          "status": "pending",
+          "rejectionReason": "",
+          "uploadedAt": "2026-12-22T10:00:00.000Z",
+          "reviewedAt": null
+        },
+        "gst": {
+          "secureUrl": "",
+          "originalName": "",
+          "status": "not_submitted"
+        },
+        "businessLicense": {
+          "secureUrl": "",
+          "originalName": "",
+          "status": "not_submitted"
+        }
       }
-    ],
-    "eventTypeIds": [
-      {
-        "_id": "EVENT_TYPE_OBJECT_ID",
-        "name": "Wedding",
-        "slug": "wedding"
-      }
-    ],
-    "reviewedBy": null
+    }
   }
 }
 ```
 
-Populated fields:
+The response is illustrative. Document fields depend on the stored onboarding record.
+
+### Populated fields
+
 - `userId`: `fullName`, `phoneNumber`, `email`
 - `categoryIds`: `name`, `slug`
 - `eventTypeIds`: `name`, `slug`
-- `reviewedBy`: `fullName`
+- `reviewedBy`, `suspendedBy`, `reactivatedBy`: `fullName`
+- `onboarding`: associated vendor onboarding record, when available
 
-### Error Responses
+### Error responses
 
 | HTTP | Condition |
 |---|---|
@@ -229,74 +207,53 @@ Soft-deleted vendors are excluded.
 
 ---
 
-## 4. Approve Vendor Application
+## 5. Approve Vendor Application
 
-**Method:** PATCH  
+**Method:** `PATCH`
 **Endpoint:** `/api/admin/vendors/:id/approve`
 
-Approves a pending vendor and activates the free Basic subscription.
+Approves a pending vendor and activates the configured free Basic subscription.
 
-### Request Body
-
-No request body required.
-
-### Example Request
+### Example
 
 ```http
 PATCH /api/admin/vendors/VENDOR_OBJECT_ID/approve
 ```
 
-### Approval Behavior
+No request body required.
 
-1. Validates vendor ID.
-2. Only pending, non-deleted vendors can be approved.
-3. Finds an active subscription plan named `BASIC`.
-4. Checks that no active subscription already exists.
-5. Updates vendor:
-   - `approvalStatus`: `approved`
-   - `isActive`: `true`
-   - `rejectionReason`: `null`
-   - `reviewedBy`: authenticated admin user ID
-   - `reviewedAt`: current date/time
-6. Activates an existing pending Basic subscription or creates one.
-7. Sets subscription amount to zero.
-8. Sets subscription expiry to one year after approval.
+### Behavior
 
-Vendor approval and subscription updates use a MongoDB transaction.
+- Only pending, non-deleted vendors can be approved.
+- Requires an active subscription plan named `BASIC`.
+- Checks for an existing active subscription.
+- Sets vendor approval status to `approved`.
+- Activates the vendor.
+- Records the reviewing admin and review timestamp.
+- Activates or creates the Basic subscription.
+- Sets the subscription amount to zero and expiry to one year after approval.
+- Vendor and subscription updates use a MongoDB transaction.
 
-### Success Response — 200
-
-```json
-{
-  "success": true,
-  "message": "Vendor approved and Basic subscription activated successfully.",
-  "data": {
-    "vendor": {},
-    "subscription": {}
-  }
-}
-```
-
-### Error Responses
+### Error responses
 
 | HTTP | Condition |
 |---|---|
 | 400 | Invalid vendor ID |
 | 404 | Vendor application not found |
-| 409 | Vendor application already reviewed |
+| 409 | Application already reviewed |
 | 409 | Active Basic plan not configured |
 | 409 | Vendor already has an active subscription |
 
 ---
 
-## 5. Reject Vendor Application
+## 6. Reject Vendor Application
 
-**Method:** PATCH  
+**Method:** `PATCH`
 **Endpoint:** `/api/admin/vendors/:id/reject`
 
 Rejects a pending vendor application.
 
-### Request Body
+### Request body
 
 ```json
 {
@@ -306,58 +263,32 @@ Rejects a pending vendor application.
 
 `rejectionReason` must be a non-empty string. Leading and trailing whitespace is removed.
 
-### Example Request
-
-```http
-PATCH /api/admin/vendors/VENDOR_OBJECT_ID/reject
-Content-Type: application/json
-```
-
 ### Behavior
 
-Only pending, non-deleted vendors can be rejected.
+- Only pending, non-deleted vendors can be rejected.
+- Sets `approvalStatus` to `rejected`.
+- Sets `isActive` to `false`.
+- Saves the rejection reason.
+- Records the reviewing admin and review timestamp.
 
-Updates:
-- `approvalStatus`: `rejected`
-- `isActive`: `false`
-- `rejectionReason`: supplied reason
-- `reviewedBy`: authenticated admin user ID
-- `reviewedAt`: current date/time
-
-### Success Response — 200
-
-```json
-{
-  "success": true,
-  "message": "Vendor rejected successfully.",
-  "data": {
-    "_id": "VENDOR_OBJECT_ID",
-    "approvalStatus": "rejected",
-    "isActive": false,
-    "rejectionReason": "Required reason for rejecting the application"
-  }
-}
-```
-
-### Error Responses
+### Error responses
 
 | HTTP | Condition |
 |---|---|
-| 400 | Invalid vendor ID |
-| 400 | Missing, blank, or non-string rejection reason |
+| 400 | Invalid vendor ID or rejection reason |
 | 404 | Vendor application not found |
-| 409 | Vendor application already reviewed |
+| 409 | Application already reviewed |
 
 ---
 
-## 6. Activate or Deactivate Vendor
+## 7. Activate or Deactivate Vendor
 
-**Method:** PATCH  
+**Method:** `PATCH`
 **Endpoint:** `/api/admin/vendors/:id/activation`
 
 Changes the activation status of an approved vendor.
 
-### Request Body
+### Request body
 
 Activate:
 
@@ -375,7 +306,7 @@ Deactivate:
 }
 ```
 
-The body must contain exactly one property, `isActive`, with a Boolean value. Additional properties are rejected.
+The body must contain exactly one property, `isActive`, with a Boolean value.
 
 ### Behavior
 
@@ -383,41 +314,169 @@ The body must contain exactly one property, `isActive`, with a Boolean value. Ad
 - Changes `isActive` only.
 - Does not change approval status or subscription.
 
-### Success Response — 200
+### Error responses
 
-```json
-{
-  "success": true,
-  "message": "Vendor activated successfully.",
-  "data": {
-    "_id": "VENDOR_OBJECT_ID",
-    "approvalStatus": "approved",
-    "isActive": true
-  }
-}
-```
+| HTTP | Condition |
+|---|---|
+| 400 | Invalid vendor ID or request body |
+| 404 | Vendor not found |
+| 409 | Vendor is not approved |
 
-For deactivation, the message is `Vendor deactivated successfully.`
+---
 
-### Error Responses
+## 8. Suspend Vendor
+
+**Method:** `PATCH`
+**Endpoint:** `/api/admin/vendors/:id/suspend`
+
+Suspends a vendor account.
+
+### Behavior
+
+- Records the suspension state and suspension metadata.
+- Suspended vendors are excluded from customer-facing vendor listings and customer vendor-detail access.
+- New customer enquiries cannot be created for suspended vendors.
+- Suspended vendors cannot receive new lead assignments.
+- Vendor login remains accessible.
+- Existing vendor account access is not replaced with a new authentication flow.
+
+Suspension fields:
+
+| Field | Description |
+|---|---|
+| `isSuspended` | Whether the vendor is suspended |
+| `suspensionReason` | Stored suspension reason |
+| `suspendedAt` | Suspension timestamp |
+| `suspendedBy` | Admin who performed the suspension |
+
+### Error responses
 
 | HTTP | Condition |
 |---|---|
 | 400 | Invalid vendor ID |
-| 400 | Invalid body or additional properties |
 | 404 | Vendor not found |
-| 409 | Only approved vendors can be activated or deactivated |
+| 409 | Vendor cannot be suspended in its current state |
 
 ---
 
-## 7. Get Vendor Dashboard Statistics
+## 9. Reactivate Vendor
 
-**Method:** GET  
+**Method:** `PATCH`
+**Endpoint:** `/api/admin/vendors/:id/reactivate`
+
+Reactivates a previously suspended vendor.
+
+### Behavior
+
+- Removes the suspended state.
+- Records the reactivation timestamp and admin.
+- Restores eligibility for customer-facing listings, enquiries and lead assignment, subject to the vendor's other account conditions.
+
+Reactivation fields:
+
+| Field | Description |
+|---|---|
+| `isSuspended` | Set to `false` |
+| `reactivatedAt` | Reactivation timestamp |
+| `reactivatedBy` | Admin who performed the reactivation |
+
+### Error responses
+
+| HTTP | Condition |
+|---|---|
+| 400 | Invalid vendor ID |
+| 404 | Vendor not found |
+| 409 | Vendor is not eligible for reactivation |
+
+---
+
+## 10. Review Vendor KYC Document
+
+**Method:** `PATCH`
+**Endpoint:** `/api/admin/vendors/:id/documents/:documentType/review`
+
+Allows an admin to approve or reject a submitted vendor KYC document.
+
+### Supported document types
+
+| Document type | Description |
+|---|---|
+| `pan` | PAN document |
+| `gst` | GST document |
+| `businessLicense` | Business license document |
+
+### Approve a document
+
+```http
+PATCH /api/admin/vendors/VENDOR_OBJECT_ID/documents/pan/review
+Content-Type: application/json
+```
+
+```json
+{
+  "status": "approved"
+}
+```
+
+### Reject a document
+
+```http
+PATCH /api/admin/vendors/VENDOR_OBJECT_ID/documents/pan/review
+Content-Type: application/json
+```
+
+```json
+{
+  "status": "rejected",
+  "rejectionReason": "The uploaded document is unclear."
+}
+```
+
+### Validation rules
+
+- Vendor ID must be a valid MongoDB ObjectId.
+- Document type must be `pan`, `gst` or `businessLicense`.
+- Status must be `approved` or `rejected`.
+- A rejection reason is required when rejecting a document.
+- Rejection reason cannot exceed 500 characters.
+- The document must have a stored secure URL.
+- Only documents with status `pending` can be reviewed.
+
+### Success response — 200
+
+```json
+{
+  "success": true,
+  "message": "Vendor pan document approved successfully.",
+  "data": {
+    "status": "approved",
+    "rejectionReason": "",
+    "reviewedAt": "2026-12-22T10:00:00.000Z"
+  }
+}
+```
+
+### Error responses
+
+| HTTP | Condition |
+|---|---|
+| 400 | Invalid vendor ID, document type or status |
+| 400 | Missing rejection reason or reason exceeds 500 characters |
+| 404 | Vendor not found |
+| 409 | Document not found or not awaiting review |
+
+**Important:** This endpoint reviews existing uploaded document metadata. It does not implement document upload, cloud storage integration, Aadhaar verification or automatic KYC approval.
+
+---
+
+## 11. Get Vendor Dashboard Statistics
+
+**Method:** `GET`
 **Endpoint:** `/api/admin/vendors/dashboard/stats`
 
 No query parameters or request body required.
 
-### Success Response — 200
+### Success response — 200
 
 ```json
 {
@@ -428,15 +487,16 @@ No query parameters or request body required.
     "pendingVendors": 20,
     "approvedVendors": 60,
     "rejectedVendors": 20,
-    "activeVendors": 55,
-    "inactiveVendors": 45,
+    "activeVendors": 45,
+    "inactiveVendors": 35,
+    "suspendedVendors": 12,
     "newVendors": 12,
     "newVendorsPeriod": "Last 30 days"
   }
 }
 ```
 
-The numbers are illustrative.
+The values are illustrative.
 
 | Field | Description |
 |---|---|
@@ -444,23 +504,24 @@ The numbers are illustrative.
 | `pendingVendors` | Pending vendors |
 | `approvedVendors` | Approved vendors |
 | `rejectedVendors` | Rejected vendors |
-| `activeVendors` | Vendors with `isActive: true` |
-| `inactiveVendors` | Vendors with `isActive: false` |
+| `activeVendors` | Approved, active, non-suspended vendors |
+| `inactiveVendors` | Approved, inactive, non-suspended vendors |
+| `suspendedVendors` | Suspended approved vendors |
 | `newVendors` | Vendors registered within the last 30 days |
 | `newVendorsPeriod` | Fixed label: `Last 30 days` |
 
-Active and inactive counts are based on `isActive`, independently of approval status. Soft-deleted vendors are excluded.
+Suspended vendors are counted separately from active and inactive vendors.
 
 ---
 
-## 8. Get Vendor Location Statistics
+## 12. Get Vendor Location Statistics
 
-**Method:** GET  
+**Method:** `GET`
 **Endpoint:** `/api/admin/vendors/location-stats`
 
 No query parameters or request body required.
 
-### Success Response — 200
+### Success response — 200
 
 ```json
 {
@@ -477,8 +538,9 @@ No query parameters or request body required.
         "pendingVendors": 1,
         "approvedVendors": 1,
         "rejectedVendors": 0,
-        "activeVendors": 1,
-        "inactiveVendors": 1
+        "activeVendors": 0,
+        "inactiveVendors": 0,
+        "suspendedVendors": 1
       }
     ]
   }
@@ -487,7 +549,7 @@ No query parameters or request body required.
 
 The values are illustrative.
 
-### Location Fields
+### Location fields
 
 | Field | Description |
 |---|---|
@@ -497,8 +559,9 @@ The values are illustrative.
 | `pendingVendors` | Pending vendors |
 | `approvedVendors` | Approved vendors |
 | `rejectedVendors` | Rejected vendors |
-| `activeVendors` | Vendors with `isActive: true` |
-| `inactiveVendors` | Vendors with `isActive: false` |
+| `activeVendors` | Active, non-suspended vendors |
+| `inactiveVendors` | Inactive, non-suspended vendors |
+| `suspendedVendors` | Suspended vendors |
 
 ### Behavior
 
@@ -506,30 +569,33 @@ The values are illustrative.
 - Groups by city and state.
 - Missing or blank city/state values become `Unknown`.
 - Sorts by state, then city.
-- `totalVendors` is the sum of location counts.
-- `totalLocations` is the number of distinct city/state groups.
-
-This endpoint provides location-wise distribution counts, not revenue or vendor performance analytics.
+- Reports location-wise vendor distribution, not revenue or performance analytics.
 
 ---
 
-## Common Notes
+## 13. Common Notes
 
 1. All endpoints require an authenticated admin or super admin.
 2. Vendor queries exclude soft-deleted records where applicable.
 3. IDs must be valid MongoDB ObjectIds where specified.
 4. Unexpected errors are passed to the centralized error handler.
 5. Response examples are illustrative; actual document fields depend on stored data.
+6. KYC document review and KYC document upload are separate operations. Upload integration is not covered by these endpoints.
 
-## Endpoint Summary
+---
+
+## 14. Endpoint Summary
 
 | Method | Endpoint | Purpose |
 |---|---|---|
 | GET | `/api/admin/vendors` | List and filter vendor applications |
-| GET | `/api/admin/vendors/export` | Download filtered vendors as CSV |
-| GET | `/api/admin/vendors/:id` | Get vendor application details |
-| PATCH | `/api/admin/vendors/:id/approve` | Approve vendor and activate Basic subscription |
+| GET | `/api/admin/vendors/export` | Export vendor records as CSV |
+| GET | `/api/admin/vendors/:id` | Get vendor details and onboarding documents |
+| PATCH | `/api/admin/vendors/:id/approve` | Approve vendor application |
 | PATCH | `/api/admin/vendors/:id/reject` | Reject vendor application |
-| PATCH | `/api/admin/vendors/:id/activation` | Activate or deactivate approved vendor |
+| PATCH | `/api/admin/vendors/:id/activation` | Activate or deactivate vendor |
+| PATCH | `/api/admin/vendors/:id/suspend` | Suspend vendor |
+| PATCH | `/api/admin/vendors/:id/reactivate` | Reactivate vendor |
+| PATCH | `/api/admin/vendors/:id/documents/:documentType/review` | Review a KYC document |
 | GET | `/api/admin/vendors/dashboard/stats` | Get vendor dashboard statistics |
 | GET | `/api/admin/vendors/location-stats` | Get city/state vendor distribution |

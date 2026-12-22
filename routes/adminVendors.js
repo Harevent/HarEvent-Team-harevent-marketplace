@@ -18,6 +18,7 @@ const {
   exportVendorsCsv,
   suspendVendor,
   reactivateVendor,
+  reviewVendorDocument,
 } = require("../controllers/adminVendorController");
 
 const router = express.Router();
@@ -36,6 +37,10 @@ router.get("/dashboard/stats", getVendorDashboardStats);
 router.get("/", getVendorApplications);
 router.get("/location-stats", getVendorLocationStats);
 router.get("/export", exportVendorsCsv);
+router.patch(
+  "/:id/documents/:documentType/review",
+  reviewVendorDocument,
+);
 
 // Vendor details
 router.get("/:id", getVendorApplicationById);

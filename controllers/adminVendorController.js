@@ -1,8 +1,8 @@
-
 const mongoose = require("mongoose");
 const Vendor = require("../models/Vendor");
 const SubscriptionPlan = require("../models/SubscriptionPlan");
 const VendorSubscription = require("../models/VendorSubscription");
+const VendorOnboarding = require("../models/VendorOnboarding");
 
 function escapeRegex(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -281,6 +281,13 @@ async function getVendorApplicationById(req, res, next) {
         message: "Vendor application not found.",
       });
     }
+        const onboarding = vendor.userId
+      ? await VendorOnboarding.findOne({
+          userId: vendor.userId._id || vendor.userId,
+        }).lean()
+      : null;
+
+    vendor.onboarding = onboarding;
 
     return res.status(200).json({
       success: true,
@@ -992,10 +999,119 @@ async function getVendorLocationStats(req, res, next) {
   }
 }
 
+
+// PATCH /api/admin/vendors/:id/documents/:documentType/review
+async function reviewVendorDocument(req, res, next) {
+  try {
+    const { id, documentType } = req.params;
+    const { status, rejectionReason } = req.body || {};
+
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid vendor ID.",
+      });
+    }
+
+    const allowedDocuments = ["pan", "gst", "businessLicense"];
+
+    if (!allowedDocuments.includes(documentType)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid document type.",
+      });
+    }
+
+    if (!["approved", "rejected"].includes(status)) {
+      return res.status(400).json({
+        success: false,
+        message: "Status must be approved or rejected.",
+      });
+    }
+
+    const reason =
+      typeof rejectionReason === "string"
+        ? rejectionReason.trim()
+        : "";
+
+    if (status === "rejected" && !reason) {
+      return res.status(400).json({
+        success: false,
+        message: "Rejection reason is required.",
+      });
+    }
+
+    if (reason.length > 500) {
+      return res.status(400).json({
+        success: false,
+        message: "Rejection reason cannot exceed 500 characters.",
+      });
+    }
+
+    const vendor = await Vendor.findOne({
+      _id: id,
+      deletedAt: null,
+    }).select("userId");
+
+    if (!vendor) {
+      return res.status(404).json({
+        success: false,
+        message: "Vendor not found.",
+      });
+    }
+
+        if (!vendor.userId) {
+      return res.status(409).json({
+        success: false,
+        message: "Vendor is not linked to an onboarding record.",
+      });
+    }
+
+    const documentPath = `documents.${documentType}`;
+
+    const update = {
+      [`${documentPath}.status`]: status,
+      [`${documentPath}.rejectionReason`]:
+        status === "rejected" ? reason : "",
+      [`${documentPath}.reviewedAt`]: new Date(),
+    };
+
+    const onboarding = await VendorOnboarding.findOneAndUpdate(
+      {
+        userId: vendor.userId,
+        [`${documentPath}.status`]: "pending",
+        [`${documentPath}.secureUrl`]: {
+          $exists: true,
+          $nin: ["", null],
+        },
+      },
+      { $set: update },
+      { new: true, runValidators: true },
+    ).select(`documents.${documentType}`);
+
+    if (!onboarding) {
+      return res.status(409).json({
+        success: false,
+        message: "Document not found or is not awaiting review.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: `Vendor ${documentType} document ${status} successfully.`,
+      data: onboarding.documents[documentType],
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+
 module.exports = {
   getVendorApplications,
   getVendorApplicationById,
   approveVendor,
+  reviewVendorDocument,
   rejectVendor,
   suspendVendor,
   reactivateVendor,
