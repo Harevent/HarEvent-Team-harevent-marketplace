@@ -807,7 +807,7 @@ test("PATCH /api/admin/vendors/:id/reject returns 404 when vendor is missing", a
 test("GET /api/admin/vendors/dashboard/stats returns vendor statistics", async (t) => {
   mockAuthentication(t);
 
-  const counts = [100, 20, 70, 10, 60, 40, 12];
+const counts = [100, 20, 70, 10, 60, 40, 12, 12];
   let callIndex = 0;
 
   t.mock.method(Vendor, "countDocuments", async () => {
@@ -839,10 +839,11 @@ test("GET /api/admin/vendors/dashboard/stats returns vendor statistics", async (
       activeVendors: 60,
       inactiveVendors: 40,
       newVendors: 12,
+      suspendedVendors: 12,
       newVendorsPeriod: "Last 30 days",
     });
 
-    assert.equal(callIndex, 7);
+    assert.equal(callIndex, 8);
   } finally {
     await closeServer(server);
   }
@@ -1299,6 +1300,145 @@ test("PATCH /api/admin/vendors/:id/activation returns 404 for a missing vendor",
 
     assert.equal(response.status, 404);
     assert.equal(body.success, false);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+
+// 31. Admin can suspend an approved vendor.
+test("PATCH /api/admin/vendors/:id/suspend suspends an approved vendor", async (t) => {
+  mockAuthentication(t);
+
+  let capturedFilter;
+  let capturedUpdate;
+  let capturedOptions;
+
+  const suspendedVendor = {
+    _id: vendorId,
+    publicVendorId: "VEN-001",
+    isSuspended: true,
+    suspensionReason: "Policy violation",
+    suspendedAt: new Date(),
+    suspendedBy: "admin-user-id",
+  };
+
+  t.mock.method(
+    Vendor,
+    "findOneAndUpdate",
+    async (filter, update, options) => {
+      capturedFilter = filter;
+      capturedUpdate = update;
+      capturedOptions = options;
+      return suspendedVendor;
+    },
+  );
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/admin/vendors/${vendorId}/suspend`,
+      {
+        method: "PATCH",
+        headers: {
+          Authorization: "Bearer valid-test-token",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ reason: "Policy violation" }),
+      },
+    );
+
+    const body = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.equal(body.success, true);
+    assert.equal(body.data.isSuspended, true);
+    assert.equal(body.data.suspensionReason, "Policy violation");
+
+    assert.deepEqual(capturedFilter, {
+      _id: vendorId,
+      deletedAt: null,
+      approvalStatus: "approved",
+      isSuspended: { $ne: true },
+    });
+
+    assert.equal(capturedUpdate.$set.isSuspended, true);
+    assert.equal(capturedUpdate.$set.suspensionReason, "Policy violation");
+    assert.ok(capturedUpdate.$set.suspendedAt instanceof Date);
+    assert.ok(capturedUpdate.$set.suspendedBy);
+    assert.equal(capturedUpdate.$set.reactivatedAt, null);
+    assert.equal(capturedUpdate.$set.reactivatedBy, null);
+
+    assert.equal(capturedOptions.new, true);
+    assert.equal(capturedOptions.runValidators, true);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+// 32. Admin can reactivate a suspended vendor.
+test("PATCH /api/admin/vendors/:id/reactivate reactivates a suspended vendor", async (t) => {
+  mockAuthentication(t);
+
+  let capturedFilter;
+  let capturedUpdate;
+  let capturedOptions;
+
+  const reactivatedVendor = {
+    _id: vendorId,
+    publicVendorId: "VEN-001",
+    isSuspended: false,
+    suspensionReason: null,
+    reactivatedAt: new Date(),
+    reactivatedBy: "admin-user-id",
+  };
+
+  t.mock.method(
+    Vendor,
+    "findOneAndUpdate",
+    async (filter, update, options) => {
+      capturedFilter = filter;
+      capturedUpdate = update;
+      capturedOptions = options;
+      return reactivatedVendor;
+    },
+  );
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/admin/vendors/${vendorId}/reactivate`,
+      {
+        method: "PATCH",
+        headers: {
+          Authorization: "Bearer valid-test-token",
+          "Content-Type": "application/json",
+        },
+      },
+    );
+
+    const body = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.equal(body.success, true);
+    assert.equal(body.data.isSuspended, false);
+
+    assert.deepEqual(capturedFilter, {
+      _id: vendorId,
+      deletedAt: null,
+      approvalStatus: "approved",
+      isSuspended: true,
+    });
+
+    assert.equal(capturedUpdate.$set.isSuspended, false);
+    assert.equal(capturedUpdate.$set.suspensionReason, null);
+    assert.ok(capturedUpdate.$set.reactivatedAt instanceof Date);
+    assert.ok(capturedUpdate.$set.reactivatedBy);
+
+    assert.equal(capturedOptions.new, true);
+    assert.equal(capturedOptions.runValidators, true);
   } finally {
     await closeServer(server);
   }

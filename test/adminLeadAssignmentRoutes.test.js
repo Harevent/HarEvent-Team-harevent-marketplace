@@ -138,15 +138,17 @@ function mockEligibleEnquiryAndVendors(t) {
   t.mock.method(Enquiry, "findById", () => createQuery(enquiry));
   t.mock.method(EventType, "findOne", () => createQuery(eventType));
 
-  t.mock.method(Vendor, "find", (filter) => {
-    const requestedIds = filter._id.$in.map(String);
+ t.mock.method(Vendor, "find", (filter) => {
+  const requestedIds = filter._id.$in.map(String);
 
-    const matchingVendors = vendors.filter((vendor) =>
-      requestedIds.includes(String(vendor._id)),
-    );
+  const matchingVendors = vendors.filter(
+    (vendor) =>
+      requestedIds.includes(String(vendor._id)) &&
+      vendor.isSuspended !== true,
+  );
 
-    return createQuery(matchingVendors);
-  });
+  return createQuery(matchingVendors);
+});
 
   return { enquiry, eventType, vendors };
 }
@@ -274,6 +276,86 @@ test("POST /api/admin/leads/:id/bulk-assign assigns multiple vendors", async (t)
     for (const assignment of body.data) {
       assert.equal("status" in assignment, false);
     }
+  } finally {
+    await closeServer(server);
+  }
+});
+
+// 4. Admin cannot assign a suspended vendor.
+test("POST /api/admin/leads/:id/assign rejects a suspended vendor", async (t) => {
+  mockAuthentication(t);
+
+  const { vendors } = mockEligibleEnquiryAndVendors(t);
+  vendors[0].isSuspended = true;
+
+  let insertCalled = false;
+
+  t.mock.method(LeadAssignment, "insertMany", async () => {
+    insertCalled = true;
+    return [];
+  });
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/admin/leads/${leadId}/assign`,
+      {
+        method: "POST",
+        headers: {
+          ...validToken,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ vendorId }),
+      },
+    );
+
+    const body = await response.json();
+
+    assert.equal(response.status, 400);
+    assert.equal(body.success, false);
+    assert.equal(insertCalled, false);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+// 5. Bulk assignment rejects the request if any vendor is suspended.
+test("POST /api/admin/leads/:id/bulk-assign rejects suspended vendors", async (t) => {
+  mockAuthentication(t);
+
+  const { vendors } = mockEligibleEnquiryAndVendors(t);
+  vendors[0].isSuspended = true;
+
+  let insertCalled = false;
+
+  t.mock.method(LeadAssignment, "insertMany", async () => {
+    insertCalled = true;
+    return [];
+  });
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/admin/leads/${leadId}/bulk-assign`,
+      {
+        method: "POST",
+        headers: {
+          ...validToken,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          vendorIds: [vendorId, vendorId2],
+        }),
+      },
+    );
+
+    const body = await response.json();
+
+    assert.equal(response.status, 400);
+    assert.equal(body.success, false);
+    assert.equal(insertCalled, false);
   } finally {
     await closeServer(server);
   }

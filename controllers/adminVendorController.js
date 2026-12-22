@@ -4,7 +4,6 @@ const Vendor = require("../models/Vendor");
 const SubscriptionPlan = require("../models/SubscriptionPlan");
 const VendorSubscription = require("../models/VendorSubscription");
 
-// Escape special regex characters for safe text searching.
 function escapeRegex(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
@@ -12,7 +11,6 @@ function escapeRegex(value) {
 function escapeCsvCell(value) {
   let text = value === null || value === undefined ? "" : String(value);
 
-  // Prevent spreadsheet formula injection.
   if (/^[\s]*[=+\-@\t\r]/.test(text)) {
     text = `'${text}`;
   }
@@ -27,7 +25,90 @@ function createCsv(headers, rows) {
   ].join("\r\n");
 }
 
-// GET: List and filter vendor app lications.
+function buildVendorFilter(query) {
+  const {
+    status = "pending",
+    search,
+    city,
+    state,
+    categoryId,
+    eventTypeId,
+    isActive,
+    isSuspended,
+  } = query;
+
+  if (!["pending", "approved", "rejected", "all"].includes(status)) {
+    return { error: "Invalid vendor status." };
+  }
+
+  if (
+    (categoryId && !mongoose.isValidObjectId(categoryId)) ||
+    (eventTypeId && !mongoose.isValidObjectId(eventTypeId))
+  ) {
+    return { error: "Invalid category ID or event type ID." };
+  }
+
+  if (
+    isActive !== undefined &&
+    !["true", "false"].includes(isActive)
+  ) {
+    return { error: "isActive must be true or false." };
+  }
+
+  if (
+    isSuspended !== undefined &&
+    !["true", "false"].includes(isSuspended)
+  ) {
+    return { error: "isSuspended must be true or false." };
+  }
+
+  const filter = { deletedAt: null };
+
+  if (status !== "all") {
+    filter.approvalStatus = status;
+  }
+
+  if (search && search.trim()) {
+    const searchRegex = {
+      $regex: escapeRegex(search.trim()),
+      $options: "i",
+    };
+
+    filter.$or = [
+      { businessName: searchRegex },
+      { publicVendorId: searchRegex },
+    ];
+  }
+
+  if (city && city.trim()) {
+    filter["location.city"] = {
+      $regex: escapeRegex(city.trim()),
+      $options: "i",
+    };
+  }
+
+  if (state && state.trim()) {
+    filter["location.state"] = {
+      $regex: escapeRegex(state.trim()),
+      $options: "i",
+    };
+  }
+
+  if (categoryId) filter.categoryIds = categoryId;
+  if (eventTypeId) filter.eventTypeIds = eventTypeId;
+
+  if (isActive !== undefined) {
+    filter.isActive = isActive === "true";
+  }
+
+  if (isSuspended !== undefined) {
+    filter.isSuspended = isSuspended === "true";
+  }
+
+  return { filter };
+}
+
+// GET /api/admin/vendors
 async function getVendorApplications(req, res, next) {
   try {
     const {
@@ -38,6 +119,7 @@ async function getVendorApplications(req, res, next) {
       categoryId,
       eventTypeId,
       isActive,
+      isSuspended,
       page = 1,
       limit = 10,
     } = req.query;
@@ -45,9 +127,7 @@ async function getVendorApplications(req, res, next) {
     const pageNumber = Number(page);
     const limitNumber = Number(limit);
 
-    // Validate status and pagination.
     if (
-      !["pending", "approved", "rejected", "all"].includes(status) ||
       !Number.isInteger(pageNumber) ||
       pageNumber < 1 ||
       !Number.isInteger(limitNumber) ||
@@ -56,85 +136,20 @@ async function getVendorApplications(req, res, next) {
     ) {
       return res.status(400).json({
         success: false,
-        message: "Invalid status or pagination parameters.",
+        message: "Invalid pagination parameters.",
       });
     }
 
-    // Validate category and event type IDs.
-    if (
-      (categoryId && !mongoose.isValidObjectId(categoryId)) ||
-      (eventTypeId && !mongoose.isValidObjectId(eventTypeId))
-    ) {
+    const result = buildVendorFilter(req.query);
+
+    if (result.error) {
       return res.status(400).json({
         success: false,
-        message: "Invalid category ID or event type ID.",
+        message: result.error,
       });
     }
 
-    // Validate active status.
-    if (
-      isActive !== undefined &&
-      !["true", "false"].includes(isActive)
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: "isActive must be true or false.",
-      });
-    }
-
-    // Build vendor query.
-    const filter = {
-      deletedAt: null,
-    };
-
-    if (status !== "all") {
-      filter.approvalStatus = status;
-    }
-
-    // Search by business name or public Vendor ID.
-    if (search && search.trim()) {
-      const searchRegex = {
-        $regex: escapeRegex(search.trim()),
-        $options: "i",
-      };
-
-      filter.$or = [
-        { businessName: searchRegex },
-        { publicVendorId: searchRegex },
-      ];
-    }
-
-    // Filter by city.
-    if (city && city.trim()) {
-      filter["location.city"] = {
-        $regex: escapeRegex(city.trim()),
-        $options: "i",
-      };
-    }
-
-    // Filter by state.
-    if (state && state.trim()) {
-      filter["location.state"] = {
-        $regex: escapeRegex(state.trim()),
-        $options: "i",
-      };
-    }
-
-    // Filter by category.
-    if (categoryId) {
-      filter.categoryIds = categoryId;
-    }
-
-    // Filter by event type.
-    if (eventTypeId) {
-      filter.eventTypeIds = eventTypeId;
-    }
-
-    // Filter active or inactive vendors.
-    if (isActive !== undefined) {
-      filter.isActive = isActive === "true";
-    }
-
+    const { filter } = result;
     const skip = (pageNumber - 1) * limitNumber;
 
     const [vendors, total] = await Promise.all([
@@ -164,6 +179,7 @@ async function getVendorApplications(req, res, next) {
         categoryId: categoryId || null,
         eventTypeId: eventTypeId || null,
         isActive: isActive ?? null,
+        isSuspended: isSuspended ?? null,
       },
       data: vendors,
     });
@@ -172,95 +188,19 @@ async function getVendorApplications(req, res, next) {
   }
 }
 
-
-// GET: Export filtered vendors as CSV.
+// GET /api/admin/vendors/export
 async function exportVendorsCsv(req, res, next) {
   try {
-    const {
-      status = "pending",
-      search,
-      city,
-      state,
-      categoryId,
-      eventTypeId,
-      isActive,
-    } = req.query;
+    const result = buildVendorFilter(req.query);
 
-    // Validate filters using the same rules as vendor listing.
-    if (!["pending", "approved", "rejected", "all"].includes(status)) {
+    if (result.error) {
       return res.status(400).json({
         success: false,
-        message: "Invalid vendor status.",
+        message: result.error,
       });
     }
 
-    if (
-      (categoryId && !mongoose.isValidObjectId(categoryId)) ||
-      (eventTypeId && !mongoose.isValidObjectId(eventTypeId))
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid category ID or event type ID.",
-      });
-    }
-
-    if (
-      isActive !== undefined &&
-      !["true", "false"].includes(isActive)
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: "isActive must be true or false.",
-      });
-    }
-
-    const filter = {
-      deletedAt: null,
-    };
-
-    if (status !== "all") {
-      filter.approvalStatus = status;
-    }
-
-    if (search && search.trim()) {
-      const searchRegex = {
-        $regex: escapeRegex(search.trim()),
-        $options: "i",
-      };
-
-      filter.$or = [
-        { businessName: searchRegex },
-        { publicVendorId: searchRegex },
-      ];
-    }
-
-    if (city && city.trim()) {
-      filter["location.city"] = {
-        $regex: escapeRegex(city.trim()),
-        $options: "i",
-      };
-    }
-
-    if (state && state.trim()) {
-      filter["location.state"] = {
-        $regex: escapeRegex(state.trim()),
-        $options: "i",
-      };
-    }
-
-    if (categoryId) {
-      filter.categoryIds = categoryId;
-    }
-
-    if (eventTypeId) {
-      filter.eventTypeIds = eventTypeId;
-    }
-
-    if (isActive !== undefined) {
-      filter.isActive = isActive === "true";
-    }
-
-    const vendors = await Vendor.find(filter)
+    const vendors = await Vendor.find(result.filter)
       .select("-__v")
       .populate("userId", "fullName phoneNumber email")
       .sort({ createdAt: -1 })
@@ -276,6 +216,8 @@ async function exportVendorsCsv(req, res, next) {
       "State",
       "Approval Status",
       "Active",
+      "Suspended",
+      "Suspension Reason",
       "Registration Date",
     ];
 
@@ -289,27 +231,26 @@ async function exportVendorsCsv(req, res, next) {
       vendor.location?.state,
       vendor.approvalStatus,
       vendor.isActive ? "Yes" : "No",
+      vendor.isSuspended ? "Yes" : "No",
+      vendor.suspensionReason,
       vendor.createdAt
         ? new Date(vendor.createdAt).toISOString()
         : "",
     ]);
 
-    const csv = createCsv(headers, rows);
-
     res.setHeader("Content-Type", "text/csv; charset=utf-8");
     res.setHeader(
       "Content-Disposition",
-      'attachment; filename="vendors-export.csv"'
+      'attachment; filename="vendors-export.csv"',
     );
 
-    return res.status(200).send("\uFEFF" + csv);
+    return res.status(200).send("\uFEFF" + createCsv(headers, rows));
   } catch (error) {
     return next(error);
   }
 }
 
-
-// GET: View one vendor application.
+// GET /api/admin/vendors/:id
 async function getVendorApplicationById(req, res, next) {
   try {
     const { id } = req.params;
@@ -330,6 +271,8 @@ async function getVendorApplicationById(req, res, next) {
       .populate("categoryIds", "name slug")
       .populate("eventTypeIds", "name slug")
       .populate("reviewedBy", "fullName")
+      .populate("suspendedBy", "fullName")
+      .populate("reactivatedBy", "fullName")
       .lean();
 
     if (!vendor) {
@@ -348,7 +291,7 @@ async function getVendorApplicationById(req, res, next) {
   }
 }
 
-// PATCH: Approve a vendor and activate the free Basic subscription.
+// PATCH /api/admin/vendors/:id/approve
 async function approveVendor(req, res, next) {
   let session;
 
@@ -403,6 +346,10 @@ async function approveVendor(req, res, next) {
 
       vendor.approvalStatus = "approved";
       vendor.isActive = true;
+      vendor.isSuspended = false;
+      vendor.suspensionReason = null;
+      vendor.suspendedAt = null;
+      vendor.suspendedBy = null;
       vendor.rejectionReason = null;
       vendor.reviewedBy = req.user.userId;
       vendor.reviewedAt = approvedAt;
@@ -427,21 +374,17 @@ async function approveVendor(req, res, next) {
             new: true,
             runValidators: true,
             session,
-          }
+          },
         );
 
       if (pendingSubscription) {
         subscription = pendingSubscription;
       } else {
-        const selectedCategoryIds = vendor.categoryIds;
-
-        const priceBreakdown = selectedCategoryIds.map(
-          (categoryId) => ({
-            categoryId,
-            amount: 0,
-            currency: basicPlan.currency || "INR",
-          })
-        );
+        const priceBreakdown = vendor.categoryIds.map((categoryId) => ({
+          categoryId,
+          amount: 0,
+          currency: basicPlan.currency || "INR",
+        }));
 
         const [createdSubscription] =
           await VendorSubscription.create(
@@ -449,7 +392,7 @@ async function approveVendor(req, res, next) {
               {
                 vendorId: vendor._id,
                 planId: basicPlan._id,
-                selectedCategoryIds,
+                selectedCategoryIds: vendor.categoryIds,
                 priceBreakdown,
                 finalAmount: 0,
                 status: "active",
@@ -457,7 +400,7 @@ async function approveVendor(req, res, next) {
                 expiresAt,
               },
             ],
-            { session }
+            { session },
           );
 
         subscription = createdSubscription;
@@ -515,11 +458,11 @@ async function approveVendor(req, res, next) {
   }
 }
 
-// PATCH: Reject a pending vendor application.
+// PATCH /api/admin/vendors/:id/reject
 async function rejectVendor(req, res, next) {
   try {
     const { id } = req.params;
-    const { rejectionReason } = req.body;
+    const { rejectionReason } = req.body || {};
 
     if (!mongoose.isValidObjectId(id)) {
       return res.status(400).json({
@@ -556,7 +499,7 @@ async function rejectVendor(req, res, next) {
       {
         new: true,
         runValidators: true,
-      }
+      },
     );
 
     if (!vendor) {
@@ -583,8 +526,7 @@ async function rejectVendor(req, res, next) {
   }
 }
 
-
-// PATCH: Activate or deactivate an approved vendor.
+// PATCH /api/admin/vendors/:id/activation
 async function updateVendorActivationStatus(req, res, next) {
   try {
     const { id } = req.params;
@@ -625,14 +567,14 @@ async function updateVendorActivationStatus(req, res, next) {
     );
 
     if (!vendor) {
-      const existingVendor = await Vendor.findOne({
+      const exists = await Vendor.findOne({
         _id: id,
         deletedAt: null,
       })
         .select("approvalStatus")
         .lean();
 
-      if (!existingVendor) {
+      if (!exists) {
         return res.status(404).json({
           success: false,
           message: "Vendor not found.",
@@ -657,17 +599,154 @@ async function updateVendorActivationStatus(req, res, next) {
   }
 }
 
+// PATCH /api/admin/vendors/:id/suspend
+async function suspendVendor(req, res, next) {
+  try {
+    const { id } = req.params;
+    const reason =
+      typeof req.body?.reason === "string"
+        ? req.body.reason.trim()
+        : "";
 
-// GET: Vendor dashboard statistics.
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid vendor ID.",
+      });
+    }
+
+    if (!reason) {
+      return res.status(400).json({
+        success: false,
+        message: "Suspension reason is required.",
+      });
+    }
+
+    const vendor = await Vendor.findOneAndUpdate(
+      {
+        _id: id,
+        deletedAt: null,
+        approvalStatus: "approved",
+        isSuspended: { $ne: true },
+      },
+      {
+        $set: {
+          isSuspended: true,
+          suspensionReason: reason,
+          suspendedAt: new Date(),
+          suspendedBy: req.user.userId,
+          reactivatedAt: null,
+          reactivatedBy: null,
+        },
+      },
+      {
+        new: true,
+        runValidators: true,
+      },
+    );
+
+    if (!vendor) {
+      const exists = await Vendor.exists({
+        _id: id,
+        deletedAt: null,
+      });
+
+      return res.status(exists ? 409 : 404).json({
+        success: false,
+        message: exists
+          ? "Vendor is not eligible for suspension or is already suspended."
+          : "Vendor not found.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Vendor suspended successfully.",
+      data: {
+        vendorId: vendor._id,
+        publicVendorId: vendor.publicVendorId,
+        isSuspended: vendor.isSuspended,
+        suspensionReason: vendor.suspensionReason,
+        suspendedAt: vendor.suspendedAt,
+        suspendedBy: vendor.suspendedBy,
+      },
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+// PATCH /api/admin/vendors/:id/reactivate
+async function reactivateVendor(req, res, next) {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid vendor ID.",
+      });
+    }
+
+    const vendor = await Vendor.findOneAndUpdate(
+      {
+        _id: id,
+        deletedAt: null,
+        approvalStatus: "approved",
+        isSuspended: true,
+      },
+      {
+        $set: {
+          isSuspended: false,
+          suspensionReason: null,
+          reactivatedAt: new Date(),
+          reactivatedBy: req.user.userId,
+        },
+      },
+      {
+        new: true,
+        runValidators: true,
+      },
+    );
+
+    if (!vendor) {
+      const exists = await Vendor.exists({
+        _id: id,
+        deletedAt: null,
+      });
+
+      return res.status(exists ? 409 : 404).json({
+        success: false,
+        message: exists
+          ? "Vendor is not currently suspended or is not approved."
+          : "Vendor not found.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Vendor reactivated successfully.",
+      data: {
+        vendorId: vendor._id,
+        publicVendorId: vendor.publicVendorId,
+        isSuspended: vendor.isSuspended,
+        reactivatedAt: vendor.reactivatedAt,
+        reactivatedBy: vendor.reactivatedBy,
+      },
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+// GET /api/admin/vendors/dashboard/stats
 async function getVendorDashboardStats(req, res, next) {
   try {
     const now = new Date();
     const thirtyDaysAgo = new Date(now);
     thirtyDaysAgo.setDate(now.getDate() - 30);
 
-    const baseFilter = {
-      deletedAt: null,
-    };
+    const baseFilter = { deletedAt: null };
 
     const [
       totalVendors,
@@ -676,6 +755,7 @@ async function getVendorDashboardStats(req, res, next) {
       rejectedVendors,
       activeVendors,
       inactiveVendors,
+      suspendedVendors,
       newVendors,
     ] = await Promise.all([
       Vendor.countDocuments(baseFilter),
@@ -697,12 +777,22 @@ async function getVendorDashboardStats(req, res, next) {
 
       Vendor.countDocuments({
         ...baseFilter,
+        approvalStatus: "approved",
         isActive: true,
+        isSuspended: { $ne: true },
       }),
 
       Vendor.countDocuments({
         ...baseFilter,
+        approvalStatus: "approved",
         isActive: false,
+        isSuspended: { $ne: true },
+      }),
+
+      Vendor.countDocuments({
+        ...baseFilter,
+        approvalStatus: "approved",
+        isSuspended: true,
       }),
 
       Vendor.countDocuments({
@@ -724,6 +814,7 @@ async function getVendorDashboardStats(req, res, next) {
         rejectedVendors,
         activeVendors,
         inactiveVendors,
+        suspendedVendors,
         newVendors,
         newVendorsPeriod: "Last 30 days",
       },
@@ -733,23 +824,29 @@ async function getVendorDashboardStats(req, res, next) {
   }
 }
 
-// GET: Vendor distribution grouped by city and state.
+// GET /api/admin/vendors/location-stats
 async function getVendorLocationStats(req, res, next) {
   try {
     const locations = await Vendor.aggregate([
       {
-        $match: { deletedAt: null },
+        $match: {
+          deletedAt: null,
+        },
       },
       {
         $set: {
           cityName: {
             $trim: {
-              input: { $ifNull: ["$location.city", ""] },
+              input: {
+                $ifNull: ["$location.city", ""],
+              },
             },
           },
           stateName: {
             $trim: {
-              input: { $ifNull: ["$location.state", ""] },
+              input: {
+                $ifNull: ["$location.state", ""],
+              },
             },
           },
         },
@@ -757,10 +854,18 @@ async function getVendorLocationStats(req, res, next) {
       {
         $set: {
           cityName: {
-            $cond: [{ $eq: ["$cityName", ""] }, "Unknown", "$cityName"],
+            $cond: [
+              { $eq: ["$cityName", ""] },
+              "Unknown",
+              "$cityName",
+            ],
           },
           stateName: {
-            $cond: [{ $eq: ["$stateName", ""] }, "Unknown", "$stateName"],
+            $cond: [
+              { $eq: ["$stateName", ""] },
+              "Unknown",
+              "$stateName",
+            ],
           },
         },
       },
@@ -770,21 +875,79 @@ async function getVendorLocationStats(req, res, next) {
             city: "$cityName",
             state: "$stateName",
           },
-          totalVendors: { $sum: 1 },
+          totalVendors: {
+            $sum: 1,
+          },
           pendingVendors: {
-            $sum: { $cond: [{ $eq: ["$approvalStatus", "pending"] }, 1, 0] },
+            $sum: {
+              $cond: [
+                { $eq: ["$approvalStatus", "pending"] },
+                1,
+                0,
+              ],
+            },
           },
           approvedVendors: {
-            $sum: { $cond: [{ $eq: ["$approvalStatus", "approved"] }, 1, 0] },
+            $sum: {
+              $cond: [
+                { $eq: ["$approvalStatus", "approved"] },
+                1,
+                0,
+              ],
+            },
           },
           rejectedVendors: {
-            $sum: { $cond: [{ $eq: ["$approvalStatus", "rejected"] }, 1, 0] },
+            $sum: {
+              $cond: [
+                { $eq: ["$approvalStatus", "rejected"] },
+                1,
+                0,
+              ],
+            },
           },
           activeVendors: {
-            $sum: { $cond: [{ $eq: ["$isActive", true] }, 1, 0] },
+            $sum: {
+              $cond: [
+                {
+                  $and: [
+                    { $eq: ["$approvalStatus", "approved"] },
+                    { $eq: ["$isActive", true] },
+                    { $ne: ["$isSuspended", true] },
+                  ],
+                },
+                1,
+                0,
+              ],
+            },
           },
           inactiveVendors: {
-            $sum: { $cond: [{ $eq: ["$isActive", false] }, 1, 0] },
+            $sum: {
+              $cond: [
+                {
+                  $and: [
+                    { $eq: ["$approvalStatus", "approved"] },
+                    { $eq: ["$isActive", false] },
+                    { $ne: ["$isSuspended", true] },
+                  ],
+                },
+                1,
+                0,
+              ],
+            },
+          },
+          suspendedVendors: {
+            $sum: {
+              $cond: [
+                {
+                  $and: [
+                    { $eq: ["$approvalStatus", "approved"] },
+                    { $eq: ["$isSuspended", true] },
+                  ],
+                },
+                1,
+                0,
+              ],
+            },
           },
         },
       },
@@ -799,14 +962,20 @@ async function getVendorLocationStats(req, res, next) {
           rejectedVendors: 1,
           activeVendors: 1,
           inactiveVendors: 1,
+          suspendedVendors: 1,
         },
       },
-      { $sort: { state: 1, city: 1 } },
+      {
+        $sort: {
+          state: 1,
+          city: 1,
+        },
+      },
     ]);
 
     const totalVendors = locations.reduce(
       (total, location) => total + location.totalVendors,
-      0
+      0,
     );
 
     return res.status(200).json({
@@ -828,6 +997,8 @@ module.exports = {
   getVendorApplicationById,
   approveVendor,
   rejectVendor,
+  suspendVendor,
+  reactivateVendor,
   updateVendorActivationStatus,
   getVendorDashboardStats,
   getVendorLocationStats,

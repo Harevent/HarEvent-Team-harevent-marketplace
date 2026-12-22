@@ -60,12 +60,14 @@ async function getEligibleVendors(enquiry, vendorIds) {
     _id: { $in: vendorIds },
     approvalStatus: "approved",
     isActive: true,
+    isSuspended: { $ne: true },
     deletedAt: null,
   }).lean();
 
   if (vendors.length !== vendorIds.length) {
     return {
-      error: "One or more vendors do not exist or are not approved and active.",
+      error:
+        "One or more vendors do not exist, are not approved and active, or are suspended.",
       status: 400,
     };
   }
@@ -172,7 +174,6 @@ async function createAssignments(req, res, vendorIds, notes) {
     });
   }
 
-  // Keep the original Enquiry lifecycle check.
   if (enquiry.status === "cancelled") {
     return res.status(409).json({
       success: false,

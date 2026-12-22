@@ -400,6 +400,55 @@ test("POST /api/enquiries rejects an unavailable vendor", async (t) => {
   }
 });
 
+// Suspended vendors cannot receive customer enquiries.
+test("POST /api/enquiries rejects a suspended vendor", async (t) => {
+  mockCustomerAuthentication(t);
+
+  t.mock.method(User, "findById", async () => ({
+    _id: USER_ID,
+    fullName: "Test Customer",
+    phoneNumber: "+911234567890",
+    email: "customer@example.com",
+  }));
+
+  let vendorQuery;
+
+  t.mock.method(Vendor, "findOne", async (filter) => {
+    vendorQuery = filter;
+    return null;
+  });
+
+  let enquiryCreated = false;
+
+  t.mock.method(Enquiry, "create", async () => {
+    enquiryCreated = true;
+    return {};
+  });
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(`${baseUrl}/api/enquiries`, {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer valid-test-token",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(createValidEnquiryRequest()),
+    });
+
+    const body = await response.json();
+
+    assert.equal(response.status, 404);
+    assert.equal(body.success, false);
+    assert.equal(body.message, "Vendor not found or unavailable");
+    assert.deepEqual(vendorQuery.isSuspended, { $ne: true });
+    assert.equal(enquiryCreated, false);
+  } finally {
+    await closeServer(server);
+  }
+});
+
 // 8. Unavailable event type is rejected.
 test("POST /api/enquiries rejects an unavailable event type", async (t) => {
   mockCustomerAuthentication(t);

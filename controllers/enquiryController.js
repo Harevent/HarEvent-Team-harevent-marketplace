@@ -58,12 +58,12 @@ async function createEnquiry(req, res, next) {
     }
 
     const vendor = await Vendor.findOne({
-      _id: vendorId,
-      approvalStatus: "approved",
-      isActive: true,
-      deletedAt: null,
-    });
-
+  _id: vendorId,
+  approvalStatus: "approved",
+  isActive: true,
+  isSuspended: { $ne: true },
+  deletedAt: null,
+});
     if (!vendor) {
       return res.status(404).json({
         success: false,

@@ -84,6 +84,7 @@ test("GET /api/vendors returns public vendor listings without authentication", a
     assert.deepEqual(capturedFilter, {
       approvalStatus: "approved",
       isActive: true,
+      isSuspended: { $ne: true },
       deletedAt: null,
     });
   } finally {

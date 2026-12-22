@@ -15,7 +15,9 @@ const {
   rejectVendor,
   updateVendorActivationStatus,
   getVendorDashboardStats,
-  exportVendorsCsv, // Add this
+  exportVendorsCsv,
+  suspendVendor,
+  reactivateVendor,
 } = require("../controllers/adminVendorController");
 
 const router = express.Router();
@@ -27,27 +29,24 @@ router.use(
   requireRole("admin", "super_admin")
 );
 
-// GET /api/admin/vendors/dashboard/stats
+// Dashboard
 router.get("/dashboard/stats", getVendorDashboardStats);
 
-// GET /api/admin/vendors
+// Vendor listing and reports
 router.get("/", getVendorApplications);
-
-// GET /api/admin/vendors/location-stats
 router.get("/location-stats", getVendorLocationStats);
-
-// GET /api/admin/vendors/export
 router.get("/export", exportVendorsCsv);
 
-// GET /api/admin/vendors/:id
+// Vendor details
 router.get("/:id", getVendorApplicationById);
 
-// PATCH /api/admin/vendors/:id/approve
+// Approval and rejection
 router.patch("/:id/approve", approveVendor);
-
-// PATCH /api/admin/vendors/:id/reject
 router.patch("/:id/reject", rejectVendor);
 
-// PATCH /api/admin/vendors/:id/activation
+// Activation and suspension
 router.patch("/:id/activation", updateVendorActivationStatus);
+router.patch("/:id/suspend", suspendVendor);
+router.patch("/:id/reactivate", reactivateVendor);
+
 module.exports = router;
