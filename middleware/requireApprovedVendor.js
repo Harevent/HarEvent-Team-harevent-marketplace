@@ -1,3 +1,4 @@
+
 const Vendor = require("../models/Vendor");
 
 async function requireApprovedVendor(req, res, next) {
@@ -23,7 +24,6 @@ async function requireApprovedVendor(req, res, next) {
       userId: req.user.userId,
     });
 
-    // A vendor profile must exist.
     if (!vendor) {
       return res.status(403).json({
         success: false,
@@ -39,6 +39,14 @@ async function requireApprovedVendor(req, res, next) {
       });
     }
 
+    // Suspended vendors cannot access marketplace operations.
+    if (vendor.isSuspended === true) {
+      return res.status(403).json({
+        success: false,
+        message: "Vendor account is suspended.",
+      });
+    }
+
     // Vendor must be operationally active.
     if (vendor.isActive !== true) {
       return res.status(403).json({
@@ -48,7 +56,6 @@ async function requireApprovedVendor(req, res, next) {
     }
 
     // Reject soft-deleted profiles.
-    // Both null and undefined mean the profile is not deleted.
     if (vendor.deletedAt !== null && vendor.deletedAt !== undefined) {
       return res.status(403).json({
         success: false,

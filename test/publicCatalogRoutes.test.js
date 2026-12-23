@@ -81,11 +81,12 @@ test("GET /api/vendors returns public vendor listings without authentication", a
     assert.equal(body.total, 1);
     assert.equal(body.data[0].businessName, "Demo Photography");
 
-    assert.deepEqual(capturedFilter, {
-      approvalStatus: "approved",
-      isActive: true,
-      deletedAt: null,
-    });
+assert.deepEqual(capturedFilter, {
+  approvalStatus: "approved",
+  isActive: true,
+  isSuspended: { $ne: true },
+  deletedAt: null,
+});
   } finally {
     await closeServer(server);
   }

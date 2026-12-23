@@ -171,12 +171,13 @@ test("GET /api/vendors/:id returns an approved vendor to a customer", async (t) 
     assert.equal(body.success, true);
     assert.equal(body.data.businessName, "Demo Photography");
 
-    assert.deepEqual(capturedFilter, {
-      _id: vendorId,
-      approvalStatus: "approved",
-      isActive: true,
-      deletedAt: null,
-    });
+assert.deepEqual(capturedFilter, {
+  _id: vendorId,
+  approvalStatus: "approved",
+  isActive: true,
+  isSuspended: { $ne: true },
+  deletedAt: null,
+});
   } finally {
     await closeServer(server);
   }

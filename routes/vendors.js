@@ -1,4 +1,7 @@
-
+const {
+  vendorDocumentUpload,
+  validatePdfSignature,
+} = require("../config/upload");
 const express = require("express");
 const mongoose = require("mongoose");
 
@@ -6,12 +9,24 @@ const Vendor = require("../models/Vendor");
 const { verifyFirebaseToken } = require("../middleware/firebaseAuth");
 const { requireAuth } = require("../middleware/requireAuth");
 const { requireRole } = require("../middleware/requireRole");
-const { registerVendor,getMyVendorProfile,updateMyVendorProfile,} = require("../controllers/vendorController");
+
+const {
+  registerVendor,
+  getMyVendorProfile,
+  updateMyVendorProfile,
+  uploadVendorDocument,
+} = require("../controllers/vendorController");
+
+const {
+  getMySubscription,
+  createMySubscription,
+} = require("../controllers/vendorSubscriptionController");
+
 const router = express.Router();
 
 // VENDOR REGISTRATION
-// Firebase authentication is required.
 router.post("/register", verifyFirebaseToken, registerVendor);
+
 // VENDOR: Get own profile.
 router.get(
   "/me",
@@ -30,8 +45,35 @@ router.put(
   updateMyVendorProfile,
 );
 
-// PUBLIC: Get approved and active vendors for the homepage.
-// Supports category, event type, city, search and pagination.
+// VENDOR: Create a subscription purchase request.
+router.post(
+  "/me/subscription",
+  verifyFirebaseToken,
+  requireAuth,
+  requireRole("vendor"),
+  createMySubscription,
+);
+
+// VENDOR: Get own active subscription.
+router.get(
+  "/me/subscription",
+  verifyFirebaseToken,
+  requireAuth,
+  requireRole("vendor"),
+  getMySubscription,
+);
+
+router.post(
+  "/me/documents/:documentType",
+  verifyFirebaseToken,
+  requireAuth,
+  requireRole("vendor"),
+  vendorDocumentUpload.single("file"),
+  validatePdfSignature,
+  uploadVendorDocument,
+);
+
+// PUBLIC: Get approved, active, non-suspended vendors.
 router.get("/", async (req, res, next) => {
   try {
     const {
@@ -44,7 +86,6 @@ router.get("/", async (req, res, next) => {
       limit = 12,
     } = req.query;
 
-    // Validate pagination.
     const pageNumber = Number(page);
     const limitNumber = Number(limit);
 
@@ -61,7 +102,6 @@ router.get("/", async (req, res, next) => {
       });
     }
 
-    // Validate category ID.
     if (categoryId && !mongoose.isValidObjectId(categoryId)) {
       return res.status(400).json({
         success: false,
@@ -69,7 +109,6 @@ router.get("/", async (req, res, next) => {
       });
     }
 
-    // Validate event type ID.
     if (eventTypeId && !mongoose.isValidObjectId(eventTypeId)) {
       return res.status(400).json({
         success: false,
@@ -77,10 +116,11 @@ router.get("/", async (req, res, next) => {
       });
     }
 
-    // Only approved, active and non-deleted vendors are public.
+    // Suspended vendors remain able to log in but are hidden from customers.
     const filter = {
       approvalStatus: "approved",
       isActive: true,
+      isSuspended: { $ne: true },
       deletedAt: null,
     };
 
@@ -92,7 +132,6 @@ router.get("/", async (req, res, next) => {
       filter.eventTypeIds = eventTypeId;
     }
 
-    // Accept either city or location as the city search parameter.
     const citySearch = city || location;
 
     if (citySearch) {
@@ -106,7 +145,6 @@ router.get("/", async (req, res, next) => {
       };
     }
 
-    // Search business name and description.
     if (search && search.trim()) {
       const safeSearch = search
         .trim()
@@ -159,7 +197,6 @@ router.get(
     try {
       const { id } = req.params;
 
-      // Validate vendor ID.
       if (!mongoose.isValidObjectId(id)) {
         return res.status(400).json({
           success: false,
@@ -167,11 +204,12 @@ router.get(
         });
       }
 
-      // Find only approved, active and non-deleted vendors.
+      // Suspended vendors cannot be viewed by customers.
       const vendor = await Vendor.findOne({
         _id: id,
         approvalStatus: "approved",
         isActive: true,
+        isSuspended: { $ne: true },
         deletedAt: null,
       })
         .select(
