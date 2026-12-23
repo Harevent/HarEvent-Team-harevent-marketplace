@@ -8,6 +8,7 @@ process.env.CLIENT_URL = "http://localhost:5173";
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const mongoose = require("mongoose");
+const cloudinary = require("../config/cloudinary");
 const VendorOnboarding = require("../models/VendorOnboarding");
 
 const { firebaseAuth } = require("../config/firebase");
@@ -1459,6 +1460,7 @@ test("PATCH /api/admin/vendors/:id/reactivate reactivates a suspended vendor", a
 });
 
 
+
 // Vendor location statistics tests.
 
 test("GET /api/admin/vendors/location-stats returns city-wise vendor statistics", async (t) => {
@@ -1468,22 +1470,24 @@ test("GET /api/admin/vendors/location-stats returns city-wise vendor statistics"
     {
       city: "Mumbai",
       state: "Maharashtra",
-      totalVendors: 10,
-      pendingVendors: 2,
-      approvedVendors: 6,
-      rejectedVendors: 2,
+      totalRegisteredVendors: 10,
       activeVendors: 5,
-      inactiveVendors: 5,
+      pendingApprovalVendors: 2,
+      suspendedVendors: 1,
+      paidVendors: 2,
+      freeVendors: 8,
+      expiredSubscriptionVendors: 1,
     },
     {
       city: "Pune",
       state: "Maharashtra",
-      totalVendors: 4,
-      pendingVendors: 1,
-      approvedVendors: 3,
-      rejectedVendors: 0,
+      totalRegisteredVendors: 4,
       activeVendors: 3,
-      inactiveVendors: 1,
+      pendingApprovalVendors: 1,
+      suspendedVendors: 0,
+      paidVendors: 1,
+      freeVendors: 3,
+      expiredSubscriptionVendors: 1,
     },
   ];
 
@@ -1510,8 +1514,17 @@ test("GET /api/admin/vendors/location-stats returns city-wise vendor statistics"
 
     assert.equal(response.status, 200);
     assert.equal(body.success, true);
-    assert.equal(body.data.totalVendors, 14);
+
+    assert.equal(body.data.totalRegisteredVendors, 14);
+    assert.equal(body.data.activeVendors, 8);
+    assert.equal(body.data.pendingApprovalVendors, 3);
+    assert.equal(body.data.suspendedVendors, 1);
+    assert.equal(body.data.paidVendors, 3);
+    assert.equal(body.data.freeVendors, 11);
+    assert.equal(body.data.expiredSubscriptionVendors, 2);
     assert.equal(body.data.totalLocations, 2);
+    assert.equal(body.data.paidVendorCountAvailable, false);
+
     assert.deepEqual(body.data.locations, mockLocations);
 
     assert.ok(Array.isArray(receivedPipeline));
@@ -1519,12 +1532,16 @@ test("GET /api/admin/vendors/location-stats returns city-wise vendor statistics"
       receivedPipeline.some((stage) => stage.$match?.deletedAt === null),
       "Aggregation should exclude soft-deleted vendors"
     );
+    assert.ok(
+      receivedPipeline.some((stage) => stage.$lookup),
+      "Aggregation should include vendor subscription data"
+    );
   } finally {
     await closeServer(server);
   }
 });
 
-test("GET /api/admin/vendors/location-stats returns empty statistics when no vendors exist", async (t) => {
+test("GET /api/admin/vendors/location-stats returns zero metrics when no vendors exist", async (t) => {
   mockAuthentication(t);
 
   t.mock.method(Vendor, "aggregate", async () => []);
@@ -1545,8 +1562,17 @@ test("GET /api/admin/vendors/location-stats returns empty statistics when no ven
 
     assert.equal(response.status, 200);
     assert.equal(body.success, true);
-    assert.equal(body.data.totalVendors, 0);
+
+    assert.equal(body.data.totalRegisteredVendors, 0);
+    assert.equal(body.data.activeVendors, 0);
+    assert.equal(body.data.pendingApprovalVendors, 0);
+    assert.equal(body.data.suspendedVendors, 0);
+    assert.equal(body.data.paidVendors, 0);
+    assert.equal(body.data.freeVendors, 0);
+    assert.equal(body.data.expiredSubscriptionVendors, 0);
     assert.equal(body.data.totalLocations, 0);
+    assert.equal(body.data.paidVendorCountAvailable, false);
+
     assert.deepEqual(body.data.locations, []);
   } finally {
     await closeServer(server);
@@ -1802,13 +1828,21 @@ test("GET /api/admin/vendors/:id includes onboarding documents", async (t) => {
 
   const onboardingUserId = "507f1f77bcf86cd799439022";
   const onboarding = {
-    businessName: "Royal Events",
-    documents: {
-      pan: { status: "pending", secureUrl: "https://example.com/pan" },
-      gst: { status: "approved", secureUrl: "https://example.com/gst" },
-      businessLicense: { status: "not_submitted" },
+  businessName: "Royal Events",
+  documents: {
+    pan: {
+      publicId: "harevent/vendors/documents/pan/test-pan",
+      secureUrl: "",
+      status: "pending",
     },
-  };
+    gst: {
+      publicId: "harevent/vendors/documents/gst/test-gst",
+      secureUrl: "",
+      status: "approved",
+    },
+    businessLicense: { status: "not_submitted" },
+  },
+};
 
   t.mock.method(Vendor, "findOne", () =>
     createQuery({ _id: vendorId, userId: onboardingUserId }),
@@ -1831,6 +1865,14 @@ test("GET /api/admin/vendors/:id includes onboarding documents", async (t) => {
     assert.equal(response.status, 200);
     assert.equal(body.data.onboarding.businessName, "Royal Events");
     assert.equal(body.data.onboarding.documents.pan.status, "pending");
+    assert.equal(
+  Object.hasOwn(body.data.onboarding.documents.pan, "publicId"),
+  false,
+);
+assert.equal(
+  Object.hasOwn(body.data.onboarding.documents.pan, "secureUrl"),
+  false,
+);
   } finally {
     await closeServer(server);
   }
@@ -1870,12 +1912,13 @@ test("PATCH /api/admin/vendors/:id/documents/pan/review approves a pending docum
   const onboardingUserId = "507f1f77bcf86cd799439022";
   const reviewedAt = new Date();
 
-  const approvedDocument = {
-    status: "approved",
-    secureUrl: "https://example.com/pan",
-    rejectionReason: "",
-    reviewedAt,
-  };
+ const approvedDocument = {
+  publicId: "harevent/vendors/documents/pan/test-pan",
+  secureUrl: "",
+  status: "approved",
+  rejectionReason: "",
+  reviewedAt,
+};
 
   t.mock.method(Vendor, "findOne", () => ({
     select: () => Promise.resolve({ userId: onboardingUserId }),
@@ -1884,7 +1927,7 @@ test("PATCH /api/admin/vendors/:id/documents/pan/review approves a pending docum
   t.mock.method(VendorOnboarding, "findOneAndUpdate", (filter, update, options) => {
     assert.equal(filter.userId, onboardingUserId);
     assert.equal(filter["documents.pan.status"], "pending");
-assert.deepEqual(filter["documents.pan.secureUrl"], {
+assert.deepEqual(filter["documents.pan.publicId"], {
   $exists: true,
   $nin: ["", null],
 });
@@ -1987,6 +2030,170 @@ test("PATCH /api/admin/vendors/:id/documents/gst/review rejects a pending docume
     assert.equal(body.data.status, "rejected");
     assert.equal(body.data.rejectionReason, "Document is unclear.");
     assert.ok(body.data.reviewedAt);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+
+test("GET /api/admin/vendors/:id/documents/pan/view redirects to a temporary authenticated Cloudinary URL", async (t) => {
+  mockAuthentication(t);
+
+  const onboardingUserId = "507f1f77bcf86cd799439022";
+  const publicId = "harevent/vendors/documents/pan/test-pan";
+  const downloadUrl = "https://res.cloudinary.com/test/private-download";
+
+  t.mock.method(Vendor, "findOne", (filter) => {
+    assert.equal(String(filter._id), vendorId);
+    assert.equal(filter.deletedAt, null);
+
+    return {
+      select: () => Promise.resolve({ userId: onboardingUserId }),
+    };
+  });
+
+  t.mock.method(VendorOnboarding, "findOne", (filter) => {
+    assert.equal(String(filter.userId), onboardingUserId);
+
+    return {
+      select: () =>
+        Promise.resolve({
+          documents: {
+            pan: { publicId },
+          },
+        }),
+    };
+  });
+
+  const startedAt = Math.floor(Date.now() / 1000);
+  let cloudinaryArguments;
+
+  t.mock.method(
+    cloudinary.utils,
+    "private_download_url",
+    (...args) => {
+      cloudinaryArguments = args;
+      return downloadUrl;
+    },
+  );
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/admin/vendors/${vendorId}/documents/pan/view`,
+      {
+        headers: { Authorization: "Bearer valid-test-token" },
+        redirect: "manual",
+      },
+    );
+
+    assert.equal(response.status, 302);
+    assert.equal(response.headers.get("location"), downloadUrl);
+
+    assert.equal(cloudinaryArguments[0], publicId);
+    assert.equal(cloudinaryArguments[1], "pdf");
+
+    const options = cloudinaryArguments[2];
+
+    assert.equal(options.resource_type, "raw");
+    assert.equal(options.type, "authenticated");
+    assert.equal(options.attachment, false);
+    assert.ok(options.expires_at >= startedAt + 120);
+    assert.ok(
+      options.expires_at <= Math.floor(Date.now() / 1000) + 120,
+    );
+  } finally {
+    await closeServer(server);
+  }
+});
+
+test("GET /api/admin/vendors/:id/documents/pan/view returns 404 when the document is missing", async (t) => {
+  mockAuthentication(t);
+
+  const onboardingUserId = "507f1f77bcf86cd799439022";
+
+  t.mock.method(Vendor, "findOne", () => ({
+    select: () => Promise.resolve({ userId: onboardingUserId }),
+  }));
+
+  t.mock.method(VendorOnboarding, "findOne", () => ({
+    select: () =>
+      Promise.resolve({
+        documents: {
+          pan: {
+            status: "not_submitted",
+            publicId: "",
+          },
+        },
+      }),
+  }));
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/admin/vendors/${vendorId}/documents/pan/view`,
+      {
+        headers: { Authorization: "Bearer valid-test-token" },
+      },
+    );
+
+    const body = await response.json();
+
+    assert.equal(response.status, 404);
+    assert.equal(body.success, false);
+    assert.equal(body.message, "Document not found.");
+  } finally {
+    await closeServer(server);
+  }
+});
+
+test("GET /api/admin/vendors/:id/documents/:documentType/view rejects an invalid document type", async (t) => {
+  mockAuthentication(t);
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/admin/vendors/${vendorId}/documents/invalid/view`,
+      {
+        headers: { Authorization: "Bearer valid-test-token" },
+      },
+    );
+
+    const body = await response.json();
+
+    assert.equal(response.status, 400);
+    assert.equal(body.success, false);
+    assert.equal(body.message, "Invalid document type.");
+  } finally {
+    await closeServer(server);
+  }
+});
+
+test("GET /api/admin/vendors/:id/documents/pan/view returns 404 when the vendor does not exist", async (t) => {
+  mockAuthentication(t);
+
+  t.mock.method(Vendor, "findOne", () => ({
+    select: () => Promise.resolve(null),
+  }));
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/admin/vendors/${vendorId}/documents/pan/view`,
+      {
+        headers: { Authorization: "Bearer valid-test-token" },
+      },
+    );
+
+    const body = await response.json();
+
+    assert.equal(response.status, 404);
+    assert.equal(body.success, false);
+    assert.equal(body.message, "Vendor not found.");
   } finally {
     await closeServer(server);
   }

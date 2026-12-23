@@ -439,7 +439,7 @@ Content-Type: application/json
 - Status must be `approved` or `rejected`.
 - A rejection reason is required when rejecting a document.
 - Rejection reason cannot exceed 500 characters.
-- The document must have a stored secure URL.
+- The document must have a stored Cloudinary public ID.
 - Only documents with status `pending` can be reviewed.
 
 ### Success response — 200
@@ -464,10 +464,28 @@ Content-Type: application/json
 | 400 | Missing rejection reason or reason exceeds 500 characters |
 | 404 | Vendor not found |
 | 409 | Document not found or not awaiting review |
-
-**Important:** This endpoint reviews existing uploaded document metadata. It does not implement document upload, cloud storage integration, Aadhaar verification or automatic KYC approval.
+---
 
 ---
+
+##  View Vendor KYC Document
+
+**Method:** `GET`
+
+**Endpoint:** `/api/admin/vendors/:id/documents/:documentType/view`
+
+Allows an authorized admin or super_admin to view a vendor's submitted KYC document.
+
+### Supported document types
+
+- `pan`
+- `gst`
+- `businessLicense`
+
+### Example
+
+```http
+GET /api/admin/vendors/VENDOR_OBJECT_ID/documents/pan/view
 
 ## 11. Get Vendor Dashboard Statistics
 

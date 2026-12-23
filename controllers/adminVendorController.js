@@ -1,4 +1,4 @@
-
+const cloudinary = require("../config/cloudinary");
 const mongoose = require("mongoose");
 const Vendor = require("../models/Vendor");
 const SubscriptionPlan = require("../models/SubscriptionPlan");
@@ -284,7 +284,28 @@ async function getVendorApplicationById(req, res, next) {
         }).lean()
       : null;
 
-    vendor.onboarding = onboarding;
+    if (onboarding) {
+  const safeOnboarding = onboarding.toObject
+    ? onboarding.toObject()
+    : { ...onboarding };
+
+  if (safeOnboarding.documents) {
+    for (const documentType of [
+      "pan",
+      "gst",
+      "businessLicense",
+    ]) {
+      if (safeOnboarding.documents[documentType]) {
+        delete safeOnboarding.documents[documentType].publicId;
+        delete safeOnboarding.documents[documentType].secureUrl;
+      }
+    }
+  }
+
+  vendor.onboarding = safeOnboarding;
+} else {
+  vendor.onboarding = null;
+}
 
     return res.status(200).json({
       success: true,
@@ -835,9 +856,12 @@ async function getVendorDashboardStats(req, res, next) {
   }
 }
 
+
 // GET /api/admin/vendors/location-stats
 async function getVendorLocationStats(req, res, next) {
   try {
+    const now = new Date();
+
     const locations = await Vendor.aggregate([
       {
         $match: {
@@ -848,16 +872,12 @@ async function getVendorLocationStats(req, res, next) {
         $set: {
           cityName: {
             $trim: {
-              input: {
-                $ifNull: ["$location.city", ""],
-              },
+              input: { $ifNull: ["$location.city", ""] },
             },
           },
           stateName: {
             $trim: {
-              input: {
-                $ifNull: ["$location.state", ""],
-              },
+              input: { $ifNull: ["$location.state", ""] },
             },
           },
         },
@@ -873,27 +893,66 @@ async function getVendorLocationStats(req, res, next) {
         },
       },
       {
+        $lookup: {
+          from: VendorSubscription.collection.name,
+          let: { vendorId: "$_id" },
+          pipeline: [
+            {
+              $match: {
+                $expr: { $eq: ["$vendorId", "$$vendorId"] },
+              },
+            },
+            { $sort: { createdAt: -1 } },
+            { $limit: 1 },
+            {
+              $project: {
+                status: 1,
+                expiresAt: 1,
+                finalAmount: 1,
+                paymentStatus: 1,
+              },
+            },
+          ],
+          as: "latestSubscription",
+        },
+      },
+      {
+        $set: {
+          latestSubscription: {
+            $arrayElemAt: ["$latestSubscription", 0],
+          },
+        },
+      },
+      {
+        $set: {
+          hasConfirmedPaidSubscription: {
+            $and: [
+              { $eq: ["$latestSubscription.status", "active"] },
+              { $gt: ["$latestSubscription.expiresAt", now] },
+              { $gt: ["$latestSubscription.finalAmount", 0] },
+              { $eq: ["$latestSubscription.paymentStatus", "confirmed"] },
+            ],
+          },
+          hasExpiredSubscription: {
+            $or: [
+              { $eq: ["$latestSubscription.status", "expired"] },
+              {
+                $and: [
+                  { $eq: ["$latestSubscription.status", "active"] },
+                  { $lte: ["$latestSubscription.expiresAt", now] },
+                ],
+              },
+            ],
+          },
+        },
+      },
+      {
         $group: {
           _id: {
             city: "$cityName",
             state: "$stateName",
           },
-          totalVendors: { $sum: 1 },
-          pendingVendors: {
-            $sum: {
-              $cond: [{ $eq: ["$approvalStatus", "pending"] }, 1, 0],
-            },
-          },
-          approvedVendors: {
-            $sum: {
-              $cond: [{ $eq: ["$approvalStatus", "approved"] }, 1, 0],
-            },
-          },
-          rejectedVendors: {
-            $sum: {
-              $cond: [{ $eq: ["$approvalStatus", "rejected"] }, 1, 0],
-            },
-          },
+          totalRegisteredVendors: { $sum: 1 },
           activeVendors: {
             $sum: {
               $cond: [
@@ -909,34 +968,32 @@ async function getVendorLocationStats(req, res, next) {
               ],
             },
           },
-          inactiveVendors: {
+          pendingApprovalVendors: {
             $sum: {
-              $cond: [
-                {
-                  $and: [
-                    { $eq: ["$approvalStatus", "approved"] },
-                    { $eq: ["$isActive", false] },
-                    { $ne: ["$isSuspended", true] },
-                  ],
-                },
-                1,
-                0,
-              ],
+              $cond: [{ $eq: ["$approvalStatus", "pending"] }, 1, 0],
             },
           },
           suspendedVendors: {
             $sum: {
-              $cond: [
-                {
-                  $and: [
-                    { $eq: ["$approvalStatus", "approved"] },
-                    { $eq: ["$isSuspended", true] },
-                  ],
-                },
-                1,
-                0,
-              ],
+              $cond: [{ $eq: ["$isSuspended", true] }, 1, 0],
             },
+          },
+          paidVendors: {
+            $sum: {
+              $cond: ["$hasConfirmedPaidSubscription", 1, 0],
+            },
+          },
+          expiredSubscriptionVendors: {
+            $sum: {
+              $cond: ["$hasExpiredSubscription", 1, 0],
+            },
+          },
+        },
+      },
+      {
+        $set: {
+          freeVendors: {
+            $subtract: ["$totalRegisteredVendors", "$paidVendors"],
           },
         },
       },
@@ -945,37 +1002,123 @@ async function getVendorLocationStats(req, res, next) {
           _id: 0,
           city: "$_id.city",
           state: "$_id.state",
-          totalVendors: 1,
-          pendingVendors: 1,
-          approvedVendors: 1,
-          rejectedVendors: 1,
+          totalRegisteredVendors: 1,
           activeVendors: 1,
-          inactiveVendors: 1,
+          pendingApprovalVendors: 1,
           suspendedVendors: 1,
+          paidVendors: 1,
+          freeVendors: 1,
+          expiredSubscriptionVendors: 1,
         },
       },
-      {
-        $sort: {
-          state: 1,
-          city: 1,
-        },
-      },
+      { $sort: { state: 1, city: 1 } },
     ]);
 
-    const totalVendors = locations.reduce(
-      (total, location) => total + location.totalVendors,
-      0,
+    const totals = locations.reduce(
+      (result, location) => {
+        result.totalRegisteredVendors += location.totalRegisteredVendors;
+        result.activeVendors += location.activeVendors;
+        result.pendingApprovalVendors += location.pendingApprovalVendors;
+        result.suspendedVendors += location.suspendedVendors;
+        result.paidVendors += location.paidVendors;
+        result.freeVendors += location.freeVendors;
+        result.expiredSubscriptionVendors +=
+          location.expiredSubscriptionVendors;
+        return result;
+      },
+      {
+        totalRegisteredVendors: 0,
+        activeVendors: 0,
+        pendingApprovalVendors: 0,
+        suspendedVendors: 0,
+        paidVendors: 0,
+        freeVendors: 0,
+        expiredSubscriptionVendors: 0,
+      },
     );
 
     return res.status(200).json({
       success: true,
-      message: "Vendor location statistics fetched successfully.",
+      message: "City-wise vendor performance fetched successfully.",
       data: {
-        totalVendors,
+        ...totals,
         totalLocations: locations.length,
         locations,
+        paidVendorCountAvailable: false,
       },
     });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+// GET /api/admin/vendors/:id/documents/:documentType/view
+async function viewVendorDocument(req, res, next) {
+  try {
+    const { id, documentType } = req.params;
+
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid vendor ID.",
+      });
+    }
+
+    const allowedDocuments = ["pan", "gst", "businessLicense"];
+
+    if (!allowedDocuments.includes(documentType)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid document type.",
+      });
+    }
+
+    const vendor = await Vendor.findOne({
+      _id: id,
+      deletedAt: null,
+    }).select("userId");
+
+    if (!vendor) {
+      return res.status(404).json({
+        success: false,
+        message: "Vendor not found.",
+      });
+    }
+
+    if (!vendor.userId) {
+      return res.status(404).json({
+        success: false,
+        message: "Vendor onboarding record not found.",
+      });
+    }
+
+    const onboarding = await VendorOnboarding.findOne({
+      userId: vendor.userId,
+    }).select(`documents.${documentType}`);
+
+    const document = onboarding?.documents?.[documentType];
+
+    if (!document?.publicId) {
+      return res.status(404).json({
+        success: false,
+        message: "Document not found.",
+      });
+    }
+
+    const expiresAt = Math.floor(Date.now() / 1000) + 120;
+
+    const downloadUrl = cloudinary.utils.private_download_url(
+      document.publicId,
+      "pdf",
+      {
+        resource_type: "raw",
+        type: "authenticated",
+        expires_at: expiresAt,
+        attachment: false,
+      },
+    );
+
+    return res.redirect(302, downloadUrl);
   } catch (error) {
     return next(error);
   }
@@ -1055,15 +1198,15 @@ async function reviewVendorDocument(req, res, next) {
       [`${documentPath}.reviewedAt`]: new Date(),
     };
 
-    const onboarding = await VendorOnboarding.findOneAndUpdate(
-      {
-        userId: vendor.userId,
-        [`${documentPath}.status`]: "pending",
-        [`${documentPath}.secureUrl`]: {
-          $exists: true,
-          $nin: ["", null],
-        },
-      },
+const onboarding = await VendorOnboarding.findOneAndUpdate(
+  {
+    userId: vendor.userId,
+    [`${documentPath}.status`]: "pending",
+    [`${documentPath}.publicId`]: {
+      $exists: true,
+      $nin: ["", null],
+    },
+  },
       { $set: update },
       { new: true, runValidators: true },
     ).select(`documents.${documentType}`);
@@ -1097,4 +1240,5 @@ module.exports = {
   getVendorDashboardStats,
   getVendorLocationStats,
   exportVendorsCsv,
+  viewVendorDocument,
 };

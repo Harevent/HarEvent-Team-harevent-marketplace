@@ -1,4 +1,7 @@
-
+const {
+  vendorDocumentUpload,
+  validatePdfSignature,
+} = require("../config/upload");
 const express = require("express");
 const mongoose = require("mongoose");
 
@@ -11,6 +14,7 @@ const {
   registerVendor,
   getMyVendorProfile,
   updateMyVendorProfile,
+  uploadVendorDocument,
 } = require("../controllers/vendorController");
 
 const {
@@ -57,6 +61,16 @@ router.get(
   requireAuth,
   requireRole("vendor"),
   getMySubscription,
+);
+
+router.post(
+  "/me/documents/:documentType",
+  verifyFirebaseToken,
+  requireAuth,
+  requireRole("vendor"),
+  vendorDocumentUpload.single("file"),
+  validatePdfSignature,
+  uploadVendorDocument,
 );
 
 // PUBLIC: Get approved, active, non-suspended vendors.
