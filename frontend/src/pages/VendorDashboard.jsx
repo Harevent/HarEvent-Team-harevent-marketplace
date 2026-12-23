@@ -355,7 +355,8 @@ export default function VendorDashboard() {
               isCustom: false,
             }));
           } else {
-            // After approval: use the existing Vendor services API.
+            // After approval: use the existing Vendor services API. ///
+          
             const servicesResponse = await getMyVendorServices();
 
             if (!servicesResponse?.success) {
