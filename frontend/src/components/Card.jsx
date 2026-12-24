@@ -1,6 +1,7 @@
 import { Image as ImageIcon, MapPin, BriefcaseBusiness } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { motion } from "motion/react";
+import VendorBadges from "./VendorBadges";
 
 export const EASE_OUT = [0.22, 1, 0.36, 1];
 
@@ -22,7 +23,7 @@ export function VendorCard({
       whileInView={{ opacity: 1, y: 0, scale: 1 }}
       viewport={{ once: true, margin: "-60px" }}
       transition={{ duration: 0.55, delay: index * 0.08, ease: EASE_OUT }}
-      className="group relative flex flex-col overflow-hidden rounded-[15px] border border-[#F1DDE5] bg-white shadow-[0_3px_14px_rgba(71,34,52,0.04)] transition-[border-color,box-shadow] duration-300 hover:border-[#E9A0BA] hover:shadow-[0_18px_38px_rgba(71,34,52,0.16)] sm:min-h-[408px]"
+      className="group relative flex flex-col overflow-hidden rounded-[15px] border border-[#F1DDE5] bg-white shadow-[0_3px_14px_rgba(71,34,52,0.04)] transition-[border-color,box-shadow] duration-300 hover:border-[#E9A0BA] hover:shadow-[0_18px_38px_rgba(71,34,52,0.16)]"
     >
       <span className="pointer-events-none absolute left-0 top-0 z-30 h-[3px] w-0 bg-gradient-to-r from-[#D4145A] to-[#FF7628] transition-[width] duration-[700ms] group-hover:w-full" />
       {!disableActionNavigation && (
@@ -46,6 +47,8 @@ export function VendorCard({
         <span className="pointer-events-none absolute inset-0 overflow-hidden">
           <span className="absolute -left-full top-[-25%] h-[150%] w-[55%] rotate-[18deg] bg-gradient-to-r from-transparent via-white/40 to-transparent opacity-0 transition-[left,opacity] duration-[1100ms] ease-out group-hover:left-[150%] group-hover:opacity-100" />
         </span>
+
+        <VendorBadges vendor={vendor} />
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col px-4 pb-4 sm:px-5">
@@ -150,7 +153,7 @@ export function EmptyVendorCard({ category }) {
   const isAll = category === "All";
 
   return (
-    <article className="flex flex-col overflow-hidden rounded-[15px] border border-[#F1DDE5] bg-white shadow-[0_3px_14px_rgba(71,34,52,0.04)] sm:min-h-[408px]">
+    <article className="flex flex-col overflow-hidden rounded-[15px] border border-[#F1DDE5] bg-white shadow-[0_3px_14px_rgba(71,34,52,0.04)]">
       <div className="flex h-[186px] shrink-0 items-center justify-center bg-gradient-to-br from-[#FFF0F5] via-[#FFF8F2] to-[#FCE4EC] text-[#D4145A]/50 sm:h-[196px] lg:h-[206px]">
         {isAll ? (
           <BriefcaseBusiness size={28} strokeWidth={1.5} />

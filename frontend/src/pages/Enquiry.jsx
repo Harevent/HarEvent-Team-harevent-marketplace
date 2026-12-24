@@ -145,11 +145,7 @@ function Enquiry() {
     try {
       setSubmitting(true);
 
-      console.log("ENQUIRY PAYLOAD:", payload);
-
       const response = await createEnquiry(payload);
-
-      console.log("ENQUIRY RESPONSE:", response);
 
       if (response?.success) {
         toast.success(response.message || "Enquiry submitted successfully!");
@@ -174,16 +170,6 @@ function Enquiry() {
     const loadVendor = async () => {
       try {
         const response = await getPublicVendors();
-        console.table(
-          response.data.map((item) => ({
-            businessName: item.businessName,
-            publicVendorId: item.publicVendorId,
-            mongoId: item._id,
-            eventTypes: item.eventTypeIds
-              ?.map((event) => event.name)
-              .join(", "),
-          })),
-        );
 
         const vendors = Array.isArray(response)
           ? response
@@ -196,7 +182,6 @@ function Enquiry() {
         );
 
         setBackendVendor(matchedVendor || null);
-        console.log("MATCHED VENDOR:", matchedVendor);
       } catch (error) {
         console.error("Failed to load vendor:", error);
       }

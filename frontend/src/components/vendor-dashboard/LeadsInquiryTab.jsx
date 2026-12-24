@@ -1,5 +1,13 @@
+import { useEffect, useRef, useState } from "react";
 import { MessageSquare, Phone, Search, Send } from "lucide-react";
 import { useVendorDashboard } from "./VendorDashboardContext";
+
+const LEADS_PER_PAGE = 6;
+
+const PAGE_BUTTON_CLASS =
+  "inline-flex h-7 min-w-7 items-center justify-center rounded-md border border-[#D7DBE3] bg-white px-2 text-[12.5px] font-semibold text-[#415A77] transition hover:border-[#415A77] hover:text-[#0D1B2A] disabled:cursor-not-allowed disabled:opacity-40";
+const ACTIVE_PAGE_BUTTON_CLASS =
+  "inline-flex h-7 min-w-7 items-center justify-center rounded-md border border-[#0D1B2A] bg-[#0D1B2A] px-2 text-[12.5px] font-semibold text-white";
 
 export default function LeadsInquiryTab() {
   const {
@@ -20,6 +28,46 @@ export default function LeadsInquiryTab() {
     enquiriesLoading,
     enquiriesError,
   } = useVendorDashboard();
+
+  const listRef = useRef(null);
+  const [leadPage, setLeadPage] = useState(1);
+
+  const totalLeadPages = Math.max(
+    1,
+    Math.ceil(filteredEnquiries.length / LEADS_PER_PAGE),
+  );
+  const activeLeadPage = Math.min(leadPage, totalLeadPages);
+  const visibleLeads = filteredEnquiries.slice(
+    (activeLeadPage - 1) * LEADS_PER_PAGE,
+    activeLeadPage * LEADS_PER_PAGE,
+  );
+  const leadRangeStart = (activeLeadPage - 1) * LEADS_PER_PAGE + 1;
+  const leadRangeEnd = Math.min(
+    activeLeadPage * LEADS_PER_PAGE,
+    filteredEnquiries.length,
+  );
+
+  useEffect(() => {
+    setLeadPage(1);
+  }, [leadFilter, leadSearch]);
+
+  // Keep the selected lead visible when it is opened from another section.
+  useEffect(() => {
+    if (!activeLead?.id) return;
+
+    const index = filteredEnquiries.findIndex(
+      (item) => item.id === activeLead.id,
+    );
+
+    if (index === -1) return;
+
+    setLeadPage(Math.floor(index / LEADS_PER_PAGE) + 1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeLead?.id]);
+
+  useEffect(() => {
+    if (listRef.current) listRef.current.scrollTop = 0;
+  }, [activeLeadPage]);
 
   return (
     <div className="vd-card grid min-h-[580px] grid-cols-1 overflow-hidden xl:grid-cols-12">
@@ -53,7 +101,10 @@ export default function LeadsInquiryTab() {
           </div>
         </div>
 
-        <div className="flex-1 divide-y divide-[#E0E1DD] overflow-y-auto">
+        <div
+          ref={listRef}
+          className="flex-1 divide-y divide-[#E0E1DD] overflow-y-auto"
+        >
           {enquiriesLoading ? (
             <p className="p-6 text-center text-sm text-[#778DA9]">
               Loading enquiries...
@@ -67,7 +118,7 @@ export default function LeadsInquiryTab() {
               No enquiries received yet.
             </p>
           ) : (
-            filteredEnquiries.map((item) => {
+            visibleLeads.map((item) => {
               const active = activeLead?.id === item.id;
 
               return (
@@ -111,6 +162,64 @@ export default function LeadsInquiryTab() {
             })
           )}
         </div>
+
+        {!enquiriesLoading &&
+          !enquiriesError &&
+          filteredEnquiries.length > 0 &&
+          totalLeadPages > 1 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E0E1DD] px-4 py-3">
+              <p className="text-[12.5px] font-medium text-[#778DA9]">
+                Showing{" "}
+                <span className="tabular-nums text-[#0D1B2A]">
+                  {leadRangeStart}–{leadRangeEnd}
+                </span>{" "}
+                of{" "}
+                <span className="tabular-nums text-[#0D1B2A]">
+                  {filteredEnquiries.length}
+                </span>
+              </p>
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setLeadPage(Math.max(1, activeLeadPage - 1))}
+                  disabled={activeLeadPage === 1}
+                  className={PAGE_BUTTON_CLASS}
+                >
+                  Prev
+                </button>
+
+                {Array.from({ length: totalLeadPages }, (_, i) => i + 1).map(
+                  (page) => (
+                    <button
+                      key={page}
+                      type="button"
+                      onClick={() => setLeadPage(page)}
+                      aria-current={page === activeLeadPage ? "page" : undefined}
+                      className={
+                        page === activeLeadPage
+                          ? ACTIVE_PAGE_BUTTON_CLASS
+                          : PAGE_BUTTON_CLASS
+                      }
+                    >
+                      {page}
+                    </button>
+                  ),
+                )}
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setLeadPage(Math.min(totalLeadPages, activeLeadPage + 1))
+                  }
+                  disabled={activeLeadPage === totalLeadPages}
+                  className={PAGE_BUTTON_CLASS}
+                >
+                  Next
+                </button>
+              </div>
+            </div>
+          )}
       </div>
 
       {/* RIGHT: Lead Detail */}

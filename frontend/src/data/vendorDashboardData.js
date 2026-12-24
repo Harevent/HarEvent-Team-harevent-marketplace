@@ -346,6 +346,8 @@ export const MEMBERSHIP_PLANS = [
     id: "Basic",
     name: "Basic Package",
     badge: "FREE",
+    priceLabel: "FREE",
+    priceNote: "",
     price: "Essential Listing",
     cadence: "Get discovered on HarEvent",
     summary:
@@ -364,6 +366,8 @@ export const MEMBERSHIP_PLANS = [
     id: "Gold",
     name: "Gold Package",
     badge: "ENHANCED",
+    priceLabel: "₹30,000 – ₹50,000",
+    priceNote: "Based on vendor category",
     price: "Enhanced Visibility",
     cadence: "Priority showcase & direct leads",
     summary:
@@ -386,6 +390,8 @@ export const MEMBERSHIP_PLANS = [
     id: "Platinum",
     name: "Platinum Package",
     badge: "PREMIUM",
+    priceLabel: "₹50,000 – ₹70,000",
+    priceNote: "Based on vendor category",
     price: "Premium Visibility",
     cadence: "Maximum exposure across city & state",
     summary:

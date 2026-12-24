@@ -77,7 +77,7 @@ export default function AccountSection() {
     setAccount: setAccountState,
     setIsAccountDetailsSaved,
     setAccountErrors,
-    setAccountTab,
+    goToSection,
     setAvailableDistricts,
     setAvailableSubdistricts,
     setBrochures,
@@ -132,7 +132,7 @@ export default function AccountSection() {
             <button
               key={tab.id}
               type="button"
-              onClick={() => setAccountTab(tab.id)}
+              onClick={() => goToSection("account", tab.id)}
               className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-[14px] font-medium transition ${
                 active
                   ? "bg-[#1B263B] text-white"

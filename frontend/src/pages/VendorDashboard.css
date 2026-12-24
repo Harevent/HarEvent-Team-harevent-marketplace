@@ -768,6 +768,22 @@
   color: #0d1b2a;
 }
 
+.vd-plan-price {
+  color: var(--plan-price, #0d1b2a);
+  font-size: 25px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.vd-plan-price-note {
+  margin-top: 2px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--plan-price-note, #778da9);
+}
+
 .vd-plan-features {
   border-top: 1px solid #e0e1dd;
   color: #1b263b;
@@ -789,11 +805,14 @@
 /* Basic — slate border + grey badge (default variables above) */
 .vd-plan-card--basic {
   --plan-accent: #1b263b;
+  --plan-price: #1b263b;
 }
 
 /* Gold — orange border + warm amber badge */
 .vd-plan-card--gold {
   --plan-accent: #ea580c;
+  --plan-price: #ea580c;
+  --plan-price-note: #b45309;
   --plan-badge-bg: #fef3c7;
   --plan-badge-border: #fdba74;
   --plan-badge-text: #b45309;
@@ -803,6 +822,8 @@
 /* Platinum — dark navy surface with light accents */
 .vd-plan-card--platinum {
   --plan-accent: #1b263b;
+  --plan-price: #ffffff;
+  --plan-price-note: #9fb0c6;
   --plan-badge-bg: #e0e1dd;
   --plan-badge-border: #e0e1dd;
   --plan-badge-text: #0d1b2a;

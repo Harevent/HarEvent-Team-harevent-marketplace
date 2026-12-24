@@ -435,12 +435,36 @@ const sportsEventVendors = [
   },
 ];
 
+// Membership package a vendor has purchased on HarEvent (Basic / Gold / Platinum).
+// Vendor cards aur vendor profile isi package ke hisaab se ribbon badges dikhate hain.
+const vendorPlanBySlug = {
+  "royal-moments": "Platinum",
+  "imperial-palace-banquets": "Platinum",
+  "mayur-mandap-floral": "Platinum",
+  "demo-venues": "Platinum",
+  "saffron-spice-gourmet": "Gold",
+  "demo-photography": "Gold",
+  "demo-decorators": "Gold",
+  "demo-caterers": "Gold",
+  "demo-makeup-artistry": "Gold",
+  "demo-dj-and-music": "Gold",
+  "demo-bridal-wear": "Gold",
+  "demo-event-entertainment": "Gold",
+};
+
+// Demo/sample listings rotate through the packages,
+// so har badge state (Basic / Gold / Platinum) demo me dikh jaye.
+const demoPlanRotation = ["Gold", "Basic", "Platinum", "Basic"];
+
 export const vendorListings = [
   ...weddingVendorListings,
   ...eventVendorSamples,
   ...sportsEventVendors,
-].map((vendor) => ({
+].map((vendor, index) => ({
   ...vendor,
+  plan:
+    vendorPlanBySlug[vendor.slug] ||
+    demoPlanRotation[index % demoPlanRotation.length],
   inquiryUrl: `/enquiry?vendor=${encodeURIComponent(vendor.businessName)}&category=${encodeURIComponent(vendor.category)}`,
   profileUrl: `/vendors/${vendor.slug}`,
 }));
