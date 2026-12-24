@@ -32,6 +32,12 @@ import TermsAndConditions from "./pages/TermsAndConditions";
 import PrivacyPolicy from "./pages/PrivacyPolicy";
 import { readSessionUser, useSessionUser } from "./auth/session";
 import { Toaster } from "react-hot-toast";
+
+/* admin */
+
+import AdminDashboard from "./pages/AdminDashboard";
+import AdminLogin from "./pages/AdminLogin";
+
 import VerifyEmailReset from "./pages/VerifyEmailReset";
 const eventPageModules = import.meta.glob("./pages/events/*.jsx", {
   eager: true,
@@ -137,6 +143,17 @@ function isVendorApp(pathname) {
     pathname.startsWith("/vendor-dashboard/")
   );
 }
+function AppFloatingActionsRoute({ isChecklistOpen, isIntroFinished }) {
+  const { pathname } = useLocation();
+  const isAdminPath = pathname.startsWith("/admin");
+
+  return (
+    <AppFloatingActions
+      isChecklistOpen={isChecklistOpen}
+      isIntroFinished={isIntroFinished}
+    />
+  );
+}
 
 function App() {
   const [isChecklistOpen, setIsChecklistOpen] = useState(false);
@@ -212,7 +229,6 @@ function App() {
                   />
                 }
               />
-
               <Route
                 path="/event-planners"
                 element={
@@ -285,7 +301,6 @@ function App() {
                 path="/vendor-login"
                 element={<Navigate to="/?form=vendor" replace />}
               />
-
               <Route path="/my-profile" element={<MyProfile />} />
               <Route
                 path="/vendor-dashboard/:tab?"
@@ -293,14 +308,15 @@ function App() {
                   <VendorDashboardRoute isIntroFinished={isIntroFinished} />
                 }
               />
-
               <Route path="/signup" element={<Signup />} />
               <Route path="/favorites" element={<Favorites />} />
               <Route
                 path="/join-as-vendor"
                 element={<Navigate to="/signup?form=vendor" replace />}
               />
-
+              //admin
+              <Route path="/admin/login" element={<AdminLogin />} />
+              <Route path="/admin" element={<AdminDashboard />} />
               <Route path="/search" element={<Search />} />
               <Route
                 path="/verify-email-reset"
@@ -315,8 +331,7 @@ function App() {
             </Routes>
           </PageTransition>
         </AccessGuard>
-
-        <AppFloatingActions
+        <AppFloatingActionsRoute
           key={isChecklistOpen ? "checklist-open" : "checklist-closed"}
           isChecklistOpen={isChecklistOpen}
           isIntroFinished={isIntroFinished}
@@ -363,7 +378,11 @@ function AccessGuard({ children }) {
     return children;
   }
 
-  if (guestPaths.has(pathname) || isPublicVendorProfile(pathname)) {
+  if (
+    pathname.startsWith("/admin") ||
+    guestPaths.has(pathname) ||
+    isPublicVendorProfile(pathname)
+  ) {
     return children;
   }
 

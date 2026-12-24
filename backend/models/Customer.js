@@ -28,14 +28,29 @@ const customerSchema = new mongoose.Schema(
       trim: true,
       default: "",
     },
+    cityCode: {
+      type: String,
+      trim: true,
+      default: "",
+    },
 
     district: {
       type: String,
       trim: true,
       default: "",
     },
+    districtCode: {
+      type: String,
+      trim: true,
+      default: "",
+    },
 
     state: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    stateCode: {
       type: String,
       trim: true,
       default: "",

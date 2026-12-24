@@ -99,7 +99,8 @@ export default function MyProfile() {
     } catch (e) {
       console.error(e);
     }
-    navigate("/");
+    setUser(null);
+    navigate(formData.role === "vendor" ? "/?form=vendor" : "/?form=customer");
   };
 
   if (!user) return null;

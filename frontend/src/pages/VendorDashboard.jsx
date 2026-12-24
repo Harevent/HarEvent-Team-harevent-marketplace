@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import {
   Bell,
   Check,
@@ -117,7 +117,65 @@ import hotToast from "react-hot-toast";
  * #0D1B2A, #1B263B, #415A77, #778DA9, #E0E1DD.
  * Font scale matches all HarEvent pages (14px–16px body, 18px–28px headings).
  */
+const DASHBOARD_SECTION_SLUGS = {
+  dashboard: "dashboard",
+  account: "account",
+  leads: "enquiry",
+  bookings: "bookings",
+  plans: "plans",
+  analytics: "analytics",
+  ads: "ads",
+  settings: "settings",
+};
 
+const DASHBOARD_SUBTAB_SLUGS = {
+  account: {
+    details: "details",
+    services: "services",
+    packages: "packages",
+    media: "media",
+    brochures: "brochures",
+  },
+  leads: {
+    enquiries: "enquiry",
+    views: "views",
+  },
+};
+
+const DASHBOARD_DEFAULT_SUBTABS = {
+  account: "details",
+  leads: "enquiries",
+};
+
+const DASHBOARD_SLUG_TARGETS = {
+  dashboard: { nav: "dashboard", sub: null },
+  account: { nav: "account", sub: "details" },
+  details: { nav: "account", sub: "details" },
+  services: { nav: "account", sub: "services" },
+  packages: { nav: "account", sub: "packages" },
+  media: { nav: "account", sub: "media" },
+  brochures: { nav: "account", sub: "brochures" },
+  leads: { nav: "leads", sub: "enquiries" },
+  enquiry: { nav: "leads", sub: "enquiries" },
+  enquiries: { nav: "leads", sub: "enquiries" },
+  views: { nav: "leads", sub: "views" },
+  "profile-view": { nav: "leads", sub: "views" },
+  bookings: { nav: "bookings", sub: null },
+  plans: { nav: "plans", sub: null },
+  analytics: { nav: "analytics", sub: null },
+  ads: { nav: "ads", sub: null },
+  settings: { nav: "settings", sub: null },
+};
+
+function getDashboardPath(navId, subTab) {
+  if (navId === "dashboard") return "/vendor-dashboard";
+
+  const sub = subTab || DASHBOARD_DEFAULT_SUBTABS[navId];
+  const slug =
+    DASHBOARD_SUBTAB_SLUGS[navId]?.[sub] || DASHBOARD_SECTION_SLUGS[navId];
+
+  return `/vendor-dashboard/${slug}`;
+}
 function validateUrl(value, label, { required = false } = {}) {
   const url = String(value ?? "").trim();
   if (!url) return required ? `${label} is required` : "";
@@ -168,6 +226,7 @@ function getRelativeEnquiryTime(date) {
 
 export default function VendorDashboard() {
   const navigate = useNavigate();
+  const { tab: dashboardTab } = useParams();
   const brochurePdfInputRef = useRef(null);
 
   const nextThreeMonths = useMemo(() => getNextThreeMonths(), []);
@@ -183,6 +242,29 @@ export default function VendorDashboard() {
   const [accountMenuOpen, setAccountMenuOpen] = useState(true);
   const [leadTab, setLeadTab] = useState("enquiries");
   const [leadMenuOpen, setLeadMenuOpen] = useState(true);
+  // Keep the active panel in sync with the URL (/vendor-dashboard/:tab).
+  useEffect(() => {
+    const target = DASHBOARD_SLUG_TARGETS[dashboardTab];
+
+    if (!target) {
+      if (dashboardTab) {
+        navigate("/vendor-dashboard", { replace: true });
+      } else {
+        setActiveNav("dashboard");
+      }
+      return;
+    }
+
+    setActiveNav(target.nav);
+
+    if (target.nav === "account") {
+      setAccountMenuOpen(true);
+      if (target.sub) setAccountTab(target.sub);
+    } else if (target.nav === "leads") {
+      setLeadMenuOpen(true);
+      if (target.sub) setLeadTab(target.sub);
+    }
+  }, [dashboardTab, navigate]);
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [notifPopoverOpen, setNotifPopoverOpen] = useState(false);
@@ -211,11 +293,12 @@ export default function VendorDashboard() {
   const [categoriesLoading, setCategoriesLoading] = useState(true);
 
   const [isOnboarding, setIsOnboarding] = useState(false);
+  const [isVendorApproved, setIsVendorApproved] = useState(false);
 
+  // Load vendor profile from backend
   // Load vendor profile from backend
   useEffect(() => {
     let isMounted = true;
-
     const loadVendorDashboard = async () => {
       try {
         setProfileLoading(true);
@@ -262,6 +345,33 @@ export default function VendorDashboard() {
         const onboardingMode = !response.data.vendor && Boolean(onboarding);
 
         setIsOnboarding(onboardingMode);
+        setIsVendorApproved(
+          response.data.vendor?.approvalStatus === "approved" &&
+            response.data.vendor?.isActive === true,
+        );
+        // Load pending profile-change review status for approved vendors.
+        if (
+          response.data.vendor?.approvalStatus === "approved" &&
+          response.data.vendor?.isActive === true
+        ) {
+          try {
+            const statusResponse = await getVendorProfileChangeStatus();
+
+            if (isMounted) {
+              setProfileChangeStatus(
+                statusResponse?.success ? statusResponse.data : null,
+              );
+            }
+          } catch (error) {
+            console.error("Failed to load profile change status:", error);
+
+            if (isMounted) {
+              setProfileChangeStatus(null);
+            }
+          }
+        } else {
+          setProfileChangeStatus(null);
+        }
         if (onboardingMode) {
           const isPending = onboarding.status === "pending";
 
@@ -304,10 +414,15 @@ export default function VendorDashboard() {
             : [],
 
           // Onboarding information
+          approvalStatus:
+            response.data.vendor?.approvalStatus ||
+            onboarding?.status ||
+            "pending",
+
           profilePhoto: profile.profilePhoto || "",
+
           typicalResponseTime:
             onboarding?.typicalResponseTime || "Within 6 hours",
-
           // Fields not yet supplied by the backend
           startingPrice: profile.startingPrice ?? "",
           experienceYears: profile.experienceYears ?? "",
@@ -450,6 +565,14 @@ export default function VendorDashboard() {
 
   // Load real enquiries for the authenticated vendor
   useEffect(() => {
+    if (!isVendorApproved) {
+      setEnquiries([]);
+      setSelectedLeadId(null);
+      setEnquiriesLoading(false);
+      setEnquiriesError("");
+      return;
+    }
+
     let isMounted = true;
 
     const loadVendorEnquiries = async () => {
@@ -522,10 +645,17 @@ export default function VendorDashboard() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [isVendorApproved]);
 
   // Load real vendor profile views from MongoDB
   useEffect(() => {
+    if (!isVendorApproved) {
+      setProfileViews([]);
+      setProfileViewsLoading(false);
+      setProfileViewsError("");
+      return;
+    }
+
     let isMounted = true;
 
     const loadProfileViews = async () => {
@@ -579,10 +709,17 @@ export default function VendorDashboard() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [isVendorApproved]);
 
-  // Load real vendor profile views from MongoDB
+  // Load real vendor profile views only after admin approval.
   useEffect(() => {
+    if (!isVendorApproved) {
+      setProfileViews([]);
+      setProfileViewsLoading(false);
+      setProfileViewsError("");
+      return;
+    }
+
     let isMounted = true;
 
     const loadProfileViews = async () => {
@@ -639,7 +776,7 @@ export default function VendorDashboard() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [isVendorApproved]);
   async function handleDeleteDocument(doc) {
     if (!doc?.documentType) return;
 
@@ -702,29 +839,6 @@ export default function VendorDashboard() {
     };
 
     loadVendorCategories();
-
-    return () => {
-      isMounted = false;
-    };
-  }, []);
-
-  // Load pending profile change request
-  useEffect(() => {
-    let isMounted = true;
-
-    const loadProfileChangeStatus = async () => {
-      try {
-        const response = await getVendorProfileChangeStatus();
-
-        if (isMounted && response?.success) {
-          setProfileChangeStatus(response.data || null);
-        }
-      } catch (error) {
-        console.error("Unable to load profile change status:", error);
-      }
-    };
-
-    loadProfileChangeStatus();
 
     return () => {
       isMounted = false;
@@ -909,6 +1023,12 @@ export default function VendorDashboard() {
   });
 
   useEffect(() => {
+    if (!isVendorApproved) {
+      setCalendarMap({});
+      setCalendarLoading(false);
+      return;
+    }
+
     let isMounted = true;
 
     async function loadCalendarAvailability() {
@@ -993,7 +1113,7 @@ export default function VendorDashboard() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [isVendorApproved]);
 
   // Ad Management
   const [campaigns, setCampaigns] = useState([]);
@@ -1203,12 +1323,25 @@ export default function VendorDashboard() {
   const filteredEnquiries = useMemo(() => {
     return enquiries.filter((item) => {
       const statusOk = leadFilter === "All" || item.status === leadFilter;
+
       const q = leadSearch.trim().toLowerCase();
+
+      const searchableFields = [
+        item.clientName,
+        item.phone,
+        item.email,
+        item.city,
+        item.enquiryNumber,
+      ];
+
       const queryOk =
         !q ||
-        item.clientName.toLowerCase().includes(q) ||
-        item.eventType.toLowerCase().includes(q) ||
-        item.city.toLowerCase().includes(q);
+        searchableFields.some((field) =>
+          String(field ?? "")
+            .toLowerCase()
+            .includes(q),
+        );
+
       return statusOk && queryOk;
     });
   }, [enquiries, leadFilter, leadSearch]);
@@ -1221,17 +1354,34 @@ export default function VendorDashboard() {
     [enquiries, selectedLeadId, filteredEnquiries],
   );
 
+  function navigateToSection(navId, subTab) {
+    const nextPath = getDashboardPath(navId, subTab);
+    const currentPath = window.location.pathname.replace(/\/+$/, "");
+
+    if (nextPath !== currentPath) {
+      navigate(nextPath);
+    }
+  }
+
   function goToSection(navId, subTab) {
     setActiveNav(navId);
+
+    let nextSubTab = subTab;
+
     if (navId === "account") {
       setAccountMenuOpen(true);
+      nextSubTab = subTab || accountTab;
       if (subTab) setAccountTab(subTab);
     }
+
     if (navId === "leads") {
       setLeadMenuOpen(true);
+      nextSubTab = subTab || leadTab;
       if (subTab) setLeadTab(subTab);
     }
+
     setMobileMenuOpen(false);
+    navigateToSection(navId, nextSubTab);
   }
 
   // Validate ALL Account Details fields and submit changes for admin approval
@@ -1283,7 +1433,7 @@ export default function VendorDashboard() {
       const draftData = {
         businessName: account.businessName,
         ownerName: account.ownerName,
-        category: account.category,
+
         mobile: account.mobile,
         whatsapp: account.whatsapp,
         email: account.email,
@@ -1296,6 +1446,7 @@ export default function VendorDashboard() {
         startingPrice: Number(account.startingPrice),
         experienceYears: account.experienceYears,
         description: account.description,
+        profilePhoto: profile.profilePhoto?.secureUrl || "",
         website: account.website,
         instagram: account.instagram,
         facebook: account.facebook,
@@ -1314,11 +1465,27 @@ export default function VendorDashboard() {
       } else {
         const response = await submitVendorProfileChange(draftData);
 
-        setProfileChangeStatus(response?.data || null);
+        if (!response?.success) {
+          throw new Error(
+            response?.message || "Unable to submit profile changes.",
+          );
+        }
+
+        setProfileChangeStatus(
+          response.data || {
+            status: "pending",
+            changes: draftData,
+          },
+        );
+
+        setAccount((prev) => ({
+          ...prev,
+          approvalStatus: "approved",
+        }));
 
         hotToast.success(
           response?.message ||
-            "Your profile changes have been submitted for admin approval.",
+            "Your profile change request has been submitted for admin approval.",
         );
       }
     } catch (error) {
@@ -2298,11 +2465,13 @@ export default function VendorDashboard() {
 
   function handleLogout() {
     try {
+      localStorage.removeItem("harevent_user");
       sessionStorage.removeItem("harevent_vendor_demo");
+      window.dispatchEvent(new Event("harevent_auth_change"));
     } catch {
       // Ignore storage failures
     }
-    navigate("/");
+    navigate("/?form=vendor");
   }
 
   const activeMonthMeta =
@@ -2328,6 +2497,17 @@ export default function VendorDashboard() {
     });
     return list;
   }, [nextThreeMonths, calendarMap]);
+
+  // In-page sub-tab strips share the same URL routing as the side rail.
+  function selectAccountTab(tabId) {
+    setAccountTab(tabId);
+    navigateToSection("account", tabId);
+  }
+
+  function selectLeadTab(tabId) {
+    setLeadTab(tabId);
+    navigateToSection("leads", tabId);
+  }
 
   const dashboardContextValue = {
     ACCOUNT_SUB_ITEMS,
@@ -2412,6 +2592,7 @@ export default function VendorDashboard() {
     handleSubmitForVerification,
     isAccountDetailsSaved,
     isOnboarding,
+    isVendorApproved, // ADD THIS
     isVerificationSubmitted,
     setIsAccountDetailsSaved,
     kycVerified,
@@ -2432,7 +2613,9 @@ export default function VendorDashboard() {
     passwordForm,
     pendingEnquiryCount,
     privacy,
+
     profileChangeStatus,
+    getVendorProfileChangeStatus,
     publishedPackages,
     reminderDraft,
     reminderError,
@@ -2445,7 +2628,7 @@ export default function VendorDashboard() {
     services,
     setAccount,
     setAccountErrors,
-    setAccountTab,
+    setAccountTab: selectAccountTab,
     setActiveMonthKey,
     setAdErrors,
     setAvailableDistricts,
@@ -2465,7 +2648,7 @@ export default function VendorDashboard() {
     setDocuments,
     setLeadFilter,
     setLeadSearch,
-    setLeadTab,
+    setLeadTab: selectLeadTab,
     setMediaItems,
     setNewAdForm,
     setNotifications,
@@ -2474,7 +2657,9 @@ export default function VendorDashboard() {
     setPasswordErrors,
     setPasswordForm,
     setPreviewModalOpen,
+
     setPrivacy,
+    setProfileChangeStatus,
     setReminderDraft,
     setReminderError,
     setReminders,
@@ -2509,7 +2694,35 @@ export default function VendorDashboard() {
     profileViewsError,
   };
   if (profileLoading) {
-    return null;
+    return (
+      <div
+        role="status"
+        aria-live="polite"
+        className="flex min-h-screen flex-col items-center justify-center gap-6 bg-[#FFFDFE] px-6"
+      >
+        <div className="relative flex h-24 w-24 items-center justify-center">
+          <span className="absolute inset-0 animate-spin rounded-full border-[3px] border-[#F7E7ED] border-r-[#FF7628] border-t-[#D4145A]" />
+
+          <img
+            src="/logoForm.jpeg"
+            alt="HarEvent"
+            className="h-16 w-16 rounded-full object-cover shadow-[0_8px_22px_rgba(212,20,90,0.22)]"
+          />
+        </div>
+
+        <div className="text-center">
+          <p className="bg-gradient-to-r from-[#D4145A] to-[#FF7628] bg-clip-text text-[22px] font-bold text-transparent">
+            HarEvent
+          </p>
+
+          <p className="mt-1.5 text-[13px] font-medium text-[#78646E]">
+            Loading your vendor dashboard…
+          </p>
+        </div>
+
+        <span className="sr-only">Loading</span>
+      </div>
+    );
   }
 
   if (profileError) {
@@ -2774,7 +2987,6 @@ export default function VendorDashboard() {
             </div>
           </div>
         )}
-
         {/* ================================================================= */}
         {/* LEFT DARK SIDEBAR (#0D1B2A)                                       */}
         {/* ================================================================= */}
@@ -2796,13 +3008,16 @@ export default function VendorDashboard() {
                       </div>
                     )}
                   </div>
+
                   <div className="min-w-0">
                     <p className="truncate text-[14px] font-semibold text-white">
                       {account.businessName}
                     </p>
+
                     <p className="truncate text-[12px] text-[#778DA9]">
                       {account.category}
                     </p>
+
                     {account.vendorId && (
                       <p className="truncate text-[12px] text-[#778DA9]">
                         {account.vendorId}
@@ -2810,6 +3025,7 @@ export default function VendorDashboard() {
                     )}
                   </div>
                 </div>
+
                 <button
                   type="button"
                   onClick={() => setMobileMenuOpen(false)}
@@ -2819,10 +3035,24 @@ export default function VendorDashboard() {
                   <X size={16} />
                 </button>
               </div>
+
               {account.vendorId && (
-                <span className="mt-2.5 inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold tracking-wide vd-badge-pending">
+                <span
+                  className={`mt-2.5 inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold tracking-wide ${
+                    account.approvalStatus === "approved"
+                      ? "bg-green-500/15 text-green-400"
+                      : account.approvalStatus === "rejected"
+                        ? "bg-red-500/15 text-red-400"
+                        : "vd-badge-pending"
+                  }`}
+                >
                   <ShieldCheck size={11} />
-                  Under Review
+
+                  {account.approvalStatus === "approved"
+                    ? "Approved"
+                    : account.approvalStatus === "rejected"
+                      ? "Rejected"
+                      : "Under Review"}
                 </span>
               )}
             </div>
@@ -2856,6 +3086,11 @@ export default function VendorDashboard() {
                                 setAccountMenuOpen((o) => !o);
                               }
                               setActiveNav(item.id);
+                              setMobileMenuOpen(false);
+                              navigateToSection(
+                                item.id,
+                                isLeads ? leadTab : accountTab,
+                              );
                             }}
                             className={`vd-nav-item ${isActive ? "is-active" : ""}`}
                           >
@@ -2924,42 +3159,44 @@ export default function VendorDashboard() {
                 </div>
               </div>
             ))}
+            {/* Vendor Support Directly Inside the Side Panel */}
+            <div className="vd-support-box">
+              <div className="flex items-center justify-between">
+                <span className="flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-wider text-[#E0E1DD]">
+                  <Headphones size={13} className="text-[#778DA9]" />
+                  Vendor Support
+                </span>
+              </div>
+              <div className="mt-2 space-y-1 text-[13px] text-[#B8C4D4]">
+                <a
+                  href={`tel:${SUPPORT_INFO.mobile.replace(/\s+/g, "")}`}
+                  className="flex items-center gap-2 rounded px-1 py-0.5 transition hover:bg-white/5 hover:text-white"
+                >
+                  <Phone size={13} className="shrink-0 text-[#34D399]" />
+                  <span>{SUPPORT_INFO.mobile}</span>
+                </a>
+                <a
+                  href={`https://wa.me/${SUPPORT_INFO.whatsapp}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex items-center gap-2 rounded px-1 py-0.5 transition hover:bg-white/5 hover:text-white"
+                >
+                  <MessageSquare
+                    size={13}
+                    className="shrink-0 text-[#25D366]"
+                  />
+                  <span>WhatsApp Support</span>
+                </a>
+                <a
+                  href={`mailto:${SUPPORT_INFO.email}`}
+                  className="flex items-center gap-2 truncate rounded px-1 py-0.5 transition hover:bg-white/5 hover:text-white"
+                >
+                  <Mail size={13} className="shrink-0 text-[#778DA9]" />
+                  <span className="truncate">{SUPPORT_INFO.email}</span>
+                </a>
+              </div>
+            </div>
           </nav>
-
-          {/* Vendor Support Directly Inside the Side Panel */}
-          <div className="vd-support-box">
-            <div className="flex items-center justify-between">
-              <span className="flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-wider text-[#E0E1DD]">
-                <Headphones size={13} className="text-[#778DA9]" />
-                Vendor Support
-              </span>
-            </div>
-            <div className="mt-2 space-y-1 text-[13px] text-[#B8C4D4]">
-              <a
-                href={`tel:${SUPPORT_INFO.mobile.replace(/\s+/g, "")}`}
-                className="flex items-center gap-2 rounded px-1 py-0.5 transition hover:bg-white/5 hover:text-white"
-              >
-                <Phone size={13} className="shrink-0 text-[#778DA9]" />
-                <span>{SUPPORT_INFO.mobile}</span>
-              </a>
-              <a
-                href={`https://wa.me/${SUPPORT_INFO.whatsapp}`}
-                target="_blank"
-                rel="noreferrer"
-                className="flex items-center gap-2 rounded px-1 py-0.5 transition hover:bg-white/5 hover:text-white"
-              >
-                <MessageSquare size={13} className="shrink-0 text-[#E0E1DD]" />
-                <span>WhatsApp Support</span>
-              </a>
-              <a
-                href={`mailto:${SUPPORT_INFO.email}`}
-                className="flex items-center gap-2 truncate rounded px-1 py-0.5 transition hover:bg-white/5 hover:text-white"
-              >
-                <Mail size={13} className="shrink-0 text-[#778DA9]" />
-                <span className="truncate">{SUPPORT_INFO.email}</span>
-              </a>
-            </div>
-          </div>
 
           {/* Logout */}
           <div className="border-t border-[#1B263B] p-2.5">

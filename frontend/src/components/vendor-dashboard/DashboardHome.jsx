@@ -16,6 +16,13 @@ import {
 } from "lucide-react";
 import { useVendorDashboard } from "./VendorDashboardContext";
 
+const INQUIRIES_PER_PAGE = 9;
+
+const PAGE_BUTTON_CLASS =
+  "inline-flex h-8 min-w-8 items-center justify-center rounded-lg border border-[#D7DBE3] bg-white px-2.5 text-[13px] font-semibold text-[#415A77] transition hover:border-[#415A77] hover:text-[#0D1B2A] disabled:cursor-not-allowed disabled:opacity-40";
+const ACTIVE_PAGE_BUTTON_CLASS =
+  "inline-flex h-8 min-w-8 items-center justify-center rounded-lg border border-[#0D1B2A] bg-[#0D1B2A] px-2.5 text-[13px] font-semibold text-white";
+
 export default function DashboardHome() {
   const {
     profileViews = [],
@@ -33,10 +40,26 @@ export default function DashboardHome() {
     setPreviewModalOpen,
   } = useVendorDashboard();
   const [verificationInfoOpen, setVerificationInfoOpen] = useState(false);
+  const [inquiryPage, setInquiryPage] = useState(1);
+  const totalInquiryPages = Math.max(
+    1,
+    Math.ceil(enquiries.length / INQUIRIES_PER_PAGE),
+  );
   const totalViewCount = profileViews.filter(
     (view) => view.countedInTotal,
   ).length;
+  const totalLeads = enquiries.length + totalViewCount;
 
+  const activeInquiryPage = Math.min(inquiryPage, totalInquiryPages);
+  const visibleEnquiries = enquiries.slice(
+    (activeInquiryPage - 1) * INQUIRIES_PER_PAGE,
+    activeInquiryPage * INQUIRIES_PER_PAGE,
+  );
+  const inquiryRangeStart = (activeInquiryPage - 1) * INQUIRIES_PER_PAGE + 1;
+  const inquiryRangeEnd = Math.min(
+    activeInquiryPage * INQUIRIES_PER_PAGE,
+    enquiries.length,
+  );
   return (
     <div className="space-y-6">
       {/* Asymmetric Split Executive Header */}
@@ -77,9 +100,21 @@ export default function DashboardHome() {
               </div>
 
               <div className="relative flex items-center gap-1.5">
-                <span className="vd-badge-pending inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-semibold">
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-semibold ${
+                    account.approvalStatus === "approved"
+                      ? "bg-green-100 text-green-700"
+                      : account.approvalStatus === "rejected"
+                        ? "bg-red-100 text-red-700"
+                        : "vd-badge-pending"
+                  }`}
+                >
                   <ShieldCheck size={13} />
-                  Under Review
+                  {account.approvalStatus === "approved"
+                    ? "Approved"
+                    : account.approvalStatus === "rejected"
+                      ? "Rejected"
+                      : "Under Review"}
                 </span>
                 <div
                   className="relative"
@@ -109,14 +144,25 @@ export default function DashboardHome() {
                   >
                     <span className="absolute -top-1 right-2.5 h-2.5 w-2.5 rotate-45 border-l border-t border-[#E0E1DD] bg-white" />
                     <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#778DA9]">
-                      Review status
+                      {account.approvalStatus === "approved"
+                        ? "Verification status"
+                        : "Review status"}
                     </p>
+
                     <p className="mt-1 text-[13px] font-bold text-[#0D1B2A]">
-                      Under Review
+                      {account.approvalStatus === "approved"
+                        ? "Verified"
+                        : account.approvalStatus === "rejected"
+                          ? "Application Rejected"
+                          : "Under Review"}
                     </p>
+
                     <p className="mt-1 text-[12px] leading-relaxed text-[#415A77]">
-                      The HarEvent team is reviewing your profile. Once
-                      approved, this status will change.
+                      {account.approvalStatus === "approved"
+                        ? "Your vendor profile has been verified by the HarEvent team. You can now access your approved vendor features."
+                        : account.approvalStatus === "rejected"
+                          ? "Your application was not approved. Please review the feedback and update your application."
+                          : "The HarEvent team is reviewing your profile. Once approved, this status will change."}
                     </p>
                   </div>
                 </div>
@@ -220,7 +266,7 @@ export default function DashboardHome() {
                 Total Leads
               </p>
               <p className="mt-0.5 text-[20px] font-bold tabular-nums text-white">
-                {enquiries.length}
+                {totalLeads}
               </p>
             </div>
             <div className="vd-hero-stat-cell">
@@ -394,7 +440,7 @@ export default function DashboardHome() {
           </div>
 
           <div className="divide-y divide-[#E0E1DD]">
-            {enquiries.map((item) => (
+            {visibleEnquiries.map((item) => (
               <div
                 key={item.id}
                 className="flex flex-col justify-between gap-3 px-5 py-4 hover:bg-[#F8F9F8] sm:flex-row sm:items-center"
@@ -430,6 +476,65 @@ export default function DashboardHome() {
               </div>
             ))}
           </div>
+
+          {totalInquiryPages > 1 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E0E1DD] px-5 py-3.5">
+              <p className="text-[13px] font-medium text-[#778DA9]">
+                Showing{" "}
+                <span className="tabular-nums text-[#0D1B2A]">
+                  {inquiryRangeStart}–{inquiryRangeEnd}
+                </span>{" "}
+                of{" "}
+                <span className="tabular-nums text-[#0D1B2A]">
+                  {enquiries.length}
+                </span>
+              </p>
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setInquiryPage(Math.max(1, activeInquiryPage - 1))
+                  }
+                  disabled={activeInquiryPage === 1}
+                  className={PAGE_BUTTON_CLASS}
+                >
+                  Prev
+                </button>
+
+                {Array.from({ length: totalInquiryPages }, (_, i) => i + 1).map(
+                  (page) => (
+                    <button
+                      key={page}
+                      type="button"
+                      onClick={() => setInquiryPage(page)}
+                      aria-current={page === activeInquiryPage}
+                      className={
+                        page === activeInquiryPage
+                          ? ACTIVE_PAGE_BUTTON_CLASS
+                          : PAGE_BUTTON_CLASS
+                      }
+                    >
+                      {page}
+                    </button>
+                  ),
+                )}
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setInquiryPage(
+                      Math.min(totalInquiryPages, activeInquiryPage + 1),
+                    )
+                  }
+                  disabled={activeInquiryPage === totalInquiryPages}
+                  className={PAGE_BUTTON_CLASS}
+                >
+                  Next
+                </button>
+              </div>
+            </div>
+          )}
         </section>
       </div>
 

@@ -35,6 +35,7 @@ import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
 import SearchableSelect from "../components/SearchableSelect";
 import CitySearchSelect from "../components/CitySearchSelect";
+import VendorBadges from "../components/VendorBadges";
 import { getVendorById } from "../data/vendors";
 import {
   getPublicVendors,
@@ -59,8 +60,7 @@ function toVendorProfile(listing) {
     ...listing,
     fullName: listing.fullName || listing.businessName,
     startingPrice:
-      listing.startingPrice ||
-      [listing.priceFrom, listing.priceNote].filter(Boolean).join(" "),
+      listing.startingPrice || listing.priceValue || listing.priceFrom || "",
     rating: listing.rating ?? "New",
     reviewCount: listing.reviewCount ?? 0,
     primaryMarket:
@@ -159,8 +159,6 @@ function QuoteForm({ vendor, onSubmit, onSuccess, initialDate }) {
   const submit = async (e) => {
     e.preventDefault();
 
-    console.log("SEND ENQUIRY BUTTON CLICKED", data);
-
     const next = {};
 
     if (!data.date) {
@@ -182,13 +180,10 @@ function QuoteForm({ vendor, onSubmit, onSuccess, initialDate }) {
     setErrors(next);
 
     if (Object.keys(next).length > 0) {
-      console.log("Enquiry validation failed:", next);
       return;
     }
 
     try {
-      console.log("Calling onSubmit...");
-
       const result = await onSubmit(data);
 
       if (result?.success) {
@@ -340,6 +335,18 @@ function formatVendorPrice(price) {
   }).format(numericPrice);
 }
 
+function PriceValue({ price }) {
+  const text = formatVendorPrice(price);
+  const match = text.match(/^(.*?)\s+(onwards)$/i);
+
+  if (!match) return text;
+
+  return (
+    <>
+      {match[1]} <span className="he-price-suffix">{match[2]}</span>
+    </>
+  );
+}
 function AvailabilityCalendar({
   open,
   onClose,
@@ -350,6 +357,33 @@ function AvailabilityCalendar({
   const months = useMemo(() => getNextThreeMonths(), []);
   const [activeMonthKey, setActiveMonthKey] = useState(months[0].key);
 
+  // Mirror the vendor panel calendar so blocked/booked dates stay in sync.
+  const localAvailability = useMemo(() => {
+    const blocked = new Set();
+    const booked = new Set();
+
+    if (open) {
+      try {
+        const raw = localStorage.getItem("harevent_vendor_availability");
+        const parsed = raw ? JSON.parse(raw) : null;
+
+        if (parsed && typeof parsed === "object") {
+          Object.entries(parsed).forEach(([monthKey, days]) => {
+            Object.entries(days || {}).forEach(([day, entry]) => {
+              const key = `${monthKey}-${String(day).padStart(2, "0")}`;
+
+              if (entry?.state === "blocked") blocked.add(key);
+              else if (entry?.state === "booked") booked.add(key);
+            });
+          });
+        }
+      } catch {
+        // Ignore malformed storage and rely on backend availability.
+      }
+    }
+
+    return { blocked, booked };
+  }, [open]);
   const activeMonth =
     months.find((month) => month.key === activeMonthKey) || months[0];
   const cells = getMonthGrid(activeMonth.year, activeMonth.monthIndex);
@@ -377,18 +411,19 @@ function AvailabilityCalendar({
       String(date.getUTCDate()).padStart(2, "0"),
     ].join("-");
   };
-
-  const blockedDates = new Set(
-    (publicAvailability?.blockedDates || []).map((item) =>
+  const blockedDates = new Set([
+    ...(publicAvailability?.blockedDates || []).map((item) =>
       getDateKey(item.bookedDate),
     ),
-  );
+    ...localAvailability.blocked,
+  ]);
 
-  const manualBookedDates = new Set(
-    (publicAvailability?.manualBookedDates || []).map((item) =>
+  const manualBookedDates = new Set([
+    ...(publicAvailability?.manualBookedDates || []).map((item) =>
       getDateKey(item.bookedDate),
     ),
-  );
+    ...localAvailability.booked,
+  ]);
 
   const acceptedBookedDates = new Set(
     (publicAvailability?.bookedDates || []).map((item) =>
@@ -454,7 +489,7 @@ function AvailabilityCalendar({
         className="he-calendar-card"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="mt-3 mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-[19px] font-bold text-[#0D1B2A]">
               Next 3 Months Availability
@@ -494,7 +529,7 @@ function AvailabilityCalendar({
               onClick={onClose}
               aria-label="Close calendar"
             >
-              <X size={18} />
+              <X size={15} />
             </button>
           </div>
         </div>
@@ -625,7 +660,7 @@ export default function VendorProfile() {
       try {
         setVendorLoading(true);
 
-        const response = await getPublicVendors();
+        const response = await getPublicVendors({ limit: 50 });
 
         if (!response?.success) {
           throw new Error(response?.message || "Unable to load vendors.");
@@ -638,22 +673,15 @@ export default function VendorProfile() {
 
         const matchedVendor = vendors.find(
           (item) =>
+            item._id === vendorId ||
             item.publicVendorId === vendorId ||
+            item.publicVendorId === localVendor?.id ||
             item.businessName?.toLowerCase() ===
               localVendor?.fullName?.toLowerCase() ||
             item.businessName?.toLowerCase() ===
               localVendor?.businessName?.toLowerCase(),
         );
         if (isMounted) {
-          console.table(
-            vendors.map((item) => ({
-              mongoId: item._id,
-              publicVendorId: item.publicVendorId,
-              businessName: item.businessName,
-              categoryIds: item.categoryIds,
-            })),
-          );
-
           setBackendVendor(matchedVendor || null);
         }
       } catch (error) {
@@ -673,15 +701,25 @@ export default function VendorProfile() {
   }, [vendorId]);
 
   useEffect(() => {
-    if (!backendVendor?._id) return;
+    const resolvedId = backendVendor?._id;
 
+    // Frontend-only demo listings have no backend record to sync with.
+    const isLocalOnlyListing =
+      !resolvedId &&
+      Boolean(getVendorById(vendorId) || getVendorListingBySlug(vendorId));
+
+    if (isLocalOnlyListing) return;
+
+    // Fall back to the profile identifier (object id or public vendor id).
+    const availabilityTarget = resolvedId || vendorId;
+
+    if (!availabilityTarget) return;
     let cancelled = false;
 
     const loadPublicAvailability = async () => {
       try {
-        const response = await getPublicVendorCalendarAvailability(
-          backendVendor._id,
-        );
+        const response =
+          await await getPublicVendorCalendarAvailability(availabilityTarget);
 
         if (!response?.success) {
           throw new Error("Unable to load vendor availability.");
@@ -704,7 +742,7 @@ export default function VendorProfile() {
     return () => {
       cancelled = true;
     };
-  }, [backendVendor?._id]);
+  }, [backendVendor?._id, vendorId]);
 
   // Record one unique daily profile view for logged-in customers.
   useEffect(() => {
@@ -810,13 +848,20 @@ export default function VendorProfile() {
 
       location: address.city || "",
       city: address.city || "",
+      addressLine: address.address || "",
+      state: address.state || "",
+      addressCity: address.city || "",
       fullAddress: [
         address.address,
         address.city,
+        backendVendor.district,
         address.state,
+        backendVendor.pincode,
         address.country,
       ]
         .filter(Boolean)
+        .filter((value, index, list) => list.indexOf(value) === index)
+
         .join(", "),
 
       cities: backendVendor.serviceAreas || [],
@@ -843,6 +888,17 @@ export default function VendorProfile() {
       experienceYears: backendVendor.experienceYears || "",
       district: backendVendor.district || "",
       pincode: backendVendor.pincode || "",
+      ownerName: backendVendor.ownerName || "",
+      typicalResponseTime: backendVendor.typicalResponseTime || "",
+      subcategories: [
+        ...new Map(
+          (backendVendor.selectedCategories || [])
+            .flatMap((selection) => selection.serviceIds || [])
+            .map((service) => service?.name)
+            .filter(Boolean)
+            .map((name) => [name.trim().toLowerCase(), name.trim()]),
+        ).values(),
+      ],
       currency: backendVendor.currency || "INR",
       brochures: backendVendor.brochures || [],
     };
@@ -1127,8 +1183,6 @@ export default function VendorProfile() {
   };
 
   const handleQuoteSubmit = async (data) => {
-    console.log("SEND ENQUIRY HANDLER CALLED", data);
-
     try {
       if (!backendVendor?._id) {
         showNotice("Vendor information is unavailable. Please try again.");
@@ -1156,8 +1210,6 @@ export default function VendorProfile() {
         budget,
         message: data.requirements?.trim() || undefined,
       };
-
-      console.log("Enquiry payload:", payload);
 
       const response = await createEnquiry(payload);
 
@@ -1253,7 +1305,7 @@ export default function VendorProfile() {
                   }}
                 />
               )}
-
+              <VendorBadges vendor={vendor} size="lg" className="left-4" />
               <div className="he-verified-badge">
                 <BadgeCheck size={17} />
                 HarEvent Verified
@@ -1328,15 +1380,22 @@ export default function VendorProfile() {
           <div className="he-summary-column">
             <div className="he-vendor-summary">
               <div className="he-summary-title">
-                <h1 className="he-heading-playfair" title={vendor.fullName}>
-                  {vendor.fullName}
-                </h1>
+                <h1 title={vendor.fullName}>{vendor.fullName}</h1>
                 <div className="he-summary-address">
                   <div className="he-summary-meta">
-                    <span className="he-summary-location">
-                      <MapPin size={14} />
-                      {vendor.location}
-                    </span>
+                    <div className="he-summary-meta-tags">
+                      <span className="he-summary-location">
+                        <MapPin size={14} />
+                        {vendor.location}
+                      </span>
+
+                      {vendor.experienceYears ? (
+                        <span className="he-summary-experience">
+                          <Clock3 size={14} />
+                          {`${vendor.experienceYears} Years Experience`}
+                        </span>
+                      ) : null}
+                    </div>
 
                     {vendor.rating !== "New" && vendor.reviewCount > 0 && (
                       <span className="he-summary-rating">
@@ -1361,9 +1420,9 @@ export default function VendorProfile() {
 
                   <div className="he-summary-price-value">
                     <strong>
-                      {formatVendorPrice(
-                        vendor.startingPrice ?? vendor.priceFrom,
-                      )}
+                      <PriceValue
+                        price={vendor.startingPrice ?? vendor.priceFrom}
+                      />
                     </strong>
                   </div>
 
@@ -1480,18 +1539,6 @@ export default function VendorProfile() {
                   <img src="/linkedin.jpg.jpeg" alt="LinkedIn" />
                 </button>
               </div>
-
-              <div className="he-summary-footer">
-                <span>
-                  <ShieldCheck size={14} />
-                  Verified profile
-                </span>
-
-                <span>
-                  <Clock3 size={14} />
-                  Flexible packages
-                </span>
-              </div>
             </div>
           </div>
         </section>
@@ -1577,7 +1624,9 @@ export default function VendorProfile() {
                   <article className="he-price-spotlight">
                     <span>Starting price</span>
 
-                    <strong>{formatVendorPrice(vendor.startingPrice)}</strong>
+                    <strong>
+                      <PriceValue price={vendor.startingPrice} />
+                    </strong>
 
                     <p>
                       Final quote depends on your date, guest count and chosen
@@ -1663,6 +1712,82 @@ export default function VendorProfile() {
                       ))}
                     </div>
                   </article>
+                </div>
+                <div className="he-business-details">
+                  <div className="he-details-head">
+                    <span className="he-eyebrow">Business details</span>
+                    <h3>Vendor information</h3>
+                  </div>
+
+                  <dl className="he-details-grid">
+                    <div className="he-detail">
+                      <dt>Business Name</dt>
+                      <dd>{vendor.businessName || vendor.fullName || "—"}</dd>
+                    </div>
+
+                    <div className="he-detail">
+                      <dt>Owner / Contact Name</dt>
+                      <dd>{vendor.ownerName || "—"}</dd>
+                    </div>
+
+                    <div className="he-detail">
+                      <dt>Years of Experience</dt>
+                      <dd>{vendor.experienceYears || "—"}</dd>
+                    </div>
+
+                    <div className="he-detail">
+                      <dt>Typical Response Time</dt>
+                      <dd>{vendor.typicalResponseTime || "—"}</dd>
+                    </div>
+
+                    <div className="he-detail">
+                      <dt>Starting Price</dt>
+                      <dd>
+                        {formatVendorPrice(
+                          vendor.startingPrice ?? vendor.priceFrom,
+                        )}
+                      </dd>
+                    </div>
+
+                    <div className="he-detail">
+                      <dt>Primary Vendor Category</dt>
+                      <dd>{vendor.category || "—"}</dd>
+                    </div>
+                  </dl>
+
+                  {vendor.subcategories?.length > 0 && (
+                    <div className="he-details-block">
+                      <span className="he-details-label">Subcategories</span>
+                      <div className="he-details-chips">
+                        {vendor.subcategories.map((item, index) => (
+                          <span key={`${item}-${index}`}>{item}</span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="he-details-block">
+                    <span className="he-details-label">Business Address</span>
+                    <p className="he-details-address">
+                      {vendor.fullAddress || "—"}
+                    </p>
+                  </div>
+
+                  {vendor.cities?.length > 0 && (
+                    <div className="he-details-block">
+                      <span className="he-details-label">Service Cities</span>
+                      <div className="he-details-chips">
+                        {vendor.cities.map((item, index) => (
+                          <span key={`${item}-${index}`}>{item}</span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="he-details-block">
+                    <span className="he-details-label">About Our Business</span>
+                    <p className="he-details-about">{vendor.about || "—"}</p>
+                  </div>
                 </div>
               </section>
             )}
@@ -1957,6 +2082,7 @@ export default function VendorProfile() {
                         e.currentTarget.src = "/preview.png";
                       }}
                     />
+                    <VendorBadges vendor={item} />
                   </span>
 
                   <span className="he-recommend-body">

@@ -57,7 +57,7 @@ const vendorProfileChangeSchema = new mongoose.Schema(
 
     status: {
       type: String,
-      enum: ["pending", "approved", "rejected"],
+      enum: ["pending", "approved", "rejected", "request_changes"],
       default: "pending",
       index: true,
     },
@@ -77,6 +77,17 @@ const vendorProfileChangeSchema = new mongoose.Schema(
       type: String,
       trim: true,
       default: "",
+    },
+
+    reviewNote: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+
+    requestedFields: {
+      type: [String],
+      default: [],
     },
   },
   { timestamps: true },

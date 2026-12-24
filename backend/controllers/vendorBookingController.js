@@ -2,6 +2,7 @@ const mongoose = require("mongoose");
 const VendorBooking = require("../models/VendorBooking");
 const { vendorBookingSchema } = require("../validators/vendorBookingValidator");
 const Enquiry = require("../models/Enquiry");
+const Vendor = require("../models/Vendor");
 
 // POST /api/vendor/bookings
 // Manually mark a date as blocked or booked.
@@ -199,21 +200,28 @@ async function getPublicVendorCalendarAvailability(req, res, next) {
   try {
     const { vendorId } = req.params;
 
-    if (!mongoose.isValidObjectId(vendorId)) {
-      return res.status(400).json({
+    // Accept either the Mongo id or the public vendor id used in profile URLs.
+    const vendor = mongoose.isValidObjectId(vendorId)
+      ? await Vendor.findById(vendorId).select("_id").lean()
+      : await Vendor.findOne({ publicVendorId: vendorId }).select("_id").lean();
+
+    if (!vendor) {
+      return res.status(404).json({
         success: false,
-        message: "Invalid vendor ID.",
+        message: "Vendor not found.",
       });
     }
 
+    const resolvedVendorId = vendor._id;
+
     const [manualDates, acceptedBookings] = await Promise.all([
-      VendorBooking.find({ vendorId })
+      VendorBooking.find({ vendorId: resolvedVendorId })
         .select("_id bookedDate status")
         .sort({ bookedDate: 1 })
         .lean(),
 
       Enquiry.find({
-        vendorId,
+        vendorId: resolvedVendorId,
         status: "accepted",
       })
         .select("_id eventDate")

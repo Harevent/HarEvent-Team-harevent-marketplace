@@ -195,6 +195,13 @@ function VerifyOTP() {
             email: signupData.email,
             password: signupData.password,
             phoneNumber: verifiedUser.phoneNumber,
+
+            city: signupData.city,
+            cityCode: signupData.cityCode,
+            district: signupData.district,
+            districtCode: signupData.districtCode,
+            state: signupData.state,
+            stateCode: signupData.stateCode,
           });
 
           toast.success(

@@ -57,6 +57,7 @@ export default function AccountSection() {
     handleDeleteDocument,
     handleSelectBrochurePdf,
     handleDeleteBrochure,
+    isVendorApproved,
     getVendorDocumentView,
     getMyBrochurePdf,
     handleTogglePublishPackage,
@@ -77,7 +78,7 @@ export default function AccountSection() {
     setAccount: setAccountState,
     setIsAccountDetailsSaved,
     setAccountErrors,
-    setAccountTab,
+    goToSection,
     setAvailableDistricts,
     setAvailableSubdistricts,
     setBrochures,
@@ -112,6 +113,8 @@ export default function AccountSection() {
     isAccountDetailsSaved,
     isOnboarding,
     isVerificationSubmitted,
+    getVendorProfileChangeStatus,
+    setProfileChangeStatus,
   } = useVendorDashboard();
 
   const setAccount = (updater) => {
@@ -132,7 +135,7 @@ export default function AccountSection() {
             <button
               key={tab.id}
               type="button"
-              onClick={() => setAccountTab(tab.id)}
+              onClick={() => goToSection("account", tab.id)}
               className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-[14px] font-medium transition ${
                 active
                   ? "bg-[#1B263B] text-white"
@@ -149,37 +152,92 @@ export default function AccountSection() {
       {/* SUB-TAB A: ACCOUNT DETAILS */}
       {accountTab === "details" && (
         <div className="space-y-6">
-          {/* Profile Completion Bar */}
-          <div className="vd-card p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <p className="text-[12px] font-bold uppercase tracking-wider text-[#778DA9]">
-                  Profile Completion
-                </p>
-                <h2 className="mt-0.5 text-[19px] font-bold text-[#0D1B2A]">
-                  {completionPercent}% Complete
-                </h2>
+          {/* PROFILE CHANGE REVIEW STATUS */}
+          {isVendorApproved && profileChangeStatus && (
+            <div
+              className={`rounded-xl border p-5 ${
+                profileChangeStatus.status === "pending"
+                  ? "border-amber-200 bg-amber-50"
+                  : "border-blue-200 bg-blue-50"
+              }`}
+            >
+              <div className="flex items-start gap-3">
+                <Clock
+                  size={21}
+                  className={
+                    profileChangeStatus.status === "pending"
+                      ? "text-amber-600"
+                      : "text-blue-600"
+                  }
+                />
+
+                <div className="flex-1">
+                  <h3 className="font-bold text-[#0D1B2A]">
+                    {profileChangeStatus.status === "pending"
+                      ? "Profile Changes Under Review"
+                      : "Admin Requested Changes"}
+                  </h3>
+
+                  <p className="mt-1 text-sm text-[#415A77]">
+                    {profileChangeStatus.status === "pending"
+                      ? "Your updated business details have been submitted and are awaiting admin approval. Your existing profile remains active."
+                      : profileChangeStatus.reviewNote ||
+                        profileChangeStatus.rejectionReason ||
+                        "Please review the requested changes and resubmit."}
+                  </p>
+
+                  {profileChangeStatus.status === "request_changes" &&
+                    profileChangeStatus.requestedFields?.length > 0 && (
+                      <div className="mt-3">
+                        <p className="text-sm font-semibold text-[#0D1B2A]">
+                          Fields requiring attention:
+                        </p>
+
+                        <ul className="mt-1 list-inside list-disc text-sm text-[#415A77]">
+                          {profileChangeStatus.requestedFields.map((field) => (
+                            <li key={field}>{field}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                </div>
+              </div>
+            </div>
+          )}
+          {/* Profile Completion Bar - Hide permanently after initial vendor approval */}
+          {!isVendorApproved && (
+            <div className="vd-card p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-[12px] font-bold uppercase tracking-wider text-[#778DA9]">
+                    Profile Completion
+                  </p>
+                  <h2 className="mt-0.5 text-[19px] font-bold text-[#0D1B2A]">
+                    {completionPercent}% Complete
+                  </h2>
+                </div>
+
+                <span
+                  className={`rounded-full px-3 py-1 text-[13px] font-semibold ${
+                    completionPercent === 100
+                      ? "vd-badge-accepted"
+                      : "bg-[#1B263B] text-white"
+                  }`}
+                >
+                  {kycVerified ? "KYC PAN Verified" : "PAN Document Mandatory"}
+                </span>
               </div>
 
-              {/* Next Account Details section continues here */}
-              <span
-                className={`rounded-full px-3 py-1 text-[13px] font-semibold ${
-                  completionPercent === 100
-                    ? "vd-badge-accepted"
-                    : "bg-[#1B263B] text-white"
-                }`}
-              >
-                {kycVerified ? "KYC PAN Verified" : "PAN Document Mandatory"}
-              </span>
+              <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-[#E0E1DD]">
+                <div
+                  className="h-full rounded-full bg-[#415A77] transition-all duration-300"
+                  style={{ width: `${completionPercent}%` }}
+                />
+              </div>
             </div>
-            <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-[#E0E1DD]">
-              <div
-                className="h-full rounded-full bg-[#415A77] transition-all duration-300"
-                style={{ width: `${completionPercent}%` }}
-              />
-            </div>
-          </div>
+          )}
 
+          {/* Keep the remaining Account Details sections below unchanged */}
           {/* Core Details + Profile Photo + Structured Address + Typical Response Time + About Our Business */}
           <div className="vd-card p-6">
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-[#E0E1DD] pb-4">
@@ -291,25 +349,21 @@ export default function AccountSection() {
                         setProfilePhotoUploading(true);
 
                         const response = await uploadVendorProfilePhoto(file);
-                        const uploadedPhoto = response?.data?.profilePhoto;
 
-                        if (!uploadedPhoto?.secureUrl) {
-                          throw new Error(
-                            "Upload succeeded but no photo URL was returned.",
-                          );
+                        if (!response?.success) {
+                          throw new Error("Failed to submit profile photo.");
                         }
 
-                        setAccount((prev) => ({
-                          ...prev,
-                          profilePhoto: uploadedPhoto.secureUrl,
-                        }));
+                        const statusResponse =
+                          await getVendorProfileChangeStatus();
+                        setProfileChangeStatus(statusResponse?.data || null);
 
                         hotToast.success(
-                          "Profile photo uploaded successfully.",
+                          "Profile photo submitted for admin approval.",
                         );
                       } catch (error) {
                         hotToast.error(
-                          error.message || "Failed to upload profile photo.",
+                          error.message || "Failed to submit profile photo.",
                         );
                       } finally {
                         setProfilePhotoUploading(false);
@@ -326,17 +380,25 @@ export default function AccountSection() {
                       try {
                         setProfilePhotoUploading(true);
 
-                        await deleteVendorProfilePhoto();
+                        const response = await deleteVendorProfilePhoto();
 
-                        setAccount((prev) => ({
-                          ...prev,
-                          profilePhoto: "",
-                        }));
+                        if (!response?.success) {
+                          throw new Error(
+                            "Failed to submit profile photo removal.",
+                          );
+                        }
 
-                        hotToast.success("Profile photo removed successfully.");
+                        const statusResponse =
+                          await getVendorProfileChangeStatus();
+                        setProfileChangeStatus(statusResponse?.data || null);
+
+                        hotToast.success(
+                          "Profile photo removal submitted for admin approval.",
+                        );
                       } catch (error) {
                         hotToast.error(
-                          error.message || "Failed to remove profile photo.",
+                          error.message ||
+                            "Failed to submit profile photo removal.",
                         );
                       } finally {
                         setProfilePhotoUploading(false);

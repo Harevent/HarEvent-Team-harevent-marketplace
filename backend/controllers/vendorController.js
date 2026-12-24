@@ -315,6 +315,14 @@ async function getMyVendorProfile(req, res, next) {
         success: false,
         message: "Vendor profile not found.",
       });
+
+      if (vendor.approvalStatus === "approved" && vendor.isActive === true) {
+        return res.status(403).json({
+          success: false,
+          message:
+            "Approved vendors must submit profile changes for admin approval.",
+        });
+      }
     }
 
     const documentMetadata = (document) => ({

@@ -10,7 +10,8 @@
     "seed:vendor-services": "node scripts/seedVendorServices.js",
     "dev": "nodemon server.js",
     "start": "node server.js",
-    "migrate:vendor-onboarding": "node scripts/migrateVendorOnboarding.js"
+    "migrate:vendor-onboarding": "node scripts/migrateVendorOnboarding.js",
+    "seed:subscription-plans": "node scripts/seedSubscriptionPlans.js"
 
   },
   "keywords": [],

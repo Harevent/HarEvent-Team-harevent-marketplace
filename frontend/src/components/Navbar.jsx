@@ -453,7 +453,8 @@ function Navbar({ onLoginClick }) {
     }
     setUser(null);
     setUserMenuOpen(false);
-    navigate("/");
+    setOpen(false);
+    navigate(isVendor ? "/?form=vendor" : "/?form=customer");
   };
 
   const handleAccountNavigate = () => {

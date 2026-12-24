@@ -7,7 +7,11 @@ const weddingVendorListings = [
     serviceType: "Photographers",
     category: "Wedding Photography",
     cities: ["Pune"],
-    subcategories: ["Wedding Photography", "Candid Photography", "Cinematic Films"],
+    subcategories: [
+      "Wedding Photography",
+      "Candid Photography",
+      "Cinematic Films",
+    ],
     businessName: "Royal Moments...",
     description:
       "Specializing in cinematic wedding stories, candid moments and timeless portraits.",
@@ -411,7 +415,11 @@ const sportsEventVendors = [
     priceNote: "sample rate",
     portfolioImage: "/sports.jpg",
     imageAlt: "Sports event arena prepared for a tournament",
-    services: ["Tournament planning", "Match-day operations", "Fan experiences"],
+    services: [
+      "Tournament planning",
+      "Match-day operations",
+      "Fan experiences",
+    ],
     isDemo: true,
   },
   {
@@ -430,10 +438,35 @@ const sportsEventVendors = [
     priceNote: "sample rate",
     portfolioImage: "/sports.jpg",
     imageAlt: "Sports arena venue for tournaments and events",
-    services: ["Tournament grounds", "Team facilities", "Event-day venue support"],
+    services: [
+      "Tournament grounds",
+      "Team facilities",
+      "Event-day venue support",
+    ],
     isDemo: true,
   },
 ];
+
+// Membership package a vendor has purchased on HarEvent (Basic / Gold / Platinum).
+// Vendor cards aur vendor profile isi package ke hisaab se ribbon badges dikhate hain.
+const vendorPlanBySlug = {
+  "royal-moments": "Platinum",
+  "imperial-palace-banquets": "Platinum",
+  "mayur-mandap-floral": "Platinum",
+  "demo-venues": "Platinum",
+  "saffron-spice-gourmet": "Gold",
+  "demo-photography": "Gold",
+  "demo-decorators": "Gold",
+  "demo-caterers": "Gold",
+  "demo-makeup-artistry": "Gold",
+  "demo-dj-and-music": "Gold",
+  "demo-bridal-wear": "Gold",
+  "demo-event-entertainment": "Gold",
+};
+
+// Demo/sample listings rotate through the packages,
+// so har badge state (Basic / Gold / Platinum) demo me dikh jaye.
+const demoPlanRotation = ["Gold", "Basic", "Platinum", "Basic"];
 
 export const vendorListings = [
   ...weddingVendorListings,

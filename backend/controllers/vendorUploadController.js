@@ -4,6 +4,7 @@ const Vendor = require("../models/Vendor");
 const cloudinary = require("../config/cloudinary");
 const uploadBuffer = require("../utils/cloudinaryUpload");
 const VendorOnboarding = require("../models/VendorOnboarding");
+const VendorProfileChange = require("../models/VendorProfileChange");
 // Upload a new profile photo for admin approval.
 
 async function uploadVendorProfilePhoto(req, res, next) {
@@ -33,8 +34,81 @@ async function uploadVendorProfilePhoto(req, res, next) {
       });
     }
 
-    // Continue with onboarding lookup...
+    // Check whether this account already has an approved Vendor profile.
+    const vendor = await Vendor.findOne({
+      userId: req.user.userId,
+    });
 
+    if (vendor) {
+      if (vendor.approvalStatus !== "approved" || vendor.isActive !== true) {
+        return res.status(403).json({
+          success: false,
+          message: "Your vendor account is not currently active.",
+        });
+      }
+
+      const result = await uploadBuffer(req.file.buffer, {
+        folder: "harevent/vendors/profiles",
+        resource_type: "image",
+        transformation: [
+          { width: 1200, height: 800, crop: "limit" },
+          { quality: "auto" },
+          { fetch_format: "auto" },
+        ],
+      });
+
+      uploadedPublicId = result.public_id;
+
+      const proposedPhoto = {
+        publicId: result.public_id,
+        secureUrl: result.secure_url,
+      };
+
+      // Reuse an existing pending profile-change request if present.
+      let request = await VendorProfileChange.findOne({
+        userId: req.user.userId,
+        status: { $in: ["pending", "request_changes"] },
+      });
+
+      if (request) {
+        const existingChanges = request.changes?.toObject
+          ? request.changes.toObject()
+          : request.changes || {};
+
+        request.changes = {
+          ...existingChanges,
+          profilePhoto: proposedPhoto,
+        };
+
+        request.status = "pending";
+        request.reviewNote = "";
+        request.rejectionReason = "";
+        request.requestedFields = [];
+
+        await request.save();
+      } else {
+        request = await VendorProfileChange.create({
+          userId: req.user.userId,
+          changes: {
+            profilePhoto: proposedPhoto,
+          },
+        });
+      }
+
+      savedToDatabase = true;
+
+      return res.status(200).json({
+        success: true,
+        message: "Profile photo submitted for admin approval.",
+        data: {
+          profilePhoto: proposedPhoto,
+          requestId: request._id,
+          status: request.status,
+        },
+      });
+    }
+
+    // No approved Vendor profile: continue with onboarding flow.
     const onboarding = await VendorOnboarding.findOne({
       userId: req.user.userId,
     });
@@ -45,6 +119,7 @@ async function uploadVendorProfilePhoto(req, res, next) {
         message: "Vendor onboarding application not found.",
       });
     }
+
     if (!["draft", "rejected"].includes(onboarding.status)) {
       return res.status(409).json({
         success: false,
@@ -113,8 +188,75 @@ async function uploadVendorProfilePhoto(req, res, next) {
 }
 
 // Delete the onboarding business profile photo.
+
 async function deleteVendorProfilePhoto(req, res, next) {
   try {
+    const vendor = await Vendor.findOne({
+      userId: req.user.userId,
+    });
+
+    if (vendor) {
+      if (vendor.approvalStatus !== "approved" || vendor.isActive !== true) {
+        return res.status(403).json({
+          success: false,
+          message: "Your vendor account is not currently active.",
+        });
+      }
+
+      if (!vendor.profilePhoto?.publicId) {
+        return res.status(404).json({
+          success: false,
+          message: "No business profile photo found.",
+        });
+      }
+
+      // An empty photo object represents a requested photo removal.
+      const removalRequest = {
+        publicId: "",
+        secureUrl: "",
+      };
+
+      let request = await VendorProfileChange.findOne({
+        userId: req.user.userId,
+        status: { $in: ["pending", "request_changes"] },
+      });
+
+      if (request) {
+        const existingChanges = request.changes?.toObject
+          ? request.changes.toObject()
+          : request.changes || {};
+
+        request.changes = {
+          ...existingChanges,
+          profilePhoto: removalRequest,
+        };
+
+        request.status = "pending";
+        request.reviewNote = "";
+        request.rejectionReason = "";
+        request.requestedFields = [];
+
+        await request.save();
+      } else {
+        request = await VendorProfileChange.create({
+          userId: req.user.userId,
+          changes: {
+            profilePhoto: removalRequest,
+          },
+        });
+      }
+
+      return res.status(200).json({
+        success: true,
+        message: "Profile photo removal submitted for admin approval.",
+        data: {
+          requestId: request._id,
+          status: request.status,
+        },
+      });
+    }
+
+    // Keep onboarding photo deletion immediate.
     const onboarding = await VendorOnboarding.findOne({
       userId: req.user.userId,
     });
@@ -143,11 +285,9 @@ async function deleteVendorProfilePhoto(req, res, next) {
       });
     }
 
-    // Remove the photo reference from MongoDB first.
     onboarding.profilePhoto = undefined;
     await onboarding.save();
 
-    // Remove the old photo from Cloudinary.
     await cloudinary.uploader
       .destroy(oldPublicId, { resource_type: "image" })
       .catch((error) => {

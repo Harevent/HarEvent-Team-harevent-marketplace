@@ -22,6 +22,18 @@ const customerRegistrationSchema = z.strictObject({
       /^\+[1-9]\d{7,14}$/,
       "Please provide a valid phone number in international format",
     ),
+
+  city: z.string().trim().min(1, "City is required"),
+
+  cityCode: z.string().trim().min(1, "City code is required"),
+
+  district: z.string().trim().min(1, "District is required"),
+
+  districtCode: z.string().trim().min(1, "District code is required"),
+
+  state: z.string().trim().min(1, "State is required"),
+
+  stateCode: z.string().trim().min(1, "State code is required"),
 });
 
 module.exports = {

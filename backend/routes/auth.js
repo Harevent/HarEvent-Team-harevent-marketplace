@@ -1,6 +1,8 @@
 const express = require("express");
 const bcrypt = require("bcryptjs");
 const mongoose = require("mongoose");
+const jwt = require("jsonwebtoken");
+const SuperAdmin = require("../models/SuperAdmin");
 
 const User = require("../models/User");
 const VendorOnboarding = require("../models/VendorOnboarding");
@@ -203,6 +205,75 @@ router.post("/login", async (req, res, next) => {
       });
     }
 
+    // SUPERADMIN LOGIN - MongoDB authentication.
+    if (role === "admin") {
+      const email = loginIdentifier.toLowerCase();
+
+      const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+      if (!emailPattern.test(email) || email.length > 254) {
+        return res.status(400).json({
+          success: false,
+          message: "Please enter a valid admin email address.",
+        });
+      }
+
+      const superAdmin = await SuperAdmin.findOne({ email });
+
+      if (!superAdmin) {
+        return res.status(401).json({
+          success: false,
+          message: "Invalid email or password.",
+        });
+      }
+
+      if (!superAdmin.isActive || !superAdmin.isVerified) {
+        return res.status(403).json({
+          success: false,
+          message: "Your admin account is inactive or unverified.",
+        });
+      }
+
+      const passwordMatches = await bcrypt.compare(
+        password,
+        superAdmin.passwordHash,
+      );
+
+      if (!passwordMatches) {
+        return res.status(401).json({
+          success: false,
+          message: "Invalid email or password.",
+        });
+      }
+
+      if (!process.env.JWT_SECRET) {
+        throw new Error("JWT_SECRET is not configured.");
+      }
+
+      const token = jwt.sign(
+        {
+          sub: superAdmin._id.toString(),
+          role: "super_admin",
+          type: "super_admin",
+        },
+        process.env.JWT_SECRET,
+        { expiresIn: "8h" },
+      );
+
+      return res.status(200).json({
+        success: true,
+        message: "SuperAdmin login successful.",
+        token,
+        user: {
+          id: superAdmin._id,
+          name: superAdmin.name,
+          email: superAdmin.email,
+          role: "super_admin",
+        },
+      });
+    }
+
+    // Existing customer/vendor login validation.
     if (!["customer", "vendor"].includes(role)) {
       return res.status(400).json({
         success: false,

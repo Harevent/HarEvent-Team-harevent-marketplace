@@ -119,7 +119,7 @@ function Signup() {
   }
 
   useEffect(() => {
-    if (!vendorMode || city.trim().length < 2) {
+    if (city.trim().length < 2) {
       setCitySuggestions([]);
       setCityDropdownOpen(false);
       return;
@@ -165,7 +165,7 @@ function Signup() {
       isActive = false;
       clearTimeout(timer);
     };
-  }, [city, vendorMode, selectedCity]);
+  }, [city, selectedCity]);
 
   function switchMode(nextMode) {
     setSearchParams({ form: nextMode }, { replace: true });
@@ -196,13 +196,12 @@ function Signup() {
       acceptTerms,
     });
 
-    // Require a verified location for vendor registration.
-    if (vendorMode && !selectedCity) {
+    // Require a verified location for both customer and vendor registration.
+    if (!selectedCity) {
       nextErrors.city = "Please select a city from the suggestions.";
     }
 
     if (
-      vendorMode &&
       selectedCity &&
       (!selectedCity.cityCode ||
         !selectedCity.districtCode ||
@@ -254,13 +253,13 @@ function Signup() {
 
           businessName: vendorMode ? businessName.trim() : "",
 
-          city: vendorMode ? selectedCity.city : "",
-          cityCode: vendorMode ? selectedCity.cityCode : "",
-          district: vendorMode ? selectedCity.district : "",
-          districtCode: vendorMode ? selectedCity.districtCode : "",
-          state: vendorMode ? selectedCity.state : "",
-          stateCode: vendorMode ? selectedCity.stateCode : "",
-          locationType: vendorMode ? selectedCity.locationType : "",
+          city: selectedCity?.city || "",
+          cityCode: selectedCity?.cityCode || "",
+          district: selectedCity?.district || "",
+          districtCode: selectedCity?.districtCode || "",
+          state: selectedCity?.state || "",
+          stateCode: selectedCity?.stateCode || "",
+          locationType: selectedCity?.locationType || "",
 
           eventCategory: vendorMode ? eventCategory : "",
           vendorCategories: vendorMode ? vendorCategories : [],
@@ -392,9 +391,9 @@ function Signup() {
               noValidate
               className={`grid w-full grid-cols-1 gap-x-4 ${
                 vendorMode ? "gap-y-2" : "gap-y-3.5"
-              } sm:grid-cols-2`}
+              } ${vendorMode ? "sm:grid-cols-2" : "sm:grid-cols-2"}`}
             >
-              <div>
+              <div className={!vendorMode ? "sm:col-span-2" : ""}>
                 <label className="mb-1 block text-[11px] font-semibold text-[#493640]">
                   Full Name <span className="text-red-500">*</span>
                 </label>
@@ -489,7 +488,9 @@ function Signup() {
                 )}
               </div>
 
-              <div>
+              <div
+                className={!vendorMode ? "sm:col-start-2 sm:row-start-2" : ""}
+              >
                 <label className="mb-1 block text-[11px] font-semibold text-[#493640]">
                   Phone Number <span className="text-red-500">*</span>
                 </label>
@@ -520,7 +521,9 @@ function Signup() {
                 )}
               </div>
 
-              <div>
+              <div
+                className={!vendorMode ? "sm:col-start-1 sm:row-start-3" : ""}
+              >
                 <label className="mb-1 block text-[11px] font-semibold text-[#493640]">
                   Password <span className="text-red-500">*</span>
                 </label>
@@ -557,6 +560,110 @@ function Signup() {
                   </p>
                 )}
               </div>
+              {!vendorMode && (
+                <div className="relative z-[60] sm:col-start-2 sm:row-start-3">
+                  <label className="mb-1 block text-[11px] font-semibold text-[#493640]">
+                    City <span className="text-red-500">*</span>
+                  </label>
+
+                  <div className={`${fieldClass} ${fieldBorder(errors.city)}`}>
+                    <MapPin size={15} className="shrink-0 text-[#D4145A]" />
+
+                    <input
+                      name="city"
+                      type="text"
+                      role="combobox"
+                      aria-expanded={cityDropdownOpen}
+                      aria-controls="customer-city-listbox"
+                      aria-autocomplete="list"
+                      autoComplete="off"
+                      value={city}
+                      onChange={(event) => {
+                        setCity(event.target.value);
+                        setSelectedCity(null);
+                        setCityDropdownOpen(true);
+                        setErrors((current) => ({ ...current, city: "" }));
+                      }}
+                      onFocus={() => {
+                        if (city.trim().length >= 2) {
+                          setCityDropdownOpen(true);
+                        }
+                      }}
+                      placeholder="Search your city"
+                      className={inputClass}
+                    />
+                  </div>
+
+                  {cityDropdownOpen && city.trim().length >= 2 && (
+                    <div
+                      id="customer-city-listbox"
+                      role="listbox"
+                      className="absolute left-0 right-0 top-full z-[70] mt-1 max-h-56 overflow-y-auto rounded-lg border border-[#EED5DF] bg-white shadow-xl"
+                    >
+                      {citySuggestions.map((item) => (
+                        <button
+                          key={`${item.type}-${item.code}`}
+                          type="button"
+                          role="option"
+                          aria-selected={selectedCity?.code === item.code}
+                          onClick={async () => {
+                            try {
+                              setCityResolving(true);
+
+                              const resolvedLocation =
+                                await resolveIndianSubdistrict(item);
+
+                              setSelectedCity(resolvedLocation);
+                              setCity(resolvedLocation.city);
+                              setCityDropdownOpen(false);
+                              setCitySuggestions([]);
+
+                              setErrors((current) => ({
+                                ...current,
+                                city: "",
+                              }));
+                            } catch (error) {
+                              console.error(
+                                "Location resolution error:",
+                                error,
+                              );
+                              setErrors((current) => ({
+                                ...current,
+                                city: "Unable to verify this location. Please try again.",
+                              }));
+                            } finally {
+                              setCityResolving(false);
+                            }
+                          }}
+                          className="flex w-full items-start justify-between gap-3 border-b border-[#F7EAF0] px-3 py-2.5 text-left last:border-b-0 hover:bg-[#FFF2F6]"
+                        >
+                          <span>
+                            <span className="block text-xs font-semibold text-[#493640]">
+                              {item.name}
+                            </span>
+                            <span className="mt-0.5 block text-[10px] text-[#8B7780]">
+                              {item.district || item.name}
+                              {item.type === "district"
+                                ? " · District"
+                                : " · Sub-district"}
+                            </span>
+                          </span>
+                          <MapPin
+                            size={14}
+                            className="mt-1 shrink-0 text-[#D4145A]"
+                          />
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {errors.city && (
+                    <p className="mt-0.5 text-[10px] leading-3 text-red-600">
+                      {errors.city}
+                    </p>
+                  )}
+                </div>
+              )}
 
               {vendorMode && (
                 <>

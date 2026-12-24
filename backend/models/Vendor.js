@@ -183,17 +183,11 @@ const vendorSchema = new mongoose.Schema(
           ref: "EventType",
         },
       ],
-      required: true,
-      validate: [
-        {
-          validator: (values) => values.length >= 1,
-          message: "At least one event type is required",
-        },
-        {
-          validator: containsUniqueObjectIds,
-          message: "Event type IDs must not contain duplicates",
-        },
-      ],
+      default: [],
+      validate: {
+        validator: containsUniqueObjectIds,
+        message: "Event type IDs must not contain duplicates",
+      },
     },
     contactPhone: {
       type: String,
@@ -248,6 +242,11 @@ const vendorSchema = new mongoose.Schema(
       type: String,
       trim: true,
       default: "",
+    },
+    typicalResponseTime: {
+      type: String,
+      trim: true,
+      default: "Within 6 hours",
     },
 
     location: {
@@ -430,6 +429,24 @@ const vendorSchema = new mongoose.Schema(
     isActive: {
       type: Boolean,
       default: false,
+    },
+    isSuspended: {
+      type: Boolean,
+      default: false,
+    },
+    suspensionReason: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    suspendedAt: {
+      type: Date,
+      default: null,
+    },
+    suspendedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
     },
     deletedAt: {
       type: Date,

@@ -18,110 +18,6 @@ const weddingServices = [
   "Entertainment",
 ];
 
-const receptionServices = [
-  "Venues",
-  "Decorators",
-  "Caterers",
-  "Makeup Artists",
-  "Photographers",
-  "Mehndi Artists",
-  "DJ'S",
-  "Jewellery on Rent",
-  "Invitation Cards / Designers",
-  "Choreographers",
-  "Groom Wear",
-  "Bridal Wear",
-  "Gifts",
-  "Rangoli Artists",
-  "Entertainment",
-];
-
-const engagementServices = [
-  "Venues",
-  "Decorators",
-  "Caterers",
-  "Makeup Artists",
-  "Photographers",
-  "Mehndi Artists",
-  "DJ'S",
-  "Jewellery on Rent",
-  "Invitation Cards / Designers",
-  "Choreographers",
-  "Gifts",
-  "Pandits",
-  "Entertainment",
-  "Rangoli Artists",
-];
-
-const sangeetServices = [
-  "Venues",
-  "Decorators",
-  "Caterers",
-  "Makeup Artists",
-  "Photographers",
-  "Mehndi Artists",
-  "DJ'S",
-  "Jewellery on Rent",
-  "Invitation Cards / Designers",
-  "Choreographers",
-  "Groom Wear",
-  "Bridal Wear",
-  "Entertainment",
-];
-
-const anniversaryServices = [
-  "Venues",
-  "Decorators",
-  "Caterers",
-  "Makeup Artists",
-  "Photographers",
-  "Mehndi Artists",
-  "DJ'S",
-  "Gifts",
-  "Invitation Cards / Designers",
-  "Choreographers",
-  "Rangoli Artists",
-  "Entertainment",
-];
-
-const namingBabyShowerServices = [
-  "Venues",
-  "Decorators",
-  "Caterers",
-  "Makeup Artists",
-  "Photographers",
-  "Mehndi Artists",
-  "Rangoli Artists",
-  "Jewellery on Rent",
-  "Invitation Cards / Designers",
-  "Entertainment",
-];
-
-const birthdayServices = [
-  "Venues",
-  "Decorators",
-  "Caterers",
-  "DJ'S",
-  "Photographers",
-  "Invitation Cards / Designers",
-  "Choreographers",
-  "Gifts",
-  "Entertainment",
-];
-
-const housewarmingServices = [
-  "Decorators",
-  "Caterers",
-  "Makeup Artists",
-  "Photographers",
-  "Mehndi Artists",
-  "Invitation Cards / Designers",
-  "Gifts",
-  "Pandits",
-  "Rangoli Artists",
-  "Entertainment",
-];
-
 const celebrationServices = [
   "Venues",
   "Decorators",
@@ -151,30 +47,87 @@ const corporateServices = [
   "LED Wall & Screen Rentals",
 ];
 
-const conferenceServices = [
-  "Conference Event Planners",
-  "Conference & Meeting Halls",
-  "Hotels & Resorts",
-  "Decorators",
-  "Corporate Caterers",
-  "Photographers",
-  "Videographers",
-  "Anchors & Emcees",
-  "DJs & Music",
-  "Live Bands & Singers",
-];
-
-export const eventVendorCategories = {
+const eventVendorCategories = {
   wedding: weddingServices,
-  reception: receptionServices,
-  engagement: engagementServices,
-  anniversary: anniversaryServices,
-  "sangeet-ceremony": sangeetServices,
-  "naming-ceremony": namingBabyShowerServices,
-  "naming-ceremony-baby-shower": namingBabyShowerServices,
-  "baby-shower": namingBabyShowerServices,
-  birthday: birthdayServices,
-  "housewarming-griha-pravesh": housewarmingServices,
+  reception: weddingServices.filter((service) => service !== "Honeymoon"),
+  engagement: [
+    ...weddingServices.filter(
+      (service) =>
+        service !== "Groom Wear" &&
+        service !== "Bridal Wear" &&
+        service !== "Honeymoon",
+    ),
+  ],
+  anniversary: [
+    "Venues",
+    "Decorators",
+    "Caterers",
+    "Makeup Artists",
+    "Photographers",
+    "Mehndi Artists",
+    "DJ'S",
+    "Gifts",
+    "Invitation Cards / Designers",
+    "Choreographers",
+    "Rangoli Artists",
+    "Entertainment",
+  ],
+  "sangeet-ceremony": [
+    ...weddingServices.filter(
+      (service) =>
+        service !== "Honeymoon" &&
+        service !== "Pandits" &&
+        service !== "Gifts" &&
+        service !== "Rangoli Artists",
+    ),
+  ],
+  "naming-ceremony": [
+    "Venues",
+    "Decorators",
+    "Caterers",
+    "Makeup Artists",
+    "Photographers",
+    "Mehndi Artists",
+    "Rangoli Artists",
+    "Jewellery on Rent",
+    "Invitation Cards / Designers",
+    "Entertainment",
+  ],
+  "baby-shower": [
+    "Venues",
+    "Decorators",
+    "Caterers",
+    "Makeup Artists",
+    "Photographers",
+    "Mehndi Artists",
+    "Rangoli Artists",
+    "Jewellery on Rent",
+    "Invitation Cards / Designers",
+    "Entertainment",
+  ],
+  birthday: [
+    "Venues",
+    "Decorators",
+    "Caterers",
+    "DJ'S",
+    "Photographers",
+    "Invitation Cards / Designers",
+    "Choreographers",
+    "Gifts",
+    "Entertainment",
+  ],
+  "housewarming-griha-pravesh": [
+    "Decorators",
+    "Caterers",
+    "Makeup Artists",
+    "Photographers",
+    "Mehndi Artists",
+    "Invitation Cards / Designers",
+    "Gifts",
+    "Pandits",
+    "Rangoli Artists",
+    "Entertainment",
+  ],
   "bachelor-party": celebrationServices,
   "cocktail-party": celebrationServices,
   "private-parties": celebrationServices,
@@ -194,7 +147,18 @@ export const eventVendorCategories = {
     "DJs & Music",
   ],
   "corporate-events": corporateServices,
-  "conferences-seminars": conferenceServices,
+  "conferences-seminars": [
+    "Conference Event Planners",
+    "Conference & Meeting Halls",
+    "Hotels & Resorts",
+    "Decorators",
+    "Corporate Caterers",
+    "Photographers",
+    "Videographers",
+    "Anchors & Emcees",
+    "DJs & Music",
+    "Live Bands & Singers",
+  ],
   "award-ceremonies": [
     "Corporate Event Planners",
     "Corporate Venues",
@@ -338,6 +302,14 @@ export const eventVendorCategories = {
 };
 
 export function getVendorCategoriesForEvent(eventSlug) {
+  try {
+    const overrides = JSON.parse(
+      localStorage.getItem("harevent_demo_event_category_links") || "{}",
+    );
+    if (Array.isArray(overrides[eventSlug])) return overrides[eventSlug];
+  } catch {
+    /* Use the default mapping when storage is unavailable. */
+  }
   return eventVendorCategories[eventSlug] || celebrationServices;
 }
 
@@ -352,27 +324,41 @@ export function buildVendorDirectoryPath(
   selectedCategories,
   allCategories,
 ) {
-  const selected = new Set(selectedCategories || []);
-  const selectedInDisplayOrder = (allCategories || []).filter((category) =>
+  const selected = new Set(selectedCategories);
+  const selectedInDisplayOrder = allCategories.filter((category) =>
     selected.has(category),
   );
   const categorySlug =
-    selectedInDisplayOrder.length === 0 ||
-    selectedInDisplayOrder.length === (allCategories || []).length
-      ? "all"
-      : selectedInDisplayOrder.map(slugifyVendorCategory).join("+");
+    selectedInDisplayOrder.length === 0
+      ? "none"
+      : selectedInDisplayOrder.length === allCategories.length
+        ? "all"
+        : selectedInDisplayOrder.map(slugifyVendorCategory).join("+");
 
   return `/vendor-categories/${eventSlug || "all"}/${categorySlug}`;
 }
 
 export function parseVendorDirectoryCategories(categorySlug, allCategories) {
-  if (!categorySlug || categorySlug === "all" || categorySlug === "none") {
-    return [...allCategories];
-  }
+  if (!categorySlug || categorySlug === "all") return [...allCategories];
+  if (categorySlug === "none") return [];
 
   const selectedSlugs = new Set(categorySlug.split("+"));
-  const matched = allCategories.filter((category) =>
+  return allCategories.filter((category) =>
     selectedSlugs.has(slugifyVendorCategory(category)),
   );
-  return matched.length > 0 ? matched : [...allCategories];
+}
+
+export function saveEventVendorCategories(eventSlug, categories) {
+  try {
+    const links = JSON.parse(
+      localStorage.getItem("harevent_demo_event_category_links") || "{}",
+    );
+    localStorage.setItem(
+      "harevent_demo_event_category_links",
+      JSON.stringify({ ...links, [eventSlug]: categories }),
+    );
+    return true;
+  } catch {
+    return false;
+  }
 }
