@@ -20,6 +20,7 @@ const subscriptionPlanRoutes = require("./routes/subscriptionPlans");
 const adminSubscriptionRoutes = require("./routes/adminSubscriptions");
 const adminCustomerRoutes = require("./routes/adminCustomers");
 const adminLeadRoutes = require("./routes/adminLeads");
+const adminRoleRoutes = require("./routes/adminRoles");
 
 const app = express();
 
@@ -93,6 +94,7 @@ app.use("/api/admin/customers", adminCustomerRoutes);
 app.use("/api/admin/subscriptions", adminSubscriptionRoutes);
 app.use("/api/subscription-plans", subscriptionPlanRoutes);
 app.use("/api/admin/leads", adminLeadRoutes);
+app.use("/api/admin/roles", adminRoleRoutes);
 
 
 // Handle unknown routes
