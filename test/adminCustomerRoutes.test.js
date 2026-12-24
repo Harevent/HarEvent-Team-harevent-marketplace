@@ -42,7 +42,11 @@ async function closeServer(server) {
   });
 }
 
-function mockAuthentication(t, role = "admin", adminType = "admin") {
+function mockAuthentication(
+  t,
+  role = "admin",
+  adminType = "customer_manager"
+) {
   t.mock.method(firebaseAuth, "verifyIdToken", async () => ({
     uid: "firebase-customer-admin-test",
     phone_number: "+911234567890",
@@ -163,7 +167,7 @@ test("GET /api/admin/customers returns 403 for a vendor", async (t) => {
 });
 
 // 4. Admin can list customers.
-test("GET /api/admin/customers allows an admin to list customers", async (t) => {
+test("GET /api/admin/customers allows customer_manager to list customers", async (t) => {
   mockAuthentication(t);
 
   const customer = {
@@ -240,6 +244,26 @@ test("GET /api/admin/customers allows a super_admin to list customers", async (t
   }
 });
 
+// Normal admins cannot access Customer Management.
+test("GET /api/admin/customers returns 403 for a normal admin", async (t) => {
+  mockAuthentication(t, "admin", "admin");
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+const response = await fetch(`${baseUrl}/api/admin/customers`, {
+  headers: {
+    Authorization: "Bearer valid-test-token",
+  },
+});
+    const body = await response.json();
+
+    assert.equal(response.status, 403);
+    assert.equal(body.success, false);
+  } finally {
+    await closeServer(server);
+  }
+});
 
 // 6. Customer listing supports search and location filters.
 test("GET /api/admin/customers supports search, city, state and status filters", async (t) => {

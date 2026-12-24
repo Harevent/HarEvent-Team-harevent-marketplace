@@ -18,7 +18,7 @@ const adminSchema = new mongoose.Schema(
     adminType: {
       type: String,
       required: true,
-      enum: ["admin", "super_admin"],
+      enum: ["admin", "customer_manager", "super_admin"],
       default: "admin",
     },
     permissions: {

@@ -6,7 +6,9 @@ const {
 } = require("../middleware/firebaseAuth");
 
 const { requireAuth } = require("../middleware/requireAuth");
-const { requireRole } = require("../middleware/requireRole");
+const {
+  requireCustomerManagementAccess,
+} = require("../middleware/requireCustomerManagementAccess");
 
 const {
   getCustomerStats,
@@ -23,7 +25,7 @@ const router = express.Router();
 router.use(
   verifyFirebaseToken,
   requireAuth,
-  requireRole("admin", "super_admin")
+  requireCustomerManagementAccess
 );
 
 // GET /api/admin/customers
