@@ -6,9 +6,7 @@ const Category = require("../models/Category");
 const ALLOWED_FIELDS = [
   "businessName",
   "ownerName",
-  "mobile",
   "whatsapp",
-  "email",
   "addressLine",
   "addressCity",
   "district",
@@ -17,11 +15,6 @@ const ALLOWED_FIELDS = [
   "cities",
   "startingPrice",
   "experienceYears",
-  "description",
-  "website",
-  "instagram",
-  "facebook",
-  "typicalResponseTime",
   "profilePhoto",
 ];
 
@@ -53,7 +46,7 @@ async function submitVendorProfileChange(req, res, next) {
 
     const currentValues = {
       businessName: vendor.businessName || "",
-      ownerName: user?.fullName || "",
+      ownerName: vendor.ownerName || user?.fullName || "",
       category: category?.name || "",
       mobile: vendor.contactPhone || "",
       whatsapp: vendor.whatsapp || "",
@@ -76,6 +69,11 @@ async function submitVendorProfileChange(req, res, next) {
       facebook: vendor.facebook || "",
       typicalResponseTime: vendor.typicalResponseTime || "Within 6 hours",
     };
+
+    console.log("EXPERIENCE DEBUG:", {
+      vendorId: vendor._id,
+      currentExperienceYears: vendor.experienceYears,
+    });
 
     const changes = {};
 
@@ -142,16 +140,14 @@ async function submitVendorProfileChange(req, res, next) {
       }
 
       if (field === "experienceYears") {
-        const years = Number(value);
-
-        if (!Number.isFinite(years) || years < 0) {
+        if (typeof value !== "string" || !value.trim()) {
           return res.status(400).json({
             success: false,
-            message: "Experience years must be a valid non-negative number.",
+            message: "Please enter valid years of experience.",
           });
         }
 
-        changes[field] = years;
+        changes[field] = value.trim();
         continue;
       }
 
@@ -166,6 +162,12 @@ async function submitVendorProfileChange(req, res, next) {
     }
 
     // Remove fields that have not actually changed.
+    console.log("PROFILE CHANGE COMPARISON:", {
+      submittedExperienceYears: req.body?.experienceYears,
+      normalizedExperienceYears: changes.experienceYears,
+      currentExperienceYears: currentValues.experienceYears,
+    });
+
     for (const field of Object.keys(changes)) {
       const current = currentValues[field];
       const proposed = changes[field];

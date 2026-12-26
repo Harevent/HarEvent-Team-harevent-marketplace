@@ -64,6 +64,7 @@ export default function AccountSection() {
     handleToggleService,
     handleUploadMediaPhotos,
     handleUploadMediaVideo,
+    handleDeletePortfolioMedia,
     kycVerified,
     mediaItems,
     packageErrors,
@@ -123,6 +124,7 @@ export default function AccountSection() {
   };
   const isApplicationLocked = isOnboarding && isVerificationSubmitted;
   const [profilePhotoUploading, setProfilePhotoUploading] = useState(false);
+  const isPermanentlyLocked = isApplicationLocked || isVendorApproved;
 
   return (
     <div className="space-y-5">
@@ -417,7 +419,7 @@ export default function AccountSection() {
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
               <label className="block">
                 <span className="text-[13px] font-semibold text-[#415A77]">
-                  Business Name *
+                  Business Name <span className="text-red-500">*</span>
                 </span>
                 <input
                   type="text"
@@ -445,7 +447,7 @@ export default function AccountSection() {
 
               <label className="block">
                 <span className="text-[13px] font-semibold text-[#415A77]">
-                  Owner / Contact Name *
+                  Owner / Contact Name <span className="text-red-500">*</span>
                 </span>
                 <input
                   type="text"
@@ -474,7 +476,7 @@ export default function AccountSection() {
               </label>
               <label className="block">
                 <span className="text-[13px] font-semibold text-[#415A77]">
-                  Years of Experience *
+                  Years of Experience <span className="text-red-500">*</span>
                 </span>
                 <input
                   type="text"
@@ -535,7 +537,7 @@ export default function AccountSection() {
               </label>
               <label className="block">
                 <span className="text-[13px] font-semibold text-[#415A77]">
-                  Starting Price (₹) *
+                  Starting Price (₹) <span className="text-red-500">*</span>
                 </span>
                 <input
                   type="text"
@@ -597,7 +599,9 @@ export default function AccountSection() {
               <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 {/* State */}
                 <label className="block">
-                  <span>State *</span>
+                  <span>
+                    State <span className="text-red-500">*</span>
+                  </span>
                   <div className="relative">
                     <input
                       type="text"
@@ -666,7 +670,9 @@ export default function AccountSection() {
 
                 {/* District */}
                 <label className="block">
-                  <span>District *</span>
+                  <span>
+                    District <span className="text-red-500">*</span>
+                  </span>
                   <div className="relative">
                     <input
                       type="text"
@@ -733,7 +739,7 @@ export default function AccountSection() {
                 {/* City / Town */}
                 <label className="block">
                   <span className="text-[13px] font-semibold text-[#415A77]">
-                    City / Town *
+                    City / Town <span className="text-red-500">*</span>
                   </span>
 
                   <div className="relative">
@@ -821,7 +827,8 @@ export default function AccountSection() {
 
                 <label className="block sm:col-span-2">
                   <span className="text-[13px] font-semibold text-[#415A77]">
-                    Street / Area / Landmark *
+                    Street / Area / Landmark{" "}
+                    <span className="text-red-500">*</span>
                   </span>
                   <input
                     type="text"
@@ -848,7 +855,7 @@ export default function AccountSection() {
 
                 <label className="block">
                   <span className="text-[13px] font-semibold text-[#415A77]">
-                    PIN Code *
+                    PIN Code <span className="text-red-500">*</span>
                   </span>
                   <input
                     type="text"
@@ -935,7 +942,7 @@ export default function AccountSection() {
             {/* About Our Business */}
             <label className="mt-5 block">
               <span className="text-[13px] font-semibold text-[#415A77]">
-                About Our Business *
+                About Our Business <span className="text-red-500">*</span>
               </span>
               <textarea
                 rows={3}
@@ -987,7 +994,7 @@ export default function AccountSection() {
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
               <label className="block">
                 <span className="text-[13px] font-semibold text-[#415A77]">
-                  Contact Email *
+                  Contact Email <span className="text-red-500">*</span>
                 </span>
                 <div
                   className={`vd-input-group mt-1.5 ${
@@ -998,7 +1005,7 @@ export default function AccountSection() {
                   <input
                     type="email"
                     value={account.email}
-                    disabled={isApplicationLocked}
+                    disabled={isPermanentlyLocked}
                     onChange={(e) => {
                       setAccount({ ...account, email: e.target.value });
                       setAccountErrors((err) => ({
@@ -1015,7 +1022,7 @@ export default function AccountSection() {
 
               <label className="block">
                 <span className="text-[13px] font-semibold text-[#415A77]">
-                  Contact Number *
+                  Contact Number <span className="text-red-500">*</span>
                 </span>
                 <div
                   className={`vd-input-group mt-1.5 ${
@@ -1030,7 +1037,7 @@ export default function AccountSection() {
                     maxLength={10}
                     placeholder="10-digit mobile"
                     value={account.mobile}
-                    disabled={isApplicationLocked}
+                    disabled={isPermanentlyLocked}
                     onChange={(e) => {
                       setAccount({
                         ...account,
@@ -1050,7 +1057,7 @@ export default function AccountSection() {
 
               <label className="block">
                 <span className="text-[13px] font-semibold text-[#415A77]">
-                  WhatsApp Number *
+                  WhatsApp Number <span className="text-red-500">*</span>
                 </span>
                 <div
                   className={`vd-input-group mt-1.5 ${
@@ -1227,97 +1234,103 @@ export default function AccountSection() {
                   </div>
 
                   <div className="flex items-center gap-2">
-                    <label
-                      className={`vd-btn-secondary h-9 px-3.5 ${
-                        isApplicationLocked
-                          ? "pointer-events-none opacity-50 cursor-not-allowed"
-                          : "cursor-pointer"
-                      }`}
-                    >
-                      <Upload size={14} />
-                      <span>
-                        {uploadingDocument === doc.documentType
-                          ? "Uploading..."
-                          : doc.fileName
-                            ? "Replace"
-                            : "Upload"}
-                      </span>
-                      <input
-                        type="file"
-                        accept=".pdf,application/pdf"
-                        className="hidden"
-                        disabled={
-                          isApplicationLocked ||
-                          uploadingDocument === doc.documentType
-                        }
-                        onChange={async (e) => {
-                          const file = e.target.files?.[0];
-                          if (!file) return;
-
-                          if (file.type !== "application/pdf") {
-                            hotToast.error("Documents must be PDF files.", {
-                              duration: 5000,
-                            });
-                            e.target.value = "";
-                            return;
+                    {!isVendorApproved && (
+                      <label
+                        className={`vd-btn-secondary h-9 px-3.5 ${
+                          isApplicationLocked
+                            ? "pointer-events-none opacity-50 cursor-not-allowed"
+                            : "cursor-pointer"
+                        }`}
+                      >
+                        <Upload size={14} />
+                        <span>
+                          {uploadingDocument === doc.documentType
+                            ? "Uploading..."
+                            : doc.fileName
+                              ? "Replace"
+                              : "Upload"}
+                        </span>
+                        <input
+                          type="file"
+                          accept=".pdf,application/pdf"
+                          className="hidden"
+                          disabled={
+                            isPermanentlyLocked ||
+                            uploadingDocument === doc.documentType
                           }
+                          onChange={async (e) => {
+                            const file = e.target.files?.[0];
+                            if (!file) return;
 
-                          if (file.size > 10 * 1024 * 1024) {
-                            hotToast.error("File size must not exceed 10 MB.", {
-                              duration: 5000,
-                            });
-                            e.target.value = "";
-                            return;
-                          }
-
-                          try {
-                            setUploadingDocument(doc.documentType);
-
-                            const response = await uploadVendorDocument(
-                              doc.documentType,
-                              file,
-                            );
-
-                            if (!response?.success) {
-                              throw new Error(
-                                response?.message || "Document upload failed.",
-                              );
+                            if (file.type !== "application/pdf") {
+                              hotToast.error("Documents must be PDF files.", {
+                                duration: 5000,
+                              });
+                              e.target.value = "";
+                              return;
                             }
 
-                            setDocuments((prev) =>
-                              prev.map((item) =>
-                                item.id === doc.id
-                                  ? {
-                                      ...item,
-                                      fileName:
-                                        response.data?.originalName ||
-                                        file.name,
-                                      status: "Uploaded",
-                                    }
-                                  : item,
-                              ),
-                            );
+                            if (file.size > 10 * 1024 * 1024) {
+                              hotToast.error(
+                                "File size must not exceed 10 MB.",
+                                {
+                                  duration: 5000,
+                                },
+                              );
+                              e.target.value = "";
+                              return;
+                            }
 
-                            hotToast.success(
-                              "Business document uploaded successfully!",
-                              {
-                                duration: 5000,
-                              },
-                            );
-                          } catch (error) {
-                            hotToast.error(
-                              error?.response?.data?.message ||
-                                error?.data?.message ||
-                                "Document upload failed. Please try again.",
-                              { duration: 5000 },
-                            );
-                          } finally {
-                            setUploadingDocument(null);
-                            e.target.value = "";
-                          }
-                        }}
-                      />
-                    </label>
+                            try {
+                              setUploadingDocument(doc.documentType);
+
+                              const response = await uploadVendorDocument(
+                                doc.documentType,
+                                file,
+                              );
+
+                              if (!response?.success) {
+                                throw new Error(
+                                  response?.message ||
+                                    "Document upload failed.",
+                                );
+                              }
+
+                              setDocuments((prev) =>
+                                prev.map((item) =>
+                                  item.id === doc.id
+                                    ? {
+                                        ...item,
+                                        fileName:
+                                          response.data?.originalName ||
+                                          file.name,
+                                        status: "Uploaded",
+                                      }
+                                    : item,
+                                ),
+                              );
+
+                              hotToast.success(
+                                "Business document uploaded successfully!",
+                                {
+                                  duration: 5000,
+                                },
+                              );
+                            } catch (error) {
+                              hotToast.error(
+                                error?.response?.data?.message ||
+                                  error?.data?.message ||
+                                  "Document upload failed. Please try again.",
+                                { duration: 5000 },
+                              );
+                            } finally {
+                              setUploadingDocument(null);
+                              e.target.value = "";
+                            }
+                          }}
+                        />
+                      </label>
+                    )}
 
                     {doc.fileName && (
                       <button
@@ -1354,7 +1367,7 @@ export default function AccountSection() {
                       </button>
                     )}
 
-                    {doc.fileName && (
+                    {doc.fileName && !isVendorApproved && (
                       <button
                         type="button"
                         onClick={() => handleDeleteDocument(doc)}
@@ -1510,7 +1523,7 @@ export default function AccountSection() {
 
             <label className="block">
               <span className="text-[13px] font-semibold text-[#415A77]">
-                Package Name *
+                Package Name <span className="text-red-500">*</span>
               </span>
               <input
                 type="text"
@@ -1535,7 +1548,7 @@ export default function AccountSection() {
 
             <label className="block">
               <span className="text-[13px] font-semibold text-[#415A77]">
-                Price (₹ INR) *
+                Price (₹ INR) <span className="text-red-500">*</span>
               </span>
               <div
                 className={`vd-input-group mt-1.5 ${
@@ -1571,7 +1584,8 @@ export default function AccountSection() {
 
             <label className="block">
               <span className="text-[13px] font-semibold text-[#415A77]">
-                Package Inclusions (one item per line or comma separated) *
+                Package Inclusions (one item per line or comma separated){" "}
+                <span className="text-red-500">*</span>
               </span>
               <textarea
                 rows={5}
@@ -1805,11 +1819,7 @@ export default function AccountSection() {
                   <button
                     type="button"
                     disabled={isApplicationLocked}
-                    onClick={() =>
-                      setMediaItems((prev) =>
-                        prev.filter((m) => m.id !== item.id),
-                      )
-                    }
+                    onClick={() => handleDeletePortfolioMedia(item.id)}
                     className="absolute right-2 top-2 rounded-md bg-white/95 p-1.5 text-[#0D1B2A] shadow-xs transition hover:text-red-600
                     disabled:cursor-not-allowed disabled:opacity-50"
                     aria-label={`Remove ${item.title}`}

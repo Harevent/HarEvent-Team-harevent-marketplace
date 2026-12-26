@@ -40,6 +40,7 @@ import SettingsSection from "../components/vendor-dashboard/SettingsSection.jsx"
 import {
   getVendorDashboard,
   submitVendorProfileChange,
+  updateVendorPublicDetails,
   getVendorProfileChangeStatus,
   uploadVendorProfilePhoto,
   deleteVendorProfilePhoto,
@@ -74,6 +75,7 @@ import {
   getMyVendorCalendarAvailability,
   createMyVendorBlockedDate,
   deleteMyVendorBlockedDate,
+  updateVendorResponseTime,
 } from "../services/api";
 import {
   getAllIndianStates,
@@ -280,6 +282,7 @@ export default function VendorDashboard() {
   // Account Manage — Details, Photo, Structured Address, Contact Channels & Documents
 
   const [account, setAccount] = useState(INITIAL_ACCOUNT);
+  const [originalVendorProfile, setOriginalVendorProfile] = useState(null);
 
   // Profile loading states
   const [profileLoading, setProfileLoading] = useState(true);
@@ -305,6 +308,12 @@ export default function VendorDashboard() {
         setProfileError("");
 
         const response = await getVendorDashboard();
+        console.log("DASHBOARD RESPONSE TIME CHECK:", {
+          vendorId: response.data.vendor?._id,
+          vendorValue: response.data.vendor?.typicalResponseTime,
+          profileValue: response.data.profile?.typicalResponseTime,
+          onboardingValue: response.data.onboarding?.typicalResponseTime,
+        });
 
         if (!response?.success || !response?.data?.profile) {
           throw new Error(
@@ -313,6 +322,30 @@ export default function VendorDashboard() {
         }
 
         const profile = response.data.profile;
+        const onboarding = response.data.onboarding;
+        if (response.data.vendor?.approvalStatus === "approved") {
+          setOriginalVendorProfile({
+            businessName: profile.businessName || "",
+            ownerName: profile.ownerName || "",
+            whatsapp: profile.whatsapp || "",
+            addressLine: profile.addressLine || "",
+            addressCity: profile.addressCity || profile.city || "",
+            cityCode: profile.cityCode || "",
+            district: profile.district || "",
+            districtCode: profile.districtCode || "",
+            state: profile.state || "",
+            pincode: profile.pincode || "",
+            cities: Array.isArray(profile.serviceCities)
+              ? profile.serviceCities
+              : [],
+            startingPrice: Number(profile.startingPrice || 0),
+            experienceYears: profile.experienceYears || "",
+            typicalResponseTime:
+              response.data.vendor?.typicalResponseTime ||
+              onboarding?.typicalResponseTime ||
+              "Within 6 hours",
+          });
+        }
 
         const backendDocuments =
           profile.documents ||
@@ -340,7 +373,6 @@ export default function VendorDashboard() {
           );
         }
         // Determine if the vendor is in onboarding mode (no vendor profile yet)
-        const onboarding = response.data.onboarding;
 
         const onboardingMode = !response.data.vendor && Boolean(onboarding);
 
@@ -349,6 +381,7 @@ export default function VendorDashboard() {
           response.data.vendor?.approvalStatus === "approved" &&
             response.data.vendor?.isActive === true,
         );
+        let loadedProfileChangeStatus = null;
         // Load pending profile-change review status for approved vendors.
         if (
           response.data.vendor?.approvalStatus === "approved" &&
@@ -358,9 +391,11 @@ export default function VendorDashboard() {
             const statusResponse = await getVendorProfileChangeStatus();
 
             if (isMounted) {
-              setProfileChangeStatus(
-                statusResponse?.success ? statusResponse.data : null,
-              );
+              loadedProfileChangeStatus = statusResponse?.success
+                ? statusResponse.data
+                : null;
+
+              setProfileChangeStatus(loadedProfileChangeStatus);
             }
           } catch (error) {
             console.error("Failed to load profile change status:", error);
@@ -419,10 +454,19 @@ export default function VendorDashboard() {
             onboarding?.status ||
             "pending",
 
-          profilePhoto: profile.profilePhoto || "",
+          hasPendingProfileChanges:
+            loadedProfileChangeStatus?.status === "pending",
+
+          profilePhoto:
+            typeof profile.profilePhoto === "string"
+              ? profile.profilePhoto
+              : profile.profilePhoto?.secureUrl || "",
 
           typicalResponseTime:
-            onboarding?.typicalResponseTime || "Within 6 hours",
+            response.data.vendor?.typicalResponseTime ||
+            profile.typicalResponseTime ||
+            onboarding?.typicalResponseTime ||
+            "Within 6 hours",
           // Fields not yet supplied by the backend
           startingPrice: profile.startingPrice ?? "",
           experienceYears: profile.experienceYears ?? "",
@@ -1386,6 +1430,167 @@ export default function VendorDashboard() {
 
   // Validate ALL Account Details fields and submit changes for admin approval
   async function handleSaveAccountDetails() {
+    // Approved vendors can directly update public business details.
+    // These changes do not require admin approval.
+
+    if (isVendorApproved) {
+      const nextErrors = {
+        businessName: validateBusinessName(account.businessName),
+        ownerName: validateName(account.ownerName, "Owner name"),
+        startingPrice:
+          !String(account.startingPrice).trim() ||
+          Number(account.startingPrice) <= 0
+            ? "Enter a valid starting price"
+            : "",
+        experienceYears: validateRequired(
+          account.experienceYears,
+          "Years of Experience",
+        ),
+        addressLine: validateRequired(account.addressLine, "Street / Locality"),
+        addressCity: validateRequired(account.addressCity, "City / Town"),
+        district: validateRequired(account.district, "District"),
+        state: validateRequired(account.state, "State"),
+        pincode: validatePinCode(account.pincode),
+        description:
+          account.description.trim().length < 20
+            ? "About Our Business must be at least 20 characters"
+            : "",
+        whatsapp: validatePhone(account.whatsapp),
+        website: validateUrl(account.website, "Website"),
+        instagram: validateUrl(account.instagram, "Instagram"),
+        facebook: validateUrl(account.facebook, "Facebook"),
+      };
+
+      setAccountErrors(nextErrors);
+
+      if (hasErrors(nextErrors)) {
+        hotToast.error("Please fix the highlighted fields.");
+        return;
+      }
+      console.log("ACCOUNT PROFILE PHOTO:", account.profilePhoto);
+      console.log("PROFILE PHOTO TYPE:", typeof account.profilePhoto);
+      try {
+        // 1. Submit approval-required fields for admin review.
+        const currentProfileValues = {
+          businessName: account.businessName,
+          ownerName: account.ownerName,
+          whatsapp: account.whatsapp,
+          addressLine: account.addressLine,
+          addressCity: account.addressCity,
+          district: account.district,
+          state: account.state,
+          pincode: account.pincode,
+          cities: account.cities,
+          startingPrice: Number(account.startingPrice),
+          experienceYears: account.experienceYears,
+        };
+
+        const changedProfileFields = {};
+
+        for (const [field, value] of Object.entries(currentProfileValues)) {
+          const originalValue = originalVendorProfile?.[field];
+
+          const hasChanged =
+            field === "cities"
+              ? JSON.stringify([...value].sort()) !==
+                JSON.stringify([...(originalValue || [])].sort())
+              : String(value ?? "").trim() !==
+                String(originalValue ?? "").trim();
+
+          if (hasChanged) {
+            changedProfileFields[field] = value;
+          }
+        }
+
+        let profileChangeResponse = null;
+
+        if (Object.keys(changedProfileFields).length > 0) {
+          profileChangeResponse =
+            await submitVendorProfileChange(changedProfileFields);
+
+          if (!profileChangeResponse?.success) {
+            throw new Error(
+              profileChangeResponse?.message ||
+                "Unable to submit profile changes for approval.",
+            );
+          }
+
+          setProfileChangeStatus(
+            profileChangeResponse.data || {
+              status: "pending",
+              changes: changedProfileFields,
+            },
+          );
+        }
+        // Update Typical Response Time directly without admin approval.
+        const responseTimeChanged =
+          String(account.typicalResponseTime || "").trim() !==
+          String(originalVendorProfile?.typicalResponseTime || "").trim();
+        console.log("RESPONSE TIME DEBUG:", {
+          selected: account.typicalResponseTime,
+          original: originalVendorProfile?.typicalResponseTime,
+          changed: responseTimeChanged,
+        });
+        if (responseTimeChanged) {
+          console.log(
+            "CALLING RESPONSE TIME API:",
+            account.typicalResponseTime,
+          );
+
+          const responseTimeResult = await updateVendorResponseTime(
+            account.typicalResponseTime,
+          );
+
+          console.log("RESPONSE TIME API RESULT:", responseTimeResult);
+
+          if (!responseTimeResult?.success) {
+            throw new Error(
+              responseTimeResult?.message ||
+                "Unable to update Typical Response Time.",
+            );
+          }
+
+          setOriginalVendorProfile((prev) => ({
+            ...prev,
+            typicalResponseTime: account.typicalResponseTime,
+          }));
+        }
+
+        // 2. Update directly editable public details.
+        const publicDetailsResponse = await updateVendorPublicDetails({
+          description: account.description.trim(),
+          website: account.website.trim(),
+          instagram: account.instagram.trim(),
+          facebook: account.facebook.trim(),
+        });
+
+        if (!publicDetailsResponse?.success) {
+          throw new Error(
+            publicDetailsResponse?.message ||
+              "Profile changes submitted, but public details could not be updated.",
+          );
+        }
+
+        setAccount((prev) => ({
+          ...prev,
+          ...publicDetailsResponse.data,
+        }));
+
+        hotToast.success(
+          "Profile changes submitted for admin approval. Public details updated successfully.",
+        );
+      } catch (error) {
+        hotToast.error(
+          error?.response?.data?.message ||
+            error?.data?.message ||
+            error.message ||
+            "Unable to save business details.",
+        );
+      }
+
+      return;
+    }
+
     const nextErrors = {
       businessName: validateBusinessName(account.businessName),
       ownerName: validateName(account.ownerName, "Owner name"),
@@ -1446,7 +1651,7 @@ export default function VendorDashboard() {
         startingPrice: Number(account.startingPrice),
         experienceYears: account.experienceYears,
         description: account.description,
-        profilePhoto: profile.profilePhoto?.secureUrl || "",
+        profilePhoto: account.profilePhoto || "",
         website: account.website,
         instagram: account.instagram,
         facebook: account.facebook,
@@ -1463,7 +1668,21 @@ export default function VendorDashboard() {
             "Your business details have been saved successfully.",
         );
       } else {
-        const response = await submitVendorProfileChange(draftData);
+        const { typicalResponseTime, ...profileChangeData } = draftData;
+        console.log("PROFILE CHANGE DATA:", profileChangeData);
+        // Save Typical Response Time directly without admin approval.
+        const responseTimeResult =
+          await updateVendorResponseTime(typicalResponseTime);
+
+        if (!responseTimeResult?.success) {
+          throw new Error(
+            responseTimeResult?.message ||
+              "Unable to update Typical Response Time.",
+          );
+        }
+
+        // Submit all remaining profile changes for admin approval.
+        const response = await submitVendorProfileChange(profileChangeData);
 
         if (!response?.success) {
           throw new Error(
@@ -1474,7 +1693,7 @@ export default function VendorDashboard() {
         setProfileChangeStatus(
           response.data || {
             status: "pending",
-            changes: draftData,
+            changes: profileChangeData,
           },
         );
 
@@ -1484,8 +1703,7 @@ export default function VendorDashboard() {
         }));
 
         hotToast.success(
-          response?.message ||
-            "Your profile change request has been submitted for admin approval.",
+          "Typical Response Time updated. Other profile changes submitted for admin approval.",
         );
       }
     } catch (error) {
@@ -2179,15 +2397,28 @@ export default function VendorDashboard() {
         throw new Error(response?.message || "Unable to delete media.");
       }
 
-      await loadPortfolioMedia();
+      const requiresApproval = response.message
+        ?.toLowerCase()
+        .includes("submitted for admin approval");
 
-      hotToast.success("Portfolio media deleted successfully.");
+      if (requiresApproval) {
+        await loadPortfolioMedia();
+        hotToast.success(
+          response.message || "Portfolio removal submitted for admin approval.",
+        );
+      } else {
+        await loadPortfolioMedia();
+        hotToast.success(
+          response.message || "Portfolio media deleted successfully.",
+        );
+      }
     } catch (error) {
       console.error("Failed to delete portfolio media:", error);
 
       hotToast.error(
         error?.response?.data?.message ||
           error?.data?.message ||
+          error?.message ||
           "Unable to delete portfolio media. Please try again.",
       );
     }
@@ -2228,22 +2459,31 @@ export default function VendorDashboard() {
 
       const uploadedBrochure = response.data.brochure;
 
-      setBrochures((prev) => [
-        ...prev,
-        {
-          id: uploadedBrochure._id,
-          title: uploadedBrochure.title,
-          fileName: uploadedBrochure.originalName,
-          size: `${(uploadedBrochure.size / (1024 * 1024)).toFixed(1)} MB`,
-          fileUrl: uploadedBrochure.secureUrl,
-        },
-      ]);
+      const requiresApproval = response.message
+        ?.toLowerCase()
+        .includes("submitted for admin approval");
+
+      // Only add immediately when the backend confirms an immediate upload.
+      if (!requiresApproval) {
+        setBrochures((prev) => [
+          ...prev,
+          {
+            id: uploadedBrochure._id,
+            title: uploadedBrochure.title,
+            fileName: uploadedBrochure.originalName,
+            size: `${(uploadedBrochure.size / (1024 * 1024)).toFixed(1)} MB`,
+            fileUrl: uploadedBrochure.secureUrl,
+          },
+        ]);
+      } else {
+        await loadMyBrochures();
+      }
 
       setBrochureFile(null);
       setBrochureTitle("");
       event.target.value = "";
 
-      hotToast.success("PDF brochure uploaded successfully.");
+      hotToast.success(response.message || "Brochure uploaded successfully.");
     } catch (error) {
       console.error("Brochure upload failed:", error);
 
@@ -2263,17 +2503,27 @@ export default function VendorDashboard() {
         throw new Error(response?.message || "Unable to delete brochure.");
       }
 
-      setBrochures((prev) =>
-        prev.filter((brochure) => brochure.id !== brochureId),
-      );
+      const requiresApproval = response.message
+        ?.toLowerCase()
+        .includes("submitted for admin approval");
 
-      hotToast.success("Brochure deleted successfully.");
+      // Keep the brochure visible until admin approves its removal.
+      if (requiresApproval) {
+        await loadMyBrochures();
+      } else {
+        setBrochures((prev) =>
+          prev.filter((brochure) => brochure.id !== brochureId),
+        );
+      }
+
+      hotToast.success(response.message || "Brochure deleted successfully.");
     } catch (error) {
       console.error("Failed to delete brochure:", error);
 
       hotToast.error(
         error?.response?.data?.message ||
           error?.data?.message ||
+          error?.message ||
           "Unable to delete brochure. Please try again.",
       );
     }
@@ -3039,20 +3289,24 @@ export default function VendorDashboard() {
               {account.vendorId && (
                 <span
                   className={`mt-2.5 inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold tracking-wide ${
-                    account.approvalStatus === "approved"
-                      ? "bg-green-500/15 text-green-400"
-                      : account.approvalStatus === "rejected"
-                        ? "bg-red-500/15 text-red-400"
-                        : "vd-badge-pending"
+                    account.hasPendingProfileChanges
+                      ? "vd-badge-pending"
+                      : account.approvalStatus === "approved"
+                        ? "bg-green-500/15 text-green-400"
+                        : account.approvalStatus === "rejected"
+                          ? "bg-red-500/15 text-red-400"
+                          : "vd-badge-pending"
                   }`}
                 >
                   <ShieldCheck size={11} />
 
-                  {account.approvalStatus === "approved"
-                    ? "Approved"
-                    : account.approvalStatus === "rejected"
-                      ? "Rejected"
-                      : "Under Review"}
+                  {account.hasPendingProfileChanges
+                    ? "Under Review"
+                    : account.approvalStatus === "approved"
+                      ? "Approved"
+                      : account.approvalStatus === "rejected"
+                        ? "Rejected"
+                        : "Under Review"}
                 </span>
               )}
             </div>

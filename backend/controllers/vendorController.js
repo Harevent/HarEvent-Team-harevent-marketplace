@@ -352,6 +352,29 @@ async function getMyVendorProfile(req, res, next) {
 // PUT: Update the authenticated vendor's existing profile.
 async function updateMyVendorProfile(req, res, next) {
   try {
+    // Find the authenticated vendor.
+    const vendor = await Vendor.findOne({
+      userId: req.user.userId,
+      deletedAt: null,
+    });
+
+    if (!vendor) {
+      return res.status(404).json({
+        success: false,
+        message: "Vendor profile not found.",
+      });
+    }
+
+    // Approved vendors cannot use the onboarding profile update API.
+    // Their restricted profile changes must go through admin approval.
+    if (vendor.approvalStatus === "approved" || vendor.isActive === true) {
+      return res.status(403).json({
+        success: false,
+        message:
+          "Your profile is locked after approval. Submit a profile change request for restricted fields.",
+      });
+    }
+
     const onboarding = await VendorOnboarding.findOne({
       userId: req.user.userId,
     }).select("status");
@@ -375,19 +398,6 @@ async function updateMyVendorProfile(req, res, next) {
     }
 
     const updates = validation.data;
-
-    // 2. Find the profile belonging to the authenticated vendor.
-    const vendor = await Vendor.findOne({
-      userId: req.user.userId,
-      deletedAt: null,
-    });
-
-    if (!vendor) {
-      return res.status(404).json({
-        success: false,
-        message: "Vendor profile not found.",
-      });
-    }
 
     // 3. Build the final profile values.
     // Unchanged fields retain their existing values.
@@ -579,8 +589,139 @@ async function updateMyVendorProfile(req, res, next) {
   }
 }
 
+async function updateVendorPublicDetails(req, res, next) {
+  try {
+    const userId = req.user.userId;
+    const body = req.body || {};
+
+    const vendor = await Vendor.findOne({
+      userId,
+      deletedAt: null,
+      approvalStatus: "approved",
+      isActive: true,
+    });
+
+    if (!vendor) {
+      return res.status(403).json({
+        success: false,
+        message: "Only active, approved vendors can update public details.",
+      });
+    }
+
+    const allowedFields = ["description", "website", "instagram", "facebook"];
+
+    const updates = {};
+
+    for (const field of allowedFields) {
+      if (!Object.prototype.hasOwnProperty.call(body, field)) {
+        continue;
+      }
+
+      if (typeof body[field] !== "string") {
+        return res.status(400).json({
+          success: false,
+          message: `${field} must be a string.`,
+        });
+      }
+
+      updates[field] = body[field].trim();
+    }
+
+    if (!Object.keys(updates).length) {
+      return res.status(400).json({
+        success: false,
+        message: "No public profile details provided.",
+      });
+    }
+
+    for (const [field, value] of Object.entries(updates)) {
+      vendor.set(field, value);
+    }
+
+    await vendor.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Public vendor details updated successfully.",
+      data: {
+        description: vendor.description,
+        website: vendor.website,
+        instagram: vendor.instagram,
+        facebook: vendor.facebook,
+      },
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+// Update Typical Response Time directly without admin approval.
+async function updateVendorResponseTime(req, res, next) {
+  try {
+    const { typicalResponseTime } = req.body;
+
+    const allowedValues = [
+      "Within 1 hour",
+      "Within 3 hours",
+      "Within 6 hours",
+      "Within 12 hours",
+      "Within 24 hours",
+      "Within 48 hours",
+    ];
+
+    if (!allowedValues.includes(typicalResponseTime)) {
+      return res.status(400).json({
+        success: false,
+        message: "Please select a valid response time.",
+      });
+    }
+
+    const vendor = await Vendor.findOne({
+      userId: req.user.userId,
+      deletedAt: null,
+      approvalStatus: "approved",
+      isActive: true,
+    });
+
+    console.log("RESPONSE TIME UPDATE RECORD:", {
+      userId: req.user.userId,
+      vendorId: vendor?._id?.toString(),
+      responseTimeBefore: vendor?.typicalResponseTime,
+    });
+
+    if (!vendor) {
+      return res.status(403).json({
+        success: false,
+        message: "Only active approved vendors can update response time.",
+      });
+    }
+
+    vendor.typicalResponseTime = typicalResponseTime;
+    await vendor.save();
+    const savedVendor = await Vendor.findById(vendor._id)
+      .select("typicalResponseTime")
+      .lean();
+
+    console.log("RESPONSE TIME DATABASE VERIFICATION:", savedVendor);
+    console.log("RESPONSE TIME SAVED:", {
+      vendorId: vendor._id.toString(),
+      responseTimeAfter: vendor.typicalResponseTime,
+    });
+    return res.status(200).json({
+      success: true,
+      message: "Typical Response Time updated successfully.",
+      data: {
+        typicalResponseTime: vendor.typicalResponseTime,
+      },
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
 module.exports = {
   registerVendor,
   getMyVendorProfile,
   updateMyVendorProfile,
+  updateVendorResponseTime,
+  updateVendorPublicDetails,
 };

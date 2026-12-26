@@ -54,6 +54,11 @@ const locationSchema = new mongoose.Schema(
       required: true,
       trim: true,
     },
+    cityCode: {
+      type: String,
+      trim: true,
+      default: "",
+    },
     state: {
       type: String,
       trim: true,
@@ -229,6 +234,11 @@ const vendorSchema = new mongoose.Schema(
       default: "",
     },
     district: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    districtCode: {
       type: String,
       trim: true,
       default: "",

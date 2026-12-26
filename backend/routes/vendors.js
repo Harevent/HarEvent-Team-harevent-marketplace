@@ -11,6 +11,8 @@ const {
   registerVendor,
   getMyVendorProfile,
   updateMyVendorProfile,
+  updateVendorPublicDetails,
+  updateVendorResponseTime,
 } = require("../controllers/vendorController");
 const {
   getVendorDashboard,
@@ -96,6 +98,22 @@ router.put(
   requireAuth,
   requireRole("vendor"),
   updateMyVendorProfile,
+);
+
+router.patch(
+  "/me/response-time",
+  verifyFirebaseToken,
+  requireAuth,
+  requireRole("vendor"),
+  updateVendorResponseTime,
+);
+// VENDOR: Update public business details without admin approval.
+router.put(
+  "/me/public-details",
+  verifyFirebaseToken,
+  requireAuth,
+  requireRole("vendor"),
+  updateVendorPublicDetails,
 );
 // VENDOR: Upload or replace business profile photo.
 router.post(

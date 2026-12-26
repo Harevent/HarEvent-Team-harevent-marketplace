@@ -578,6 +578,26 @@ export const submitVendorProfileChange = async (changes) => {
   });
 };
 
+export const updateVendorResponseTime = async (typicalResponseTime) => {
+  return apiRequest("/vendors/me/response-time", {
+    method: "PATCH",
+    body: JSON.stringify({ typicalResponseTime }),
+  });
+};
+
+/**
+ * Update approved vendor's public business details directly.
+ * No admin approval required.
+ *
+ * PUT /api/vendors/me/public-details
+ */
+export const updateVendorPublicDetails = async (details) => {
+  return apiRequest("/vendors/me/public-details", {
+    method: "PUT",
+    body: JSON.stringify(details),
+  });
+};
+
 /**
  * Get the vendor's pending profile change request.
  *

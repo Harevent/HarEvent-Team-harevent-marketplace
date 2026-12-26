@@ -62,7 +62,9 @@ async function getVendorDashboard(req, res, next) {
       .lean();
     const profile = {
       vendorId: user.vendorId || "",
-      businessName: onboarding.businessName || "",
+      businessName: vendor
+        ? vendor.businessName || onboarding.businessName || ""
+        : onboarding.businessName || "",
       ownerName: user.fullName || "",
       category: onboarding.serviceCategory || "",
       subcategories: selectedSubcategories.map((item) => item.name),
@@ -70,45 +72,53 @@ async function getVendorDashboard(req, res, next) {
       contactNumber: user.phoneNumber || "",
       contactEmail: user.email || "",
 
-      city: onboarding.city || "",
-      serviceCities:
-        onboarding.serviceCities?.length > 0
+      city: vendor?.location?.city || onboarding.city || "",
+      serviceCities: vendor
+        ? vendor.serviceAreas || []
+        : onboarding.serviceCities?.length > 0
           ? onboarding.serviceCities
           : onboarding.city
             ? [onboarding.city]
             : [],
-      cityCode: onboarding.cityCode || "",
+      cityCode: vendor?.location?.cityCode || onboarding.cityCode || "",
+      districtCode: vendor?.districtCode || onboarding.districtCode || "",
 
-      district: onboarding.district || "",
-      districtCode: onboarding.districtCode || "",
+      district: vendor?.district || onboarding.district || "",
 
-      state: onboarding.state || "",
+      state: vendor?.location?.state || onboarding.state || "",
       stateCode: onboarding.stateCode || "",
 
       onboardingStatus: onboarding.status || "pending",
       approvalStatus: vendor?.approvalStatus || "pending",
 
       // Profile completion fields
-      description: onboarding.description || "",
-      experienceYears: onboarding.experienceYears || "",
-      startingPrice: onboarding.startingPrice ?? "",
+      description: vendor
+        ? vendor.description || ""
+        : onboarding.description || "",
+      experienceYears: vendor
+        ? vendor.experienceYears || ""
+        : onboarding.experienceYears || "",
+      startingPrice: vendor
+        ? (vendor.startingPrice ?? "")
+        : (onboarding.startingPrice ?? ""),
+      typicalResponseTime: vendor
+        ? vendor.typicalResponseTime || "Within 6 hours"
+        : onboarding.typicalResponseTime || "Within 6 hours",
 
-      addressLine: onboarding.addressLine || "",
-      addressCity: onboarding.city || "",
-      pincode: onboarding.pincode || "",
+      addressLine: vendor?.location?.address || onboarding.addressLine || "",
+      addressCity: vendor?.location?.city || onboarding.city || "",
+      pincode: vendor?.pincode || onboarding.pincode || "",
 
       mobile: onboarding.contactPhone || user.phoneNumber || "",
       email: onboarding.contactEmail || user.email || "",
-      whatsapp: onboarding.whatsapp || "",
+      whatsapp: vendor ? vendor.whatsapp || "" : onboarding.whatsapp || "",
 
-      website: onboarding.website || "",
-      instagram: onboarding.instagram || "",
-      facebook: onboarding.facebook || "",
-
-      profilePhoto:
-        vendor?.profilePhoto?.secureUrl ||
-        onboarding.profilePhoto?.secureUrl ||
-        "",
+      website: vendor ? vendor.website || "" : onboarding.website || "",
+      instagram: vendor ? vendor.instagram || "" : onboarding.instagram || "",
+      facebook: vendor ? vendor.facebook || "" : onboarding.facebook || "",
+      profilePhoto: vendor
+        ? vendor.profilePhoto?.secureUrl || ""
+        : onboarding.profilePhoto?.secureUrl || "",
 
       portfolioMedia: vendor?.portfolioMedia || onboarding.portfolioMedia || [],
 

@@ -21,7 +21,9 @@ async function getProfileChangeRequests(req, res, next) {
     const vendors = await Vendor.find({
       userId: { $in: userIds },
     })
-      .select("userId publicVendorId businessName")
+      .select(
+        "userId publicVendorId businessName ownerName startingPrice experienceYears location district pincode serviceAreas whatsapp brochures portfolioMedia profilePhoto",
+      )
       .lean();
 
     const vendorMap = new Map(
@@ -42,7 +44,24 @@ async function getProfileChangeRequests(req, res, next) {
             vendor.businessName ||
             request.changes?.businessName ||
             "Unnamed business",
-          owner: user.fullName || request.changes?.ownerName || "—",
+          currentBrochures: vendor.brochures || [],
+          currentPortfolioMedia: vendor.portfolioMedia || [],
+          currentProfilePhoto: vendor.profilePhoto || null,
+          owner: vendor.ownerName || user.fullName || "—",
+          currentBusinessName: vendor.businessName || "",
+          currentOwnerName: vendor.ownerName || user.fullName || "",
+          currentStartingPrice: vendor.startingPrice ?? null,
+          currentExperienceYears:
+            vendor.experienceYears != null
+              ? String(vendor.experienceYears).trim()
+              : "",
+          currentAddressLine: vendor.location?.address || "",
+          currentAddressCity: vendor.location?.city || "",
+          currentDistrict: vendor.district || "",
+          currentState: vendor.location?.state || "",
+          currentPincode: vendor.pincode || "",
+          currentWhatsapp: vendor.whatsapp || "",
+          currentCities: vendor.serviceAreas || [],
           status: request.status,
           changes: request.changes || {},
           submittedAt: request.createdAt,
@@ -134,7 +153,15 @@ async function reviewProfileChange(req, res, next) {
         vendor.description = changes.description;
 
       const oldProfilePhotoPublicId = vendor.profilePhoto?.publicId;
+      // Keep existing media IDs for Cloudinary cleanup after approval.
+      const oldPortfolioMedia = (vendor.portfolioMedia || []).map((media) => ({
+        publicId: media.publicId,
+        resourceType: media.resourceType,
+      }));
 
+      const oldBrochures = (vendor.brochures || []).map((brochure) => ({
+        publicId: brochure.publicId,
+      }));
       if (changes.profilePhoto !== undefined) {
         const proposedPhoto = changes.profilePhoto;
 
@@ -150,6 +177,14 @@ async function reviewProfileChange(req, res, next) {
             secureUrl: proposedPhoto.secureUrl,
           };
         }
+      }
+      // Apply portfolio media only after admin approval.
+      if (changes.portfolioMedia !== undefined) {
+        vendor.portfolioMedia = changes.portfolioMedia;
+      }
+      // Apply brochures only after admin approval.
+      if (changes.brochures !== undefined) {
+        vendor.brochures = changes.brochures;
       }
 
       if (changes.mobile !== undefined) vendor.contactPhone = changes.mobile;
@@ -182,6 +217,14 @@ async function reviewProfileChange(req, res, next) {
         vendor.location = vendor.location || {};
         vendor.location.city = changes.addressCity;
       }
+      if (changes.cityCode !== undefined) {
+        vendor.location = vendor.location || {};
+        vendor.location.cityCode = changes.cityCode;
+      }
+
+      if (changes.districtCode !== undefined) {
+        vendor.districtCode = changes.districtCode;
+      }
 
       if (changes.state !== undefined) {
         vendor.location = vendor.location || {};
@@ -195,6 +238,54 @@ async function reviewProfileChange(req, res, next) {
       if (changes.cities !== undefined) vendor.serviceAreas = changes.cities;
 
       await vendor.save();
+
+      // Clean up portfolio files removed or replaced after admin approval.
+      if (changes.portfolioMedia !== undefined) {
+        const newPortfolioPublicIds = new Set(
+          (vendor.portfolioMedia || []).map((media) => media.publicId),
+        );
+
+        for (const oldMedia of oldPortfolioMedia) {
+          if (
+            oldMedia.publicId &&
+            !newPortfolioPublicIds.has(oldMedia.publicId)
+          ) {
+            await cloudinary.uploader
+              .destroy(oldMedia.publicId, {
+                resource_type: oldMedia.resourceType || "image",
+              })
+              .catch((error) => {
+                console.error(
+                  "Old portfolio media cleanup failed:",
+                  error.message,
+                );
+              });
+          }
+        }
+      }
+
+      // Clean up brochure PDFs removed after admin approval.
+      if (changes.brochures !== undefined) {
+        const newBrochurePublicIds = new Set(
+          (vendor.brochures || []).map((brochure) => brochure.publicId),
+        );
+
+        for (const oldBrochure of oldBrochures) {
+          if (
+            oldBrochure.publicId &&
+            !newBrochurePublicIds.has(oldBrochure.publicId)
+          ) {
+            await cloudinary.uploader
+              .destroy(oldBrochure.publicId, {
+                resource_type: "raw",
+              })
+              .catch((error) => {
+                console.error("Old brochure cleanup failed:", error.message);
+              });
+          }
+        }
+      }
+
       if (changes.ownerName !== undefined) {
         await User.updateOne(
           { _id: request.userId },
@@ -216,6 +307,56 @@ async function reviewProfileChange(req, res, next) {
       request.status = "approved";
       request.reviewNote = "Approved by admin.";
     } else if (action === "reject") {
+      // Clean up newly uploaded files that are rejected.
+      const vendor = await Vendor.findOne({
+        userId: request.userId,
+        deletedAt: null,
+      });
+
+      const changes = request.changes?.toObject
+        ? request.changes.toObject()
+        : request.changes || {};
+
+      if (vendor) {
+        const livePortfolioIds = new Set(
+          (vendor.portfolioMedia || []).map((media) => media.publicId),
+        );
+
+        const liveBrochureIds = new Set(
+          (vendor.brochures || []).map((brochure) => brochure.publicId),
+        );
+
+        for (const media of changes.portfolioMedia || []) {
+          if (media.publicId && !livePortfolioIds.has(media.publicId)) {
+            await cloudinary.uploader
+              .destroy(media.publicId, {
+                resource_type: media.resourceType || "image",
+              })
+              .catch((error) => {
+                console.error(
+                  "Rejected portfolio cleanup failed:",
+                  error.message,
+                );
+              });
+          }
+        }
+
+        for (const brochure of changes.brochures || []) {
+          if (brochure.publicId && !liveBrochureIds.has(brochure.publicId)) {
+            await cloudinary.uploader
+              .destroy(brochure.publicId, {
+                resource_type: "raw",
+              })
+              .catch((error) => {
+                console.error(
+                  "Rejected brochure cleanup failed:",
+                  error.message,
+                );
+              });
+          }
+        }
+      }
+
       request.status = "rejected";
       request.rejectionReason = String(reason).trim();
     } else {

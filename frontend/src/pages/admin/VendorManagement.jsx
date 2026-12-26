@@ -2355,23 +2355,382 @@ export default function VendorManagement({
                         <td>
                           <strong>{getChangeLabel(field)}</strong>
                         </td>
-                        <td>{String(getCurrentValue(vendor || {}, field))}</td>
                         <td>
-                          {field === "profilePhoto" ? (
-                            value?.secureUrl ? (
-                              <img
-                                src={value.secureUrl}
-                                alt="Proposed business profile"
-                                style={{
-                                  width: "90px",
-                                  height: "90px",
-                                  objectFit: "cover",
-                                  borderRadius: "10px",
-                                  border: "1px solid #ddd",
-                                }}
-                              />
+                          {field === "brochures" ? (
+                            Array.isArray(change?.currentBrochures) &&
+                            change.currentBrochures.length > 0 ? (
+                              change.currentBrochures.map((brochure, index) => (
+                                <div
+                                  key={brochure.publicId || index}
+                                  style={{ marginBottom: "12px" }}
+                                >
+                                  <strong>
+                                    {brochure.title || "Untitled brochure"}
+                                  </strong>
+
+                                  <p>
+                                    {brochure.originalName || "PDF document"}
+                                  </p>
+
+                                  {brochure.secureUrl && (
+                                    <a
+                                      href={brochure.secureUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                    >
+                                      View current PDF ↗
+                                    </a>
+                                  )}
+                                </div>
+                              ))
                             ) : (
-                              <strong>Photo removal requested</strong>
+                              <span>No brochures</span>
+                            )
+                          ) : field === "portfolioMedia" ? (
+                            Array.isArray(change?.currentPortfolioMedia) &&
+                            change.currentPortfolioMedia.length > 0 ? (
+                              change.currentPortfolioMedia.map(
+                                (media, index) => (
+                                  <div
+                                    key={media.publicId || index}
+                                    style={{ marginBottom: "12px" }}
+                                  >
+                                    {media.resourceType === "video" ? (
+                                      <video
+                                        src={media.secureUrl}
+                                        controls
+                                        style={{
+                                          width: "140px",
+                                          maxHeight: "100px",
+                                          borderRadius: "8px",
+                                        }}
+                                      />
+                                    ) : (
+                                      <img
+                                        src={media.secureUrl}
+                                        alt={
+                                          media.originalName ||
+                                          "Portfolio media"
+                                        }
+                                        style={{
+                                          width: "120px",
+                                          height: "90px",
+                                          objectFit: "cover",
+                                          borderRadius: "8px",
+                                        }}
+                                      />
+                                    )}
+
+                                    <p>
+                                      {media.originalName || "Portfolio media"}
+                                    </p>
+
+                                    <a
+                                      href={media.secureUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                    >
+                                      View current media ↗
+                                    </a>
+                                  </div>
+                                ),
+                              )
+                            ) : (
+                              <span>No portfolio media</span>
+                            )
+                          ) : field === "profilePhoto" ? (
+                            change?.currentProfilePhoto?.secureUrl ? (
+                              <div style={{ marginBottom: "12px" }}>
+                                <img
+                                  src={change.currentProfilePhoto.secureUrl}
+                                  alt="Current profile photo"
+                                  style={{
+                                    width: "100px",
+                                    height: "100px",
+                                    objectFit: "cover",
+                                    borderRadius: "8px",
+                                  }}
+                                />
+                                <p>Current profile photo</p>
+                                <a
+                                  href={change.currentProfilePhoto.secureUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                >
+                                  View current photo ↗
+                                </a>
+                              </div>
+                            ) : (
+                              <span>No profile photo</span>
+                            )
+                          ) : field === "businessName" ? (
+                            change.currentBusinessName || "—"
+                          ) : field === "ownerName" ? (
+                            change.currentOwnerName || "—"
+                          ) : field === "startingPrice" ? (
+                            change.currentStartingPrice != null ? (
+                              fmtMoney(change.currentStartingPrice)
+                            ) : (
+                              "—"
+                            )
+                          ) : field === "experienceYears" ? (
+                            change.currentExperienceYears || "—"
+                          ) : field === "addressLine" ? (
+                            change.currentAddressLine || "—"
+                          ) : field === "addressCity" ? (
+                            change.currentAddressCity || "—"
+                          ) : field === "district" ? (
+                            change.currentDistrict || "—"
+                          ) : field === "state" ? (
+                            change.currentState || "—"
+                          ) : field === "pincode" ? (
+                            change.currentPincode || "—"
+                          ) : field === "whatsapp" ? (
+                            change.currentWhatsapp || "—"
+                          ) : field === "cities" ? (
+                            Array.isArray(change.currentCities) &&
+                            change.currentCities.length > 0 ? (
+                              change.currentCities.join(", ")
+                            ) : (
+                              "—"
+                            )
+                          ) : (
+                            String(getCurrentValue(vendor || {}, field) ?? "—")
+                          )}
+                        </td>
+                        <td>
+                          {field === "brochures" ? (
+                            (() => {
+                              const current = change?.currentBrochures || [];
+                              const proposed = Array.isArray(value)
+                                ? value
+                                : [];
+
+                              const currentIds = current.map(
+                                (item) => item.publicId,
+                              );
+                              const proposedIds = proposed.map(
+                                (item) => item.publicId,
+                              );
+
+                              const uploaded = proposed.filter(
+                                (item) => !currentIds.includes(item.publicId),
+                              );
+
+                              const deleted = current.filter(
+                                (item) => !proposedIds.includes(item.publicId),
+                              );
+
+                              return (
+                                <div>
+                                  {uploaded.map((brochure, index) => (
+                                    <div
+                                      key={brochure.publicId || index}
+                                      style={{ marginBottom: "14px" }}
+                                    >
+                                      <strong style={{ color: "#15803d" }}>
+                                        Uploaded PDF
+                                      </strong>
+                                      <p>
+                                        {brochure.title || "Untitled brochure"}
+                                      </p>
+                                      <p>
+                                        {brochure.originalName ||
+                                          "PDF document"}
+                                      </p>
+
+                                      {brochure.size > 0 && (
+                                        <p>
+                                          {(
+                                            brochure.size /
+                                            (1024 * 1024)
+                                          ).toFixed(2)}{" "}
+                                          MB
+                                        </p>
+                                      )}
+
+                                      {brochure.secureUrl && (
+                                        <a
+                                          href={brochure.secureUrl}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                        >
+                                          View uploaded PDF ↗
+                                        </a>
+                                      )}
+                                    </div>
+                                  ))}
+
+                                  {deleted.map((brochure, index) => (
+                                    <div
+                                      key={brochure.publicId || index}
+                                      style={{ marginBottom: "14px" }}
+                                    >
+                                      <strong style={{ color: "#dc2626" }}>
+                                        Deleted PDF
+                                      </strong>
+                                      <p>
+                                        {brochure.title || "Untitled brochure"}
+                                      </p>
+                                      <p>
+                                        {brochure.originalName ||
+                                          "PDF document"}
+                                      </p>
+                                    </div>
+                                  ))}
+
+                                  {uploaded.length === 0 &&
+                                    deleted.length === 0 && (
+                                      <span>No brochure changes</span>
+                                    )}
+                                </div>
+                              );
+                            })()
+                          ) : field === "portfolioMedia" ? (
+                            (() => {
+                              const current =
+                                change?.currentPortfolioMedia || [];
+                              const proposed = Array.isArray(value)
+                                ? value
+                                : [];
+
+                              const currentIds = current.map(
+                                (item) => item.publicId,
+                              );
+                              const proposedIds = proposed.map(
+                                (item) => item.publicId,
+                              );
+
+                              const uploaded = proposed.filter(
+                                (item) => !currentIds.includes(item.publicId),
+                              );
+
+                              const deleted = current.filter(
+                                (item) => !proposedIds.includes(item.publicId),
+                              );
+
+                              const renderMedia = (media, index, status) => (
+                                <div
+                                  key={media.publicId || index}
+                                  style={{
+                                    marginBottom: "14px",
+                                    padding: "10px",
+                                    border: "1px solid #ddd",
+                                    borderRadius: "8px",
+                                  }}
+                                >
+                                  <strong
+                                    style={{
+                                      color:
+                                        status === "Uploaded"
+                                          ? "#15803d"
+                                          : "#dc2626",
+                                    }}
+                                  >
+                                    {status}{" "}
+                                    {media.resourceType === "video"
+                                      ? "Video"
+                                      : "Image"}
+                                  </strong>
+
+                                  <p>
+                                    {media.originalName || "Portfolio media"}
+                                  </p>
+
+                                  {media.secureUrl && (
+                                    <>
+                                      {media.resourceType === "video" ? (
+                                        <video
+                                          src={media.secureUrl}
+                                          controls
+                                          style={{
+                                            width: "180px",
+                                            maxHeight: "120px",
+                                          }}
+                                        />
+                                      ) : (
+                                        <img
+                                          src={media.secureUrl}
+                                          alt={
+                                            media.originalName ||
+                                            "Portfolio media"
+                                          }
+                                          style={{
+                                            width: "140px",
+                                            height: "100px",
+                                            objectFit: "cover",
+                                          }}
+                                        />
+                                      )}
+
+                                      <p>
+                                        <a
+                                          href={media.secureUrl}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                        >
+                                          View {status.toLowerCase()} media ↗
+                                        </a>
+                                      </p>
+                                    </>
+                                  )}
+                                </div>
+                              );
+
+                              return (
+                                <div>
+                                  {uploaded.map((media, index) =>
+                                    renderMedia(media, index, "Uploaded"),
+                                  )}
+
+                                  {deleted.map((media, index) =>
+                                    renderMedia(media, index, "Deleted"),
+                                  )}
+
+                                  {uploaded.length === 0 &&
+                                    deleted.length === 0 && (
+                                      <span>No portfolio changes</span>
+                                    )}
+                                </div>
+                              );
+                            })()
+                          ) : field === "profilePhoto" ? (
+                            value?.secureUrl ? (
+                              <div>
+                                <img
+                                  src={value.secureUrl}
+                                  alt="Proposed business profile"
+                                  style={{
+                                    width: "90px",
+                                    height: "90px",
+                                    objectFit: "cover",
+                                    borderRadius: "10px",
+                                    border: "1px solid #ddd",
+                                  }}
+                                />
+                                <p>
+                                  <strong>New profile photo proposed</strong>
+                                </p>
+                              </div>
+                            ) : (
+                              <div>
+                                {change?.currentProfilePhoto?.secureUrl && (
+                                  <img
+                                    src={change.currentProfilePhoto.secureUrl}
+                                    alt="Photo requested for removal"
+                                    style={{
+                                      width: "90px",
+                                      height: "90px",
+                                      objectFit: "cover",
+                                      borderRadius: "10px",
+                                      border: "1px solid #ddd",
+                                    }}
+                                  />
+                                )}
+                                <p>
+                                  <strong>Photo removal requested</strong>
+                                </p>
+                              </div>
                             )
                           ) : (
                             <strong style={{ color: "#621421" }}>

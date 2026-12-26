@@ -102,19 +102,23 @@ export default function DashboardHome() {
               <div className="relative flex items-center gap-1.5">
                 <span
                   className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-semibold ${
-                    account.approvalStatus === "approved"
-                      ? "bg-green-100 text-green-700"
-                      : account.approvalStatus === "rejected"
-                        ? "bg-red-100 text-red-700"
-                        : "vd-badge-pending"
+                    account.hasPendingProfileChanges
+                      ? "vd-badge-pending"
+                      : account.approvalStatus === "approved"
+                        ? "bg-green-100 text-green-700"
+                        : account.approvalStatus === "rejected"
+                          ? "bg-red-100 text-red-700"
+                          : "vd-badge-pending"
                   }`}
                 >
                   <ShieldCheck size={13} />
-                  {account.approvalStatus === "approved"
-                    ? "Approved"
-                    : account.approvalStatus === "rejected"
-                      ? "Rejected"
-                      : "Under Review"}
+                  {account.hasPendingProfileChanges
+                    ? "Under Review"
+                    : account.approvalStatus === "approved"
+                      ? "Approved"
+                      : account.approvalStatus === "rejected"
+                        ? "Rejected"
+                        : "Under Review"}
                 </span>
                 <div
                   className="relative"
@@ -144,25 +148,31 @@ export default function DashboardHome() {
                   >
                     <span className="absolute -top-1 right-2.5 h-2.5 w-2.5 rotate-45 border-l border-t border-[#E0E1DD] bg-white" />
                     <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#778DA9]">
-                      {account.approvalStatus === "approved"
-                        ? "Verification status"
-                        : "Review status"}
+                      {account.hasPendingProfileChanges
+                        ? "Profile change status"
+                        : account.approvalStatus === "approved"
+                          ? "Verification status"
+                          : "Review status"}
                     </p>
 
                     <p className="mt-1 text-[13px] font-bold text-[#0D1B2A]">
-                      {account.approvalStatus === "approved"
-                        ? "Verified"
-                        : account.approvalStatus === "rejected"
-                          ? "Application Rejected"
-                          : "Under Review"}
+                      {account.hasPendingProfileChanges
+                        ? "Profile Changes Under Review"
+                        : account.approvalStatus === "approved"
+                          ? "Verified"
+                          : account.approvalStatus === "rejected"
+                            ? "Application Rejected"
+                            : "Under Review"}
                     </p>
 
                     <p className="mt-1 text-[12px] leading-relaxed text-[#415A77]">
-                      {account.approvalStatus === "approved"
-                        ? "Your vendor profile has been verified by the HarEvent team. You can now access your approved vendor features."
-                        : account.approvalStatus === "rejected"
-                          ? "Your application was not approved. Please review the feedback and update your application."
-                          : "The HarEvent team is reviewing your profile. Once approved, this status will change."}
+                      {account.hasPendingProfileChanges
+                        ? "Your profile changes have been submitted and are awaiting admin approval. Your existing approved profile remains active until the changes are reviewed."
+                        : account.approvalStatus === "approved"
+                          ? "Your vendor profile has been verified by the HarEvent team. You can now access your approved vendor features."
+                          : account.approvalStatus === "rejected"
+                            ? "Your application was not approved. Please review the feedback and update your application."
+                            : "The HarEvent team is reviewing your profile. Once approved, this status will change."}{" "}
                     </p>
                   </div>
                 </div>

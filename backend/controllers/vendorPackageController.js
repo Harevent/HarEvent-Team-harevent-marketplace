@@ -1,12 +1,30 @@
 const mongoose = require("mongoose");
+const Vendor = require("../models/Vendor");
 const VendorPackage = require("../models/VendorPackage");
 const VendorOnboarding = require("../models/VendorOnboarding");
 
 async function isPackageEditingLocked(req, res) {
-  const onboarding = await VendorOnboarding.findOne({
-    userId: req.user.userId,
-  }).select("status");
+  const userId = req.user.userId;
 
+  const [onboarding, vendor] = await Promise.all([
+    VendorOnboarding.findOne({ userId }).select("status"),
+
+    Vendor.findOne({
+      userId,
+      deletedAt: null,
+    }).select("approvalStatus isActive"),
+  ]);
+
+  // Once approved, vendors can freely manage their packages.
+  if (
+    vendor &&
+    vendor.approvalStatus === "approved" &&
+    vendor.isActive === true
+  ) {
+    return false;
+  }
+
+  // Before approval, preserve the original onboarding restrictions.
   if (onboarding && !["draft", "rejected"].includes(onboarding.status)) {
     res.status(409).json({
       success: false,
