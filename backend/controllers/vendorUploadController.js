@@ -4,10 +4,7 @@ const Vendor = require("../models/Vendor");
 const cloudinary = require("../config/cloudinary");
 const uploadBuffer = require("../utils/cloudinaryUpload");
 const VendorOnboarding = require("../models/VendorOnboarding");
-<<<<<<< HEAD
-=======
 const VendorProfileChange = require("../models/VendorProfileChange");
->>>>>>> origin/deployment
 // Upload a new profile photo for admin approval.
 
 async function uploadVendorProfilePhoto(req, res, next) {
@@ -37,10 +34,6 @@ async function uploadVendorProfilePhoto(req, res, next) {
       });
     }
 
-<<<<<<< HEAD
-    // Continue with onboarding lookup...
-
-=======
     // Check whether this account already has an approved Vendor profile.
     const vendor = await Vendor.findOne({
       userId: req.user.userId,
@@ -116,7 +109,6 @@ async function uploadVendorProfilePhoto(req, res, next) {
     }
 
     // No approved Vendor profile: continue with onboarding flow.
->>>>>>> origin/deployment
     const onboarding = await VendorOnboarding.findOne({
       userId: req.user.userId,
     });
@@ -127,10 +119,7 @@ async function uploadVendorProfilePhoto(req, res, next) {
         message: "Vendor onboarding application not found.",
       });
     }
-<<<<<<< HEAD
-=======
 
->>>>>>> origin/deployment
     if (!["draft", "rejected"].includes(onboarding.status)) {
       return res.status(409).json({
         success: false,
@@ -199,10 +188,6 @@ async function uploadVendorProfilePhoto(req, res, next) {
 }
 
 // Delete the onboarding business profile photo.
-<<<<<<< HEAD
-async function deleteVendorProfilePhoto(req, res, next) {
-  try {
-=======
 
 async function deleteVendorProfilePhoto(req, res, next) {
   try {
@@ -272,7 +257,6 @@ async function deleteVendorProfilePhoto(req, res, next) {
     }
 
     // Keep onboarding photo deletion immediate.
->>>>>>> origin/deployment
     const onboarding = await VendorOnboarding.findOne({
       userId: req.user.userId,
     });
@@ -301,17 +285,9 @@ async function deleteVendorProfilePhoto(req, res, next) {
       });
     }
 
-<<<<<<< HEAD
-    // Remove the photo reference from MongoDB first.
     onboarding.profilePhoto = undefined;
     await onboarding.save();
 
-    // Remove the old photo from Cloudinary.
-=======
-    onboarding.profilePhoto = undefined;
-    await onboarding.save();
-
->>>>>>> origin/deployment
     await cloudinary.uploader
       .destroy(oldPublicId, { resource_type: "image" })
       .catch((error) => {
@@ -343,8 +319,6 @@ async function uploadVendorDocument(req, res, next) {
         message: "Invalid document type.",
       });
     }
-<<<<<<< HEAD
-=======
     // PAN / Identity Proof cannot be changed after vendor approval.
     if (documentType === "pan") {
       const approvedVendor = await Vendor.findOne({
@@ -362,7 +336,6 @@ async function uploadVendorDocument(req, res, next) {
         });
       }
     }
->>>>>>> origin/deployment
 
     if (!req.file) {
       return res.status(400).json({
@@ -525,8 +498,6 @@ async function deleteVendorDocument(req, res, next) {
         message: "Invalid document type.",
       });
     }
-<<<<<<< HEAD
-=======
     // PAN / Identity Proof cannot be deleted after vendor approval.
     if (documentType === "pan") {
       const approvedVendor = await Vendor.findOne({
@@ -544,7 +515,6 @@ async function deleteVendorDocument(req, res, next) {
         });
       }
     }
->>>>>>> origin/deployment
 
     const onboarding = await VendorOnboarding.findOne({
       userId: req.user.userId,
@@ -649,10 +619,6 @@ async function uploadVendorPortfolioMedia(req, res, next) {
 
     const vendor = await Vendor.findOne({
       userId: req.user.userId,
-<<<<<<< HEAD
-    });
-
-=======
       deletedAt: null,
     });
 
@@ -666,7 +632,6 @@ async function uploadVendorPortfolioMedia(req, res, next) {
       });
     }
 
->>>>>>> origin/deployment
     const onboarding = vendor
       ? null
       : await VendorOnboarding.findOne({
@@ -679,10 +644,7 @@ async function uploadVendorPortfolioMedia(req, res, next) {
         message: "Vendor profile or onboarding application not found.",
       });
     }
-<<<<<<< HEAD
-=======
 
->>>>>>> origin/deployment
     if (!vendor && !["draft", "rejected"].includes(onboarding.status)) {
       return res.status(409).json({
         success: false,
@@ -718,10 +680,6 @@ async function uploadVendorPortfolioMedia(req, res, next) {
     }
 
     if (!vendor) {
-<<<<<<< HEAD
-      // Replacing an existing video does not increase the file count.
-=======
->>>>>>> origin/deployment
       if (!replaceMediaId && currentMedia.length >= 4) {
         return res.status(400).json({
           success: false,
@@ -743,10 +701,6 @@ async function uploadVendorPortfolioMedia(req, res, next) {
       }
     }
 
-<<<<<<< HEAD
-    // Upload the new asset before touching the existing video.
-=======
->>>>>>> origin/deployment
     const result = await uploadBuffer(req.file.buffer, {
       folder: "harevent/vendors/portfolio",
       resource_type: resourceType,
@@ -763,15 +717,6 @@ async function uploadVendorPortfolioMedia(req, res, next) {
       uploadedAt: new Date(),
     };
 
-<<<<<<< HEAD
-    let oldPublicId = null;
-    let oldResourceType = null;
-
-    if (existingMedia) {
-      oldPublicId = existingMedia.publicId;
-      oldResourceType = existingMedia.resourceType;
-
-=======
     if (vendor) {
       // Store approved-vendor portfolio changes for admin approval.
       let request = await VendorProfileChange.findOne({
@@ -863,46 +808,18 @@ async function uploadVendorPortfolioMedia(req, res, next) {
 
     // Keep onboarding uploads immediate.
     if (existingMedia) {
->>>>>>> origin/deployment
       existingMedia.publicId = mediaItem.publicId;
       existingMedia.secureUrl = mediaItem.secureUrl;
       existingMedia.resourceType = mediaItem.resourceType;
       existingMedia.originalName = mediaItem.originalName;
       existingMedia.uploadedAt = mediaItem.uploadedAt;
-<<<<<<< HEAD
-    } else if (vendor) {
-      vendor.portfolioMedia.push(mediaItem);
-=======
->>>>>>> origin/deployment
     } else {
       onboarding.portfolioMedia.push(mediaItem);
     }
 
-<<<<<<< HEAD
-    if (vendor) {
-      await vendor.save();
-    } else {
-      await onboarding.save();
-    }
-
-    savedToDatabase = true;
-
-    // Delete the previous Cloudinary video only after the new one is saved.
-    if (oldPublicId) {
-      try {
-        await cloudinary.uploader.destroy(oldPublicId, {
-          resource_type: oldResourceType,
-        });
-      } catch (cleanupError) {
-        console.error("Old portfolio video cleanup failed:", cleanupError);
-      }
-    }
-
-=======
     await onboarding.save();
     savedToDatabase = true;
 
->>>>>>> origin/deployment
     return res.status(201).json({
       success: true,
       message: replaceMediaId
@@ -911,10 +828,6 @@ async function uploadVendorPortfolioMedia(req, res, next) {
       data: existingMedia || mediaItem,
     });
   } catch (error) {
-<<<<<<< HEAD
-    // Clean up the new asset if its database save failed.
-=======
->>>>>>> origin/deployment
     if (uploadedPublicId && !savedToDatabase) {
       await cloudinary.uploader
         .destroy(uploadedPublicId, {
@@ -977,20 +890,6 @@ async function deleteMyPortfolioMedia(req, res, next) {
       });
     }
 
-<<<<<<< HEAD
-    // Find approved vendor first.
-    const vendor = await Vendor.findOne({
-      userId: req.user.userId,
-    });
-
-    const onboarding = vendor
-      ? null
-      : await VendorOnboarding.findOne({
-          userId: req.user.userId,
-        });
-
-    if (!vendor && !onboarding) {
-=======
     const vendor = await Vendor.findOne({
       userId: req.user.userId,
       deletedAt: null,
@@ -1084,18 +983,13 @@ async function deleteMyPortfolioMedia(req, res, next) {
     });
 
     if (!onboarding) {
->>>>>>> origin/deployment
       return res.status(404).json({
         success: false,
         message: "Vendor profile or onboarding application not found.",
       });
     }
-<<<<<<< HEAD
-    if (!vendor && !["draft", "rejected"].includes(onboarding.status)) {
-=======
 
     if (!["draft", "rejected"].includes(onboarding.status)) {
->>>>>>> origin/deployment
       return res.status(409).json({
         success: false,
         message:
@@ -1103,15 +997,7 @@ async function deleteMyPortfolioMedia(req, res, next) {
       });
     }
 
-<<<<<<< HEAD
-    const portfolioMedia = vendor
-      ? vendor.portfolioMedia
-      : onboarding.portfolioMedia;
-
-    const media = portfolioMedia.id(mediaId);
-=======
     const media = onboarding.portfolioMedia.id(mediaId);
->>>>>>> origin/deployment
 
     if (!media) {
       return res.status(404).json({
@@ -1120,32 +1006,6 @@ async function deleteMyPortfolioMedia(req, res, next) {
       });
     }
 
-<<<<<<< HEAD
-    // Keep Cloudinary details before removing the subdocument.
-    const publicId = media.publicId;
-    const resourceType = media.resourceType;
-
-    // Remove from MongoDB first.
-    media.deleteOne();
-
-    if (vendor) {
-      await vendor.save();
-    } else {
-      await onboarding.save();
-    }
-
-    // Delete from Cloudinary after the database is updated.
-    try {
-      await cloudinary.uploader.destroy(publicId, {
-        resource_type: resourceType,
-      });
-    } catch (cloudinaryError) {
-      console.error(
-        "Portfolio Cloudinary cleanup failed:",
-        cloudinaryError.message,
-      );
-    }
-=======
     const publicId = media.publicId;
     const resourceType = media.resourceType;
 
@@ -1159,7 +1019,6 @@ async function deleteMyPortfolioMedia(req, res, next) {
       .catch((error) => {
         console.error("Portfolio Cloudinary cleanup failed:", error.message);
       });
->>>>>>> origin/deployment
 
     return res.status(200).json({
       success: true,
@@ -1171,11 +1030,8 @@ async function deleteMyPortfolioMedia(req, res, next) {
 }
 
 // Upload a vendor brochure PDF.
-<<<<<<< HEAD
-=======
 
 // Upload a vendor brochure PDF.
->>>>>>> origin/deployment
 async function uploadMyBrochure(req, res, next) {
   let uploadedPublicId;
   let savedToDatabase = false;
@@ -1206,10 +1062,6 @@ async function uploadMyBrochure(req, res, next) {
 
     const vendor = await Vendor.findOne({
       userId: req.user.userId,
-<<<<<<< HEAD
-    });
-
-=======
       deletedAt: null,
     });
 
@@ -1223,7 +1075,6 @@ async function uploadMyBrochure(req, res, next) {
       });
     }
 
->>>>>>> origin/deployment
     const onboarding = vendor
       ? null
       : await VendorOnboarding.findOne({
@@ -1236,10 +1087,7 @@ async function uploadMyBrochure(req, res, next) {
         message: "Vendor profile or onboarding application not found.",
       });
     }
-<<<<<<< HEAD
-=======
 
->>>>>>> origin/deployment
     if (!vendor && !["draft", "rejected"].includes(onboarding.status)) {
       return res.status(409).json({
         success: false,
@@ -1257,10 +1105,7 @@ async function uploadMyBrochure(req, res, next) {
       type: "upload",
       access_mode: "public",
     });
-<<<<<<< HEAD
-=======
 
->>>>>>> origin/deployment
     uploadedPublicId = result.public_id;
 
     const brochure = {
@@ -1273,15 +1118,6 @@ async function uploadMyBrochure(req, res, next) {
     };
 
     if (vendor) {
-<<<<<<< HEAD
-      vendor.brochures.push(brochure);
-      await vendor.save();
-    } else {
-      onboarding.brochures.push(brochure);
-      await onboarding.save();
-    }
-
-=======
       // Store approved-vendor brochure changes for admin approval.
       let request = await VendorProfileChange.findOne({
         userId: req.user.userId,
@@ -1339,7 +1175,6 @@ async function uploadMyBrochure(req, res, next) {
     onboarding.brochures.push(brochure);
     await onboarding.save();
 
->>>>>>> origin/deployment
     savedToDatabase = true;
 
     return res.status(201).json({
@@ -1467,10 +1302,7 @@ async function viewMyBrochure(req, res, next) {
 }
 
 // Delete a vendor brochure.
-<<<<<<< HEAD
-=======
 
->>>>>>> origin/deployment
 async function deleteMyBrochure(req, res, next) {
   try {
     const { brochureId } = req.params;
@@ -1484,10 +1316,7 @@ async function deleteMyBrochure(req, res, next) {
 
     const vendor = await Vendor.findOne({
       userId: req.user.userId,
-<<<<<<< HEAD
-=======
       deletedAt: null,
->>>>>>> origin/deployment
     });
 
     const onboarding = vendor
@@ -1502,9 +1331,6 @@ async function deleteMyBrochure(req, res, next) {
         message: "Vendor profile or onboarding application not found.",
       });
     }
-<<<<<<< HEAD
-    if (!vendor && !["draft", "rejected"].includes(onboarding.status)) {
-=======
 
     // Approved vendors must submit brochure removals for admin approval.
     if (vendor) {
@@ -1594,7 +1420,6 @@ async function deleteMyBrochure(req, res, next) {
 
     // Keep onboarding brochure deletion immediate.
     if (!["draft", "rejected"].includes(onboarding.status)) {
->>>>>>> origin/deployment
       return res.status(409).json({
         success: false,
         message:
@@ -1602,12 +1427,7 @@ async function deleteMyBrochure(req, res, next) {
       });
     }
 
-<<<<<<< HEAD
-    const brochures = vendor ? vendor.brochures : onboarding.brochures;
-
-=======
     const brochures = onboarding.brochures || [];
->>>>>>> origin/deployment
     const brochure = brochures.id(brochureId);
 
     if (!brochure) {
@@ -1620,16 +1440,7 @@ async function deleteMyBrochure(req, res, next) {
     const publicId = brochure.publicId;
 
     brochure.deleteOne();
-<<<<<<< HEAD
-
-    if (vendor) {
-      await vendor.save();
-    } else {
-      await onboarding.save();
-    }
-=======
     await onboarding.save();
->>>>>>> origin/deployment
 
     await cloudinary.uploader
       .destroy(publicId, {

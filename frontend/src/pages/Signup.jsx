@@ -119,11 +119,7 @@ function Signup() {
   }
 
   useEffect(() => {
-<<<<<<< HEAD
-    if (!vendorMode || city.trim().length < 2) {
-=======
     if (city.trim().length < 2) {
->>>>>>> origin/deployment
       setCitySuggestions([]);
       setCityDropdownOpen(false);
       return;
@@ -169,11 +165,7 @@ function Signup() {
       isActive = false;
       clearTimeout(timer);
     };
-<<<<<<< HEAD
-  }, [city, vendorMode, selectedCity]);
-=======
   }, [city, selectedCity]);
->>>>>>> origin/deployment
 
   function switchMode(nextMode) {
     setSearchParams({ form: nextMode }, { replace: true });
@@ -204,21 +196,12 @@ function Signup() {
       acceptTerms,
     });
 
-<<<<<<< HEAD
-    // Require a verified location for vendor registration.
-    if (vendorMode && !selectedCity) {
-=======
     // Require a verified location for both customer and vendor registration.
     if (!selectedCity) {
->>>>>>> origin/deployment
       nextErrors.city = "Please select a city from the suggestions.";
     }
 
     if (
-<<<<<<< HEAD
-      vendorMode &&
-=======
->>>>>>> origin/deployment
       selectedCity &&
       (!selectedCity.cityCode ||
         !selectedCity.districtCode ||
@@ -270,15 +253,6 @@ function Signup() {
 
           businessName: vendorMode ? businessName.trim() : "",
 
-<<<<<<< HEAD
-          city: vendorMode ? selectedCity.city : "",
-          cityCode: vendorMode ? selectedCity.cityCode : "",
-          district: vendorMode ? selectedCity.district : "",
-          districtCode: vendorMode ? selectedCity.districtCode : "",
-          state: vendorMode ? selectedCity.state : "",
-          stateCode: vendorMode ? selectedCity.stateCode : "",
-          locationType: vendorMode ? selectedCity.locationType : "",
-=======
           city: selectedCity?.city || "",
           cityCode: selectedCity?.cityCode || "",
           district: selectedCity?.district || "",
@@ -286,7 +260,6 @@ function Signup() {
           state: selectedCity?.state || "",
           stateCode: selectedCity?.stateCode || "",
           locationType: selectedCity?.locationType || "",
->>>>>>> origin/deployment
 
           eventCategory: vendorMode ? eventCategory : "",
           vendorCategories: vendorMode ? vendorCategories : [],
@@ -418,15 +391,9 @@ function Signup() {
               noValidate
               className={`grid w-full grid-cols-1 gap-x-4 ${
                 vendorMode ? "gap-y-2" : "gap-y-3.5"
-<<<<<<< HEAD
-              } sm:grid-cols-2`}
-            >
-              <div>
-=======
               } ${vendorMode ? "sm:grid-cols-2" : "sm:grid-cols-2"}`}
             >
               <div className={!vendorMode ? "sm:col-span-2" : ""}>
->>>>>>> origin/deployment
                 <label className="mb-1 block text-[11px] font-semibold text-[#493640]">
                   Full Name <span className="text-red-500">*</span>
                 </label>
@@ -521,13 +488,9 @@ function Signup() {
                 )}
               </div>
 
-<<<<<<< HEAD
-              <div>
-=======
               <div
                 className={!vendorMode ? "sm:col-start-2 sm:row-start-2" : ""}
               >
->>>>>>> origin/deployment
                 <label className="mb-1 block text-[11px] font-semibold text-[#493640]">
                   Phone Number <span className="text-red-500">*</span>
                 </label>
@@ -558,13 +521,9 @@ function Signup() {
                 )}
               </div>
 
-<<<<<<< HEAD
-              <div>
-=======
               <div
                 className={!vendorMode ? "sm:col-start-1 sm:row-start-3" : ""}
               >
->>>>>>> origin/deployment
                 <label className="mb-1 block text-[11px] font-semibold text-[#493640]">
                   Password <span className="text-red-500">*</span>
                 </label>
@@ -601,8 +560,6 @@ function Signup() {
                   </p>
                 )}
               </div>
-<<<<<<< HEAD
-=======
               {!vendorMode && (
                 <div className="relative z-[60] sm:col-start-2 sm:row-start-3">
                   <label className="mb-1 block text-[11px] font-semibold text-[#493640]">
@@ -707,7 +664,6 @@ function Signup() {
                   )}
                 </div>
               )}
->>>>>>> origin/deployment
 
               {vendorMode && (
                 <>

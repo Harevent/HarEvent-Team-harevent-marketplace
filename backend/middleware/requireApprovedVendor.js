@@ -39,8 +39,6 @@ async function requireApprovedVendor(req, res, next) {
       });
     }
 
-<<<<<<< HEAD
-=======
     // Suspended vendors cannot access marketplace operations.
     if (vendor.isSuspended === true) {
       return res.status(403).json({
@@ -49,7 +47,6 @@ async function requireApprovedVendor(req, res, next) {
       });
     }
 
->>>>>>> origin/deployment
     // Vendor must be operationally active.
     if (vendor.isActive !== true) {
       return res.status(403).json({

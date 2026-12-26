@@ -67,8 +67,6 @@ export const publicApiRequest = async (endpoint, options = {}) => {
 };
 
 /**
-<<<<<<< HEAD
-=======
  * Make an authenticated request using the Firebase ID token.
  * Used exclusively by Admin Dashboard APIs.
  */
@@ -149,7 +147,6 @@ export const adminApiRequestBlob = async (endpoint) => {
 };
 
 /**
->>>>>>> origin/deployment
  * Fetch active primary vendor categories from MongoDB.
  * GET /api/categories
  */
@@ -360,15 +357,12 @@ export async function registerCustomer({
   email,
   password,
   phoneNumber,
-<<<<<<< HEAD
-=======
   city,
   cityCode,
   district,
   districtCode,
   state,
   stateCode,
->>>>>>> origin/deployment
 }) {
   return apiRequest("/customers/register", {
     method: "POST",
@@ -377,15 +371,12 @@ export async function registerCustomer({
       email,
       password,
       phoneNumber,
-<<<<<<< HEAD
-=======
       city,
       cityCode,
       district,
       districtCode,
       state,
       stateCode,
->>>>>>> origin/deployment
     }),
   });
 }
@@ -587,8 +578,6 @@ export const submitVendorProfileChange = async (changes) => {
   });
 };
 
-<<<<<<< HEAD
-=======
 export const updateVendorResponseTime = async (typicalResponseTime) => {
   return apiRequest("/vendors/me/response-time", {
     method: "PATCH",
@@ -609,7 +598,6 @@ export const updateVendorPublicDetails = async (details) => {
   });
 };
 
->>>>>>> origin/deployment
 /**
  * Get the vendor's pending profile change request.
  *

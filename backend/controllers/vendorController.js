@@ -315,8 +315,6 @@ async function getMyVendorProfile(req, res, next) {
         success: false,
         message: "Vendor profile not found.",
       });
-<<<<<<< HEAD
-=======
 
       if (vendor.approvalStatus === "approved" && vendor.isActive === true) {
         return res.status(403).json({
@@ -325,7 +323,6 @@ async function getMyVendorProfile(req, res, next) {
             "Approved vendors must submit profile changes for admin approval.",
         });
       }
->>>>>>> origin/deployment
     }
 
     const documentMetadata = (document) => ({
@@ -355,8 +352,6 @@ async function getMyVendorProfile(req, res, next) {
 // PUT: Update the authenticated vendor's existing profile.
 async function updateMyVendorProfile(req, res, next) {
   try {
-<<<<<<< HEAD
-=======
     // Find the authenticated vendor.
     const vendor = await Vendor.findOne({
       userId: req.user.userId,
@@ -380,7 +375,6 @@ async function updateMyVendorProfile(req, res, next) {
       });
     }
 
->>>>>>> origin/deployment
     const onboarding = await VendorOnboarding.findOne({
       userId: req.user.userId,
     }).select("status");
@@ -405,22 +399,6 @@ async function updateMyVendorProfile(req, res, next) {
 
     const updates = validation.data;
 
-<<<<<<< HEAD
-    // 2. Find the profile belonging to the authenticated vendor.
-    const vendor = await Vendor.findOne({
-      userId: req.user.userId,
-      deletedAt: null,
-    });
-
-    if (!vendor) {
-      return res.status(404).json({
-        success: false,
-        message: "Vendor profile not found.",
-      });
-    }
-
-=======
->>>>>>> origin/deployment
     // 3. Build the final profile values.
     // Unchanged fields retain their existing values.
     const finalCategoryIds = (updates.categoryIds ?? vendor.categoryIds).map(
@@ -611,8 +589,6 @@ async function updateMyVendorProfile(req, res, next) {
   }
 }
 
-<<<<<<< HEAD
-=======
 async function updateVendorPublicDetails(req, res, next) {
   try {
     const userId = req.user.userId;
@@ -742,14 +718,10 @@ async function updateVendorResponseTime(req, res, next) {
   }
 }
 
->>>>>>> origin/deployment
 module.exports = {
   registerVendor,
   getMyVendorProfile,
   updateMyVendorProfile,
-<<<<<<< HEAD
-=======
   updateVendorResponseTime,
   updateVendorPublicDetails,
->>>>>>> origin/deployment
 };

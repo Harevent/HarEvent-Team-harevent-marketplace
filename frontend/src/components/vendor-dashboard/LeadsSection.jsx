@@ -16,11 +16,7 @@ export default function LeadsSection() {
             <button
               key={tab.id}
               type="button"
-<<<<<<< HEAD
-              onClick={() => goToSection("leads", tab.id)}
-=======
               onClick={() => goToSection(tab.id)}
->>>>>>> origin/deployment
               className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-[14px] font-medium transition ${
                 active
                   ? "bg-[#1B263B] text-white"

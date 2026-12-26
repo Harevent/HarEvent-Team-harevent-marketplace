@@ -1,10 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { MessageSquare, Phone, Search, Send } from "lucide-react";
 import { useVendorDashboard } from "./VendorDashboardContext";
-<<<<<<< HEAD
-
-=======
->>>>>>> origin/deployment
 const LEADS_PER_PAGE = 6;
 
 const PAGE_BUTTON_CLASS =
@@ -30,10 +26,7 @@ export default function LeadsInquiryTab() {
     setReplyError,
     enquiriesLoading,
     enquiriesError,
-<<<<<<< HEAD
-=======
     enquiries,
->>>>>>> origin/deployment
   } = useVendorDashboard();
 
   const listRef = useRef(null);
@@ -87,26 +80,6 @@ export default function LeadsInquiryTab() {
               type="text"
               value={leadSearch}
               onChange={(e) => setLeadSearch(e.target.value)}
-<<<<<<< HEAD
-              placeholder="Search client, event, or city..."
-            />
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            {["All", "Pending", "Viewed"].map((st) => (
-              <button
-                key={st}
-                type="button"
-                onClick={() => setLeadFilter(st)}
-                className={`rounded-md px-3 py-1 text-[13px] font-medium transition ${
-                  leadFilter === st
-                    ? "bg-[#0D1B2A] text-white"
-                    : "bg-[#E0E1DD]/55 text-[#415A77] hover:bg-[#E0E1DD]"
-                }`}
-              >
-                {st}
-              </button>
-            ))}
-=======
               placeholder="Search client name, phone number or city..."
             />
           </div>
@@ -142,7 +115,6 @@ export default function LeadsInquiryTab() {
                       .length}
               </span>
             </div>
->>>>>>> origin/deployment
           </div>
         </div>
 
@@ -240,13 +212,9 @@ export default function LeadsInquiryTab() {
                       key={page}
                       type="button"
                       onClick={() => setLeadPage(page)}
-<<<<<<< HEAD
-                      aria-current={page === activeLeadPage ? "page" : undefined}
-=======
                       aria-current={
                         page === activeLeadPage ? "page" : undefined
                       }
->>>>>>> origin/deployment
                       className={
                         page === activeLeadPage
                           ? ACTIVE_PAGE_BUTTON_CLASS

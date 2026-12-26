@@ -20,9 +20,6 @@ async function registerCustomer(req, res, next) {
     });
   }
 
-<<<<<<< HEAD
-  const { name, email, password, phoneNumber } = validation.data;
-=======
   const {
     name,
     email,
@@ -35,7 +32,6 @@ async function registerCustomer(req, res, next) {
     state,
     stateCode,
   } = validation.data;
->>>>>>> origin/deployment
 
   // Firebase identity must come from the authentication middleware.
   const firebaseUser = req.firebaseUser;
@@ -112,11 +108,6 @@ async function registerCustomer(req, res, next) {
         { session },
       );
 
-<<<<<<< HEAD
-      const [customer] = await Customer.create([{ userId: user._id }], {
-        session,
-      });
-=======
       const [customer] = await Customer.create(
         [
           {
@@ -131,7 +122,6 @@ async function registerCustomer(req, res, next) {
         ],
         { session },
       );
->>>>>>> origin/deployment
 
       registeredUser = user;
       registeredCustomer = customer;

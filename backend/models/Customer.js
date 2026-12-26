@@ -28,42 +28,33 @@ const customerSchema = new mongoose.Schema(
       trim: true,
       default: "",
     },
-<<<<<<< HEAD
-=======
     cityCode: {
       type: String,
       trim: true,
       default: "",
     },
->>>>>>> origin/deployment
 
     district: {
       type: String,
       trim: true,
       default: "",
     },
-<<<<<<< HEAD
-=======
     districtCode: {
       type: String,
       trim: true,
       default: "",
     },
->>>>>>> origin/deployment
 
     state: {
       type: String,
       trim: true,
       default: "",
     },
-<<<<<<< HEAD
-=======
     stateCode: {
       type: String,
       trim: true,
       default: "",
     },
->>>>>>> origin/deployment
   },
   { timestamps: true },
 );

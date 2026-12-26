@@ -1,11 +1,8 @@
 const express = require("express");
 const bcrypt = require("bcryptjs");
 const mongoose = require("mongoose");
-<<<<<<< HEAD
-=======
 const jwt = require("jsonwebtoken");
 const SuperAdmin = require("../models/SuperAdmin");
->>>>>>> origin/deployment
 
 const User = require("../models/User");
 const VendorOnboarding = require("../models/VendorOnboarding");
@@ -208,8 +205,6 @@ router.post("/login", async (req, res, next) => {
       });
     }
 
-<<<<<<< HEAD
-=======
     // SUPERADMIN LOGIN - MongoDB authentication.
     if (role === "admin") {
       const email = loginIdentifier.toLowerCase();
@@ -279,7 +274,6 @@ router.post("/login", async (req, res, next) => {
     }
 
     // Existing customer/vendor login validation.
->>>>>>> origin/deployment
     if (!["customer", "vendor"].includes(role)) {
       return res.status(400).json({
         success: false,

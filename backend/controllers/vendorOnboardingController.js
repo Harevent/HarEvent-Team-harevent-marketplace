@@ -5,11 +5,8 @@ const User = require("../models/User");
 const VendorOnboarding = require("../models/VendorOnboarding");
 const Category = require("../models/Category");
 const VendorService = require("../models/VendorService");
-<<<<<<< HEAD
-=======
 const Vendor = require("../models/Vendor");
 const EventType = require("../models/EventType");
->>>>>>> origin/deployment
 const generatePublicId = require("../utils/generatePublicId");
 async function registerVendorOnboarding(req, res, next) {
   const {
@@ -194,10 +191,7 @@ async function registerVendorOnboarding(req, res, next) {
           {
             firebaseUid,
             phoneNumber,
-<<<<<<< HEAD
-=======
             isPhoneVerified: Boolean(phoneNumber),
->>>>>>> origin/deployment
             fullName: fullName.trim(),
             email: email.toLowerCase(),
             passwordHash,

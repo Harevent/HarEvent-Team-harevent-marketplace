@@ -11,11 +11,8 @@ const {
   registerVendor,
   getMyVendorProfile,
   updateMyVendorProfile,
-<<<<<<< HEAD
-=======
   updateVendorPublicDetails,
   updateVendorResponseTime,
->>>>>>> origin/deployment
 } = require("../controllers/vendorController");
 const {
   getVendorDashboard,
@@ -102,8 +99,6 @@ router.put(
   requireRole("vendor"),
   updateMyVendorProfile,
 );
-<<<<<<< HEAD
-=======
 
 router.patch(
   "/me/response-time",
@@ -120,7 +115,6 @@ router.put(
   requireRole("vendor"),
   updateVendorPublicDetails,
 );
->>>>>>> origin/deployment
 // VENDOR: Upload or replace business profile photo.
 router.post(
   "/me/profile-photo",

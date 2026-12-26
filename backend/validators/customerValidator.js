@@ -22,8 +22,6 @@ const customerRegistrationSchema = z.strictObject({
       /^\+[1-9]\d{7,14}$/,
       "Please provide a valid phone number in international format",
     ),
-<<<<<<< HEAD
-=======
 
   city: z.string().trim().min(1, "City is required"),
 
@@ -36,7 +34,6 @@ const customerRegistrationSchema = z.strictObject({
   state: z.string().trim().min(1, "State is required"),
 
   stateCode: z.string().trim().min(1, "State code is required"),
->>>>>>> origin/deployment
 });
 
 module.exports = {

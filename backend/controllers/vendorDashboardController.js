@@ -62,13 +62,9 @@ async function getVendorDashboard(req, res, next) {
       .lean();
     const profile = {
       vendorId: user.vendorId || "",
-<<<<<<< HEAD
-      businessName: onboarding.businessName || "",
-=======
       businessName: vendor
         ? vendor.businessName || onboarding.businessName || ""
         : onboarding.businessName || "",
->>>>>>> origin/deployment
       ownerName: user.fullName || "",
       category: onboarding.serviceCategory || "",
       subcategories: selectedSubcategories.map((item) => item.name),
@@ -76,63 +72,26 @@ async function getVendorDashboard(req, res, next) {
       contactNumber: user.phoneNumber || "",
       contactEmail: user.email || "",
 
-<<<<<<< HEAD
-      city: onboarding.city || "",
-      serviceCities:
-        onboarding.serviceCities?.length > 0
-=======
       city: vendor?.location?.city || onboarding.city || "",
       serviceCities: vendor
         ? vendor.serviceAreas || []
         : onboarding.serviceCities?.length > 0
->>>>>>> origin/deployment
           ? onboarding.serviceCities
           : onboarding.city
             ? [onboarding.city]
             : [],
-<<<<<<< HEAD
-      cityCode: onboarding.cityCode || "",
-
-      district: onboarding.district || "",
-      districtCode: onboarding.districtCode || "",
-
-      state: onboarding.state || "",
-=======
       cityCode: vendor?.location?.cityCode || onboarding.cityCode || "",
       districtCode: vendor?.districtCode || onboarding.districtCode || "",
 
       district: vendor?.district || onboarding.district || "",
 
       state: vendor?.location?.state || onboarding.state || "",
->>>>>>> origin/deployment
       stateCode: onboarding.stateCode || "",
 
       onboardingStatus: onboarding.status || "pending",
       approvalStatus: vendor?.approvalStatus || "pending",
 
       // Profile completion fields
-<<<<<<< HEAD
-      description: onboarding.description || "",
-      experienceYears: onboarding.experienceYears || "",
-      startingPrice: onboarding.startingPrice ?? "",
-
-      addressLine: onboarding.addressLine || "",
-      addressCity: onboarding.city || "",
-      pincode: onboarding.pincode || "",
-
-      mobile: onboarding.contactPhone || user.phoneNumber || "",
-      email: onboarding.contactEmail || user.email || "",
-      whatsapp: onboarding.whatsapp || "",
-
-      website: onboarding.website || "",
-      instagram: onboarding.instagram || "",
-      facebook: onboarding.facebook || "",
-
-      profilePhoto:
-        vendor?.profilePhoto?.secureUrl ||
-        onboarding.profilePhoto?.secureUrl ||
-        "",
-=======
       description: vendor
         ? vendor.description || ""
         : onboarding.description || "",
@@ -160,7 +119,6 @@ async function getVendorDashboard(req, res, next) {
       profilePhoto: vendor
         ? vendor.profilePhoto?.secureUrl || ""
         : onboarding.profilePhoto?.secureUrl || "",
->>>>>>> origin/deployment
 
       portfolioMedia: vendor?.portfolioMedia || onboarding.portfolioMedia || [],
 

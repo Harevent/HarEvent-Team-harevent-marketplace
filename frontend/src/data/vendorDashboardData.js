@@ -346,15 +346,9 @@ export const MEMBERSHIP_PLANS = [
     id: "Basic",
     name: "Basic Package",
     badge: "FREE",
-<<<<<<< HEAD
-    priceLabel: "FREE",
-    priceNote: "",
-    price: "Essential Listing",
-=======
     price: "Essential Listing",
     priceLabel: "FREE",
     priceNote: "",
->>>>>>> origin/deployment
     cadence: "Get discovered on HarEvent",
     summary:
       "Essential listing features to get your business live across your city and category.",

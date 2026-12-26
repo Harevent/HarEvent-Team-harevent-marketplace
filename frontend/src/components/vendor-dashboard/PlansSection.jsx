@@ -32,10 +32,6 @@ export default function PlansSection() {
               className={`vd-plan-card ${PLAN_CARD_CLASS[plan.id] || ""} flex flex-col p-6`}
             >
               <VendorBadges plan={plan.id} size="lg" className="right-5" />
-<<<<<<< HEAD
-
-=======
->>>>>>> origin/deployment
               <span className="vd-plan-badge self-start">
                 {isCurrent ? "Active" : plan.badge}
               </span>
@@ -43,10 +39,6 @@ export default function PlansSection() {
               <h3 className="vd-plan-name mt-3 text-[20px] font-bold">
                 {plan.name}
               </h3>
-<<<<<<< HEAD
-
-=======
->>>>>>> origin/deployment
               <p className="vd-plan-price mt-2">{plan.priceLabel}</p>
               {plan.priceNote && (
                 <p className="vd-plan-price-note">{plan.priceNote}</p>

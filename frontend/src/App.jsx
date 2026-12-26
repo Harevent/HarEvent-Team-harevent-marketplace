@@ -32,15 +32,12 @@ import TermsAndConditions from "./pages/TermsAndConditions";
 import PrivacyPolicy from "./pages/PrivacyPolicy";
 import { readSessionUser, useSessionUser } from "./auth/session";
 import { Toaster } from "react-hot-toast";
-<<<<<<< HEAD
-=======
 
 /* admin */
 
 import AdminDashboard from "./pages/AdminDashboard";
 import AdminLogin from "./pages/AdminLogin";
 
->>>>>>> origin/deployment
 import VerifyEmailReset from "./pages/VerifyEmailReset";
 const eventPageModules = import.meta.glob("./pages/events/*.jsx", {
   eager: true,
@@ -146,8 +143,6 @@ function isVendorApp(pathname) {
     pathname.startsWith("/vendor-dashboard/")
   );
 }
-<<<<<<< HEAD
-=======
 function AppFloatingActionsRoute({ isChecklistOpen, isIntroFinished }) {
   const { pathname } = useLocation();
   const isAdminPath = pathname.startsWith("/admin");
@@ -159,7 +154,6 @@ function AppFloatingActionsRoute({ isChecklistOpen, isIntroFinished }) {
     />
   );
 }
->>>>>>> origin/deployment
 
 function App() {
   const [isChecklistOpen, setIsChecklistOpen] = useState(false);
@@ -235,10 +229,6 @@ function App() {
                   />
                 }
               />
-<<<<<<< HEAD
-
-=======
->>>>>>> origin/deployment
               <Route
                 path="/event-planners"
                 element={
@@ -311,10 +301,6 @@ function App() {
                 path="/vendor-login"
                 element={<Navigate to="/?form=vendor" replace />}
               />
-<<<<<<< HEAD
-
-=======
->>>>>>> origin/deployment
               <Route path="/my-profile" element={<MyProfile />} />
               <Route
                 path="/vendor-dashboard/:tab?"
@@ -322,23 +308,15 @@ function App() {
                   <VendorDashboardRoute isIntroFinished={isIntroFinished} />
                 }
               />
-<<<<<<< HEAD
-
-=======
->>>>>>> origin/deployment
               <Route path="/signup" element={<Signup />} />
               <Route path="/favorites" element={<Favorites />} />
               <Route
                 path="/join-as-vendor"
                 element={<Navigate to="/signup?form=vendor" replace />}
               />
-<<<<<<< HEAD
-
-=======
               //admin
               <Route path="/admin/login" element={<AdminLogin />} />
               <Route path="/admin" element={<AdminDashboard />} />
->>>>>>> origin/deployment
               <Route path="/search" element={<Search />} />
               <Route
                 path="/verify-email-reset"
@@ -353,12 +331,7 @@ function App() {
             </Routes>
           </PageTransition>
         </AccessGuard>
-<<<<<<< HEAD
-
-        <AppFloatingActions
-=======
         <AppFloatingActionsRoute
->>>>>>> origin/deployment
           key={isChecklistOpen ? "checklist-open" : "checklist-closed"}
           isChecklistOpen={isChecklistOpen}
           isIntroFinished={isIntroFinished}
@@ -405,15 +378,11 @@ function AccessGuard({ children }) {
     return children;
   }
 
-<<<<<<< HEAD
-  if (guestPaths.has(pathname) || isPublicVendorProfile(pathname)) {
-=======
   if (
     pathname.startsWith("/admin") ||
     guestPaths.has(pathname) ||
     isPublicVendorProfile(pathname)
   ) {
->>>>>>> origin/deployment
     return children;
   }
 

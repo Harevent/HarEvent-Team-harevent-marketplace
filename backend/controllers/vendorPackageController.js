@@ -1,18 +1,9 @@
 const mongoose = require("mongoose");
-<<<<<<< HEAD
-=======
 const Vendor = require("../models/Vendor");
->>>>>>> origin/deployment
 const VendorPackage = require("../models/VendorPackage");
 const VendorOnboarding = require("../models/VendorOnboarding");
 
 async function isPackageEditingLocked(req, res) {
-<<<<<<< HEAD
-  const onboarding = await VendorOnboarding.findOne({
-    userId: req.user.userId,
-  }).select("status");
-
-=======
   const userId = req.user.userId;
 
   const [onboarding, vendor] = await Promise.all([
@@ -34,7 +25,6 @@ async function isPackageEditingLocked(req, res) {
   }
 
   // Before approval, preserve the original onboarding restrictions.
->>>>>>> origin/deployment
   if (onboarding && !["draft", "rejected"].includes(onboarding.status)) {
     res.status(409).json({
       success: false,
