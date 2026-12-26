@@ -5,7 +5,7 @@ import {
   subscriptionStatus,
 } from "../../services/subscriptionWorkspace";
 import { packagesForVendor } from "../../services/marketplaceDemoStore";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   BadgeCheck,
@@ -37,6 +37,10 @@ import {
   requestVendorApplicationChanges,
   reviewVendorApplicationDocument,
   reviewAdminProfileChange,
+  getVendorDashboardStats,
+  getVendorManagementActionQueue,
+  getVendorCategorySummary,
+  getVendorLocationStats,
 } from "../../services/adminVendorService";
 
 import { adminApiRequestBlob } from "../../services/api";
@@ -317,6 +321,53 @@ export default function VendorManagement({
   const [requestedFields, setRequestedFields] = useState("");
   const [toast, setToast] = useState("");
   const [previewDoc, setPreviewDoc] = useState(null);
+
+  const [dashboardStats, setDashboardStats] = useState(null);
+const [actionQueue, setActionQueue] = useState(null);
+const [categorySummary, setCategorySummary] = useState([]);
+const [locationStats, setLocationStats] = useState(null);
+const [dashboardLoading, setDashboardLoading] = useState(true);
+const [dashboardError, setDashboardError] = useState("");
+
+useEffect(() => {
+  let cancelled = false;
+
+  async function loadDashboardData() {
+    setDashboardLoading(true);
+    setDashboardError("");
+
+    try {
+      const [statsRes, queueRes, categoryRes] = await Promise.all([
+        getVendorDashboardStats(),
+        getVendorManagementActionQueue(),
+        getVendorCategorySummary(),
+          getVendorLocationStats(),
+      ]);
+
+      if (cancelled) return;
+
+      setDashboardStats(statsRes?.data || null);
+      setActionQueue(queueRes?.data || null);
+      setLocationStats(locationRes?.data || null);
+      setCategorySummary(categoryRes?.data || []);
+    } catch (error) {
+      if (!cancelled) {
+        console.error("Failed to load vendor dashboard:", error);
+        setDashboardError(
+          error.message || "Unable to load vendor dashboard data.",
+        );
+      }
+    } finally {
+      if (!cancelled) setDashboardLoading(false);
+    }
+  }
+
+  loadDashboardData();
+
+  return () => {
+    cancelled = true;
+  };
+}, []);
 
   const [documentRejection, setDocumentRejection] = useState({
     applicationId: "",
@@ -2185,24 +2236,18 @@ export default function VendorManagement({
   }
 
   function renderLocationWise() {
-    const rows = cities
-      .filter((city) => city !== "All")
-      .map((city) => {
-        const list = vendors.filter((vendor) => vendor.city === city);
-        return {
-          city,
-          total: list.length,
-          active: list.filter((vendor) => vendor.status === "Active").length,
-          pending: list.filter((vendor) =>
-            ["pending", "resubmitted", "under_review"].includes(
-              vendor.workflowStage,
-            ),
-          ).length,
-          suspended: list.filter((vendor) => vendor.status === "Suspended")
-            .length,
-        };
-      })
-      .sort((a, b) => b.total - a.total);
+    const rows = (locationStats?.locations || []).map((location) => ({
+  city: location.city,
+  state: location.state,
+  total: location.totalRegisteredVendors,
+  active: location.activeVendors,
+  pending: location.pendingApprovalVendors,
+  suspended: location.suspendedVendors,
+  paid: location.paidVendors,
+  free: location.freeVendors,
+  expired: location.expiredSubscriptionVendors,
+}));
+
 
     return (
       <>
@@ -2263,29 +2308,25 @@ export default function VendorManagement({
                 </tr>
               </thead>
               <tbody>
-                {rows.map((row) => (
-                  <tr key={row.city}>
-                    <td>
-                      <span
-                        style={{
-                          display: "inline-flex",
-                          alignItems: "center",
-                          gap: 8,
-                          fontWeight: 600,
-                          color: "#2c0b1e",
-                        }}
-                      >
-                        <MapPin size={14} color="#828D85" />
-                        {row.city}
-                      </span>
-                    </td>
-                    <td>{row.total}</td>
-                    <td>{row.active}</td>
-                    <td>{row.pending}</td>
-                    <td>{row.suspended}</td>
-                  </tr>
-                ))}
-              </tbody>
+  {rows.length > 0 ? (
+    rows.map((row) => (
+      <tr key={`${row.city}-${row.state}`}>
+        <td>{row.city}</td>
+        <td>{row.total}</td>
+        <td>{row.active}</td>
+        <td>{row.pending}</td>
+        <td>{row.suspended}</td>
+      </tr>
+    ))
+  ) : (
+    <tr>
+      <td colSpan={5} style={{ textAlign: "center" }}>
+        No location data available.
+      </td>
+    </tr>
+  )}
+</tbody>
+           
             </table>
           </div>
         </section>
@@ -2341,13 +2382,7 @@ export default function VendorManagement({
             </div>
             <div className="ad-table-wrap">
               <table className="ad-table">
-                <thead>
-                  <tr>
-                    <th>Field</th>
-                    <th>Current</th>
-                    <th>Proposed</th>
-                  </tr>
-                </thead>
+        
                 <tbody>
                   {Object.entries(change.changes || {}).map(
                     ([field, value]) => (
@@ -3572,122 +3607,107 @@ export default function VendorManagement({
   }
 
   function renderOverview() {
+    if (dashboardLoading) {
+  return <div className="ad-empty">Loading vendor dashboard...</div>;
+}
+
+if (dashboardError) {
+  return <div className="ad-empty">{dashboardError}</div>;
+}
     const catalog = getCatalog();
-    const currentPlans = new Map();
-    loadSubscriptions(vendors).forEach((record) => {
-      if (
-        subscriptionStatus(record) === "Active" &&
-        vendors.some((v) => v.vendorId === record.vendorId)
-      ) {
-        const plan = catalog.find((p) => p.id === record.planId);
-        if (plan) currentPlans.set(record.vendorId, plan);
-      }
-    });
-    const freeCount = [...currentPlans.values()].filter(
-      (plan) => plan.badge === "FREE" || Number(plan.price) === 0,
-    ).length;
-    const paidCount = currentPlans.size - freeCount;
-    const kycPending = vendors.filter(
-      (v) => v.documents?.pan?.status === "uploaded",
-    ).length;
-    const reviewVendorIds = new Set([
-      ...vendors
-        .filter(
-          (v) =>
-            ["pending", "under_review", "resubmitted"].includes(
-              v.workflowStage,
-            ) || v.documents?.pan?.status === "uploaded",
-        )
-        .map((v) => v.vendorId),
-      ...profileChanges
-        .filter((c) =>
-          ["pending", "under_review", "resubmitted"].includes(c.status),
-        )
-        .map((c) => c.vendorId),
-    ]);
-    const kycMissing = vendors.filter(
-      (v) =>
-        !v.documents?.pan?.status ||
-        v.documents?.pan?.status === "not_submitted",
-    ).length;
-    const needsAction = vendors
-      .filter((v) =>
-        ["pending", "resubmitted", "request_changes", "under_review"].includes(
-          v.workflowStage,
-        ),
-      )
-      .map((v) => ({
-        vendor: v,
-        missing: getCompletion(v).missing.slice(0, 2),
-        reason:
-          v.requestNotes ||
-          (v.documents?.pan?.status === "uploaded"
-            ? "PAN uploaded, needs verification"
-            : "Application waiting for review"),
-      }))
-      .slice(0, 6);
-    const categoryRows = Object.values(
-      vendors.reduce((acc, v) => {
-        const key = v.category || "Other";
-        acc[key] = acc[key] || {
-          category: key,
-          total: 0,
-          active: 0,
-          pending: 0,
-        };
-        acc[key].total += 1;
-        if (v.status === "Active") acc[key].active += 1;
-        if (
-          ["pending", "resubmitted", "under_review"].includes(v.workflowStage)
-        )
-          acc[key].pending += 1;
-        return acc;
-      }, {}),
-    )
-      .sort((a, b) => b.total - a.total)
-      .slice(0, 6);
-    const kycRows = [
-      [
-        "PAN verified",
-        vendors.filter((v) => v.documents?.pan?.status === "verified").length,
-        "is-approved",
-      ],
-      ["PAN to review", kycPending, "is-pending"],
-      ["PAN missing", kycMissing, "is-rejected"],
-      [
-        "GST verified",
-        vendors.filter((v) => v.documents?.gst?.status === "verified").length,
-        "is-approved",
-      ],
-      [
-        "Business proof verified",
-        vendors.filter(
-          (v) => v.documents?.businessLicense?.status === "verified",
-        ).length,
-        "is-approved",
-      ],
-    ];
+   const stats = dashboardStats || {};
+const kyc = stats.kyc || {};
+
+const freeCount = Number(stats.freeVendors || 0);
+const paidCount = Number(stats.paidVendors || 0);
+
+const reviewCount = Number(
+  actionQueue?.totalActions ??
+  ((actionQueue?.applicationActionCount || 0) +
+    (actionQueue?.pendingProfileChanges || 0))
+);
+
+const kycPending = Number(kyc.panPending || 0);
+const kycMissing = Number(kyc.panMissing || 0);
+const kycRows = [
+  ["PAN verified", Number(kyc.panVerified || 0), "is-approved"],
+  ["PAN to review", kycPending, "is-pending"],
+  ["PAN missing", kycMissing, "is-rejected"],
+  ["GST verified", Number(kyc.gstVerified || 0), "is-approved"],
+  [
+    "Business proof verified",
+    Number(kyc.businessProofVerified || 0),
+    "is-approved",
+  ],
+];
+const needsAction = [
+  ...(actionQueue?.applications || [])
+    .filter((item) => item.actionRequired)
+    .map((item) => ({
+      id: String(item.applicationId),
+      type: "application",
+      applicationId: item.applicationId,
+      vendorId: item.vendorId,
+      businessName: item.businessName || "Unnamed business",
+      ownerName: item.ownerName || "—",
+      city: item.city || "—",
+      category: item.category || "Uncategorized",
+      missing: item.missing || [],
+      pendingDocuments: item.pendingDocuments || [],
+      reason:
+        item.requestChangesNote ||
+        (item.pendingDocuments?.length
+          ? "Documents require admin review"
+          : "Application requires admin review"),
+      submittedAt: item.submittedAt,
+    })),
+
+  ...(actionQueue?.profileChanges || []).map((item) => ({
+    id: String(item.requestId),
+    type: "profile_change",
+    requestId: item.requestId,
+    vendorId: item.vendorId,
+    businessName: item.businessName || "Profile change request",
+    ownerName: item.ownerName || "—",
+    city: "—",
+    category: "Profile change",
+    missing: item.requestedFields || [],
+    pendingDocuments: [],
+    reason: "Vendor profile change awaiting approval",
+    submittedAt: item.submittedAt,
+  })),
+].slice(0, 6);
+const categoryRows = (categorySummary || [])
+  .map((item) => ({
+    category: item.category || item.name || "Other",
+    total: Number(item.totalVendors || 0),
+    active: Number(item.active || 0),
+    pending: Number(item.pendingReview || 0),
+  }))
+  .sort((a, b) => b.total - a.total)
+  .slice(0, 6);
+
     return (
       <>
         <section className="ad-kpi-grid">
           {[
             [
               "Total vendors",
-              counts.total,
+             Number(stats.totalVendors || 0),
               Store,
               "is-plum",
               "All vendor records",
             ],
             [
               "Needs review",
-              reviewVendorIds.size,
+              reviewCount,
               Clipboard,
               "is-maroon",
               "Vendors with applications, profile edits or KYC to review",
             ],
             [
               "Active / live",
-              counts.active,
+              Number(stats.activeVendors || 0),
               BadgeCheck,
               "is-sage",
               "Currently active accounts",
@@ -3744,32 +3764,53 @@ export default function VendorManagement({
             </div>
             <div className="ad-review-list">
               {needsAction.length === 0 ? (
-                <div className="ad-empty">No pending actions.</div>
-              ) : (
-                needsAction.map(({ vendor, missing, reason }) => (
-                  <article className="ad-review-item" key={vendor.vendorId}>
-                    <div className="ad-review-copy">
-                      <p className="ad-vendor-name">{vendor.businessName}</p>
-                      <p className="ad-vendor-meta">
-                        {reference(vendor)} · {vendor.city}
-                      </p>
-                      <p className="ad-review-reason">{reason}</p>
-                      {missing.length > 0 && (
-                        <p className="ad-vendor-meta">
-                          Missing: {missing.join(", ")}
-                        </p>
-                      )}
-                    </div>
-                    <button
-                      type="button"
-                      className="ad-btn ad-btn-ghost"
-                      onClick={() => openVendor(vendor.vendorId)}
-                    >
-                      Review
-                    </button>
-                  </article>
-                ))
-              )}
+        <div className="ad-empty">No pending actions.</div>
+) : (
+  needsAction.map((item) => (
+    <article className="ad-review-item" key={`${item.type}-${item.id}`}>
+      <div className="ad-review-copy">
+        <p className="ad-vendor-name">{item.businessName}</p>
+
+        <p className="ad-vendor-meta">
+          {item.type === "application"
+            ? `Application · ${item.city}`
+            : `Profile change · ${item.ownerName}`}
+        </p>
+
+        <p className="ad-review-reason">{item.reason}</p>
+
+        {item.missing.length > 0 && (
+          <p className="ad-vendor-meta">
+            {item.type === "profile_change" ? "Requested changes: " : "Missing: "}
+            {item.missing.join(", ")}
+          </p>
+        )}
+
+        {item.pendingDocuments.length > 0 && (
+          <p className="ad-vendor-meta">
+            Documents: {item.pendingDocuments.join(", ")}
+          </p>
+        )}
+      </div>
+
+      <button
+        type="button"
+        className="ad-btn ad-btn-ghost"
+        onClick={() => {
+          if (item.type === "application") {
+            setSelectedApplicationId(String(item.applicationId));
+            setSelectedChangeId(null);
+          } else {
+            setSelectedChangeId(String(item.requestId));
+            setSelectedApplicationId(null);
+          }
+        }}
+      >
+        Review
+      </button>
+    </article>
+  ))
+)}
             </div>
             <div className="ad-panel-footer">
               <button
@@ -3828,11 +3869,15 @@ export default function VendorManagement({
                   Vendor edits waiting for admin decision.
                 </p>
               </div>
-              <span
-                className={`ad-badge ${counts.profileChanges ? "is-pending" : "is-approved"}`}
-              >
-                {counts.profileChanges}
-              </span>
+            <span
+  className={`ad-badge ${
+    Number(actionQueue?.pendingProfileChanges || 0)
+      ? "is-pending"
+      : "is-approved"
+  }`}
+>
+  {Number(actionQueue?.pendingProfileChanges || 0)}
+</span>
             </div>
           </section>
         </div>

@@ -3572,6 +3572,7 @@ export default function VendorDashboard() {
           <main className="vd-content">
             {/* =============================================================== */}
             {/* 1. DASHBOARD                                                    */}
+
             {/* =============================================================== */}
             {activeNav === "dashboard" && <DashboardHome />}
 

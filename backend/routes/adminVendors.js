@@ -15,6 +15,8 @@ const {
   viewVendorDocument,
   viewVendorBrochure,
   requestVendorChanges,
+  getVendorManagementActionQueue,
+  getVendorCategorySummary,
 } = require("../controllers/adminVendorController");
 const {
   getProfileChangeRequests,
@@ -47,6 +49,13 @@ router.patch("/profile-changes/:id/request-changes", (req, res, next) => {
 
 // Dashboard
 router.get("/dashboard/stats", getVendorDashboardStats);
+router.get("/dashboard/category-summary", getVendorCategorySummary);
+
+// Vendor Management workspace action queue
+router.get(
+  "/dashboard/action-queue",
+  getVendorManagementActionQueue
+);
 
 // Vendor listing and reports
 router.get("/", getVendorApplications);

@@ -10,6 +10,7 @@ const VendorSubscription = require("../models/VendorSubscription");
 const VendorOnboarding = require("../models/VendorOnboarding");
 const VendorPackage = require("../models/VendorPackage");
 const { Readable } = require("stream");
+const VendorProfileChange = require("../models/VendorProfileChange");
 function escapeRegex(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
@@ -1087,9 +1088,142 @@ async function reactivateVendor(req, res, next) {
   }
 }
 
+
+async function getVendorManagementActionQueue(req, res, next) {
+  try {
+    const applications = await VendorOnboarding.find({
+      status: { $in: ["pending", "under_review"] },
+    })
+      .populate("userId", "fullName phoneNumber email vendorId")
+      .populate("primaryCategoryId", "name slug")
+      .sort({ submittedAt: -1, createdAt: -1 })
+      .lean();
+
+    const profileChanges = await VendorProfileChange.find({
+      status: "pending",
+    })
+      .populate("userId", "fullName phoneNumber email vendorId")
+      .sort({ createdAt: -1 })
+      .lean();
+
+    const queue = applications.map((application) => {
+      const missing = [];
+      const documents = application.documents || {};
+
+      const businessComplete = Boolean(
+        application.businessName?.trim() &&
+        application.ownerName?.trim() &&
+        (application.contactPhone ||
+          application.userId?.phoneNumber)?.trim()
+      );
+
+      const locationComplete = Boolean(
+        application.addressLine?.trim() &&
+        application.city?.trim() &&
+        application.state?.trim() &&
+        application.serviceCities?.length
+      );
+
+      if (!businessComplete) {
+        missing.push("Business Information");
+      }
+
+      if (!locationComplete) {
+        missing.push("Business Location & Service Areas");
+      }
+
+      if (!application.profilePhoto?.publicId) {
+        missing.push("Profile Photo");
+      }
+
+      if (!application.documents?.pan?.publicId) {
+        missing.push("PAN Document");
+      }
+
+      if (!application.documents?.gst?.publicId) {
+        missing.push("GST Certificate");
+      }
+
+      if (!application.brochures?.length) {
+        missing.push("Brochure");
+      }
+
+      const pendingDocuments = [];
+
+      ["pan", "gst", "businessLicense"].forEach((type) => {
+        const document = documents[type];
+
+        if (document?.publicId && document.status === "pending") {
+          pendingDocuments.push(type);
+        }
+
+        if (document?.status === "rejected") {
+          pendingDocuments.push(`${type} rejected`);
+        }
+      });
+
+      return {
+        applicationId: application._id,
+        vendorId: application.userId?.vendorId || null,
+        businessName: application.businessName,
+        ownerName: application.ownerName,
+        city: application.city,
+        state: application.state,
+        category:
+          application.primaryCategoryId?.name ||
+          application.serviceCategory ||
+          "Uncategorized",
+        applicationStatus: application.status,
+        missing,
+        pendingDocuments,
+        requestChangesNote: application.requestChangesNote || "",
+        submittedAt: application.submittedAt,
+        actionRequired:
+          missing.length > 0 ||
+          pendingDocuments.length > 0 ||
+          application.status === "under_review",
+      };
+    });
+
+    const profileChangeQueue = profileChanges.map((request) => ({
+      type: "profile_change",
+      requestId: request._id,
+      vendorId: request.userId?.vendorId || null,
+      businessName: request.changes?.businessName || "",
+      ownerName: request.changes?.ownerName || "",
+      status: request.status,
+      requestedFields: request.requestedFields || [],
+      reviewNote: request.reviewNote || "",
+      submittedAt: request.createdAt,
+    }));
+
+    return res.status(200).json({
+      success: true,
+      message: "Vendor admin action queue fetched successfully.",
+      data: {
+        applicationActionCount: queue.filter(
+          (item) => item.actionRequired
+        ).length,
+        pendingProfileChanges: profileChangeQueue.length,
+        totalActions: queue.filter(
+          (item) => item.actionRequired
+        ).length + profileChangeQueue.length,
+        applications: queue,
+        profileChanges: profileChangeQueue,
+      },
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+
 // GET /api/admin/vendors/dashboard/stats
 async function getVendorDashboardStats(req, res, next) {
-  try {
+try {
+    res.set("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
+    res.set("Pragma", "no-cache");
+    res.set("Expires", "0");
     const now = new Date();
     const thirtyDaysAgo = new Date(now);
     thirtyDaysAgo.setDate(now.getDate() - 30);
@@ -1152,33 +1286,191 @@ async function getVendorDashboardStats(req, res, next) {
       }),
     ]);
 
-    const freeVendors = await VendorSubscription.countDocuments({
-      status: "active",
-      finalAmount: 0,
-    });
+const [freeVendors, paidVendors] = await Promise.all([
+  VendorSubscription.countDocuments({
+    status: "active",
+    finalAmount: 0,
+  }),
+
+  VendorSubscription.countDocuments({
+    status: "active",
+    finalAmount: { $gt: 0 },
+  }),
+]);
+
+const [
+  panVerified,
+  panPending,
+  panMissing,
+  gstVerified,
+  businessProofVerified,
+] = await Promise.all([
+  VendorOnboarding.countDocuments({
+    "documents.pan.status": "approved",
+  }),
+
+  VendorOnboarding.countDocuments({
+    "documents.pan.status": "pending",
+  }),
+
+  VendorOnboarding.countDocuments({
+    $or: [
+      { "documents.pan.status": "not_submitted" },
+      { "documents.pan.status": { $exists: false } },
+      { "documents.pan.status": null },
+    ],
+  }),
+
+  VendorOnboarding.countDocuments({
+    "documents.gst.status": "approved",
+  }),
+
+  VendorOnboarding.countDocuments({
+    "documents.businessLicense.status": "approved",
+  }),
+]);
 
     return res.status(200).json({
       success: true,
       message: "Vendor dashboard statistics fetched successfully.",
       data: {
-        totalVendors,
-        pendingVendors,
-        approvedVendors,
-        rejectedVendors,
-        activeVendors,
-        inactiveVendors,
-        suspendedVendors,
-        newVendors,
-        newVendorsPeriod: "Last 30 days",
-        freeVendors,
-        paidVendors: null,
-        paidVendorCountAvailable: false,
-      },
+  totalVendors,
+  pendingVendors,
+  approvedVendors,
+  rejectedVendors,
+  activeVendors,
+  inactiveVendors,
+  suspendedVendors,
+  newVendors,
+  newVendorsPeriod: "Last 30 days",
+
+  freeVendors,
+  paidVendors,
+  paidVendorCountAvailable: true,
+
+  kyc: {
+    panVerified,
+    panPending,
+    panMissing,
+    gstVerified,
+    businessProofVerified,
+  },
+},
     });
   } catch (error) {
     return next(error);
   }
 }
+
+
+async function getVendorCategorySummary(req, res, next) {
+  try {
+    const categories = await Category.aggregate([
+      {
+        $match: {
+          parentId: null,
+          isActive: true,
+        },
+      },
+      {
+        $lookup: {
+          from: Vendor.collection.name,
+          let: { categoryId: "$_id" },
+          pipeline: [
+            {
+              $match: {
+                deletedAt: null,
+                $expr: {
+                  $in: ["$$categoryId", "$categoryIds"],
+                },
+              },
+            },
+            {
+              $group: {
+                _id: null,
+                total: { $sum: 1 },
+                active: {
+                  $sum: {
+                    $cond: [
+                      {
+                        $and: [
+                          { $eq: ["$approvalStatus", "approved"] },
+                          { $eq: ["$isActive", true] },
+                          { $ne: ["$isSuspended", true] },
+                        ],
+                      },
+                      1,
+                      0,
+                    ],
+                  },
+                },
+              },
+            },
+          ],
+          as: "vendorStats",
+        },
+      },
+      {
+        $lookup: {
+          from: VendorOnboarding.collection.name,
+          let: { categoryId: "$_id" },
+          pipeline: [
+            {
+              $match: {
+                status: { $in: ["pending", "under_review"] },
+                $expr: {
+                  $eq: ["$primaryCategoryId", "$$categoryId"],
+                },
+              },
+            },
+            { $count: "total" },
+          ],
+          as: "applicationStats",
+        },
+      },
+      {
+        $set: {
+          vendorStats: {
+            $ifNull: [
+              { $arrayElemAt: ["$vendorStats", 0] },
+              { total: 0, active: 0 },
+            ],
+          },
+          pendingReview: {
+            $ifNull: [
+              {
+                $arrayElemAt: ["$applicationStats.total", 0],
+              },
+              0,
+            ],
+          },
+        },
+      },
+      {
+        $project: {
+          _id: 0,
+          categoryId: "$_id",
+          category: "$name",
+          totalVendors: {
+            $add: ["$vendorStats.total", "$pendingReview"],
+          },
+          active: "$vendorStats.active",
+          pendingReview: 1,
+        },
+      },
+      { $sort: { category: 1 } },
+    ]);
+
+    return res.status(200).json({
+      success: true,
+      message: "Vendor category summary fetched successfully.",
+      data: categories,
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
 
 // GET /api/admin/vendors/location-stats
 async function getVendorLocationStats(req, res, next) {
@@ -1581,6 +1873,7 @@ async function reviewVendorDocument(req, res, next) {
 
 module.exports = {
   getVendorApplications,
+    getVendorManagementActionQueue,
   getVendorApplicationById,
   approveVendor,
   reviewVendorDocument,
@@ -1589,6 +1882,7 @@ module.exports = {
   reactivateVendor,
   updateVendorActivationStatus,
   getVendorDashboardStats,
+  getVendorCategorySummary,
   getVendorLocationStats,
   exportVendorsCsv,
   viewVendorDocument,
