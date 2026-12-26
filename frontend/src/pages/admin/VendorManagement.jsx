@@ -337,7 +337,7 @@ useEffect(() => {
     setDashboardError("");
 
     try {
-      const [statsRes, queueRes, categoryRes] = await Promise.all([
+      const [statsRes, queueRes, categoryRes, locationRes,] = await Promise.all([
         getVendorDashboardStats(),
         getVendorManagementActionQueue(),
         getVendorCategorySummary(),
