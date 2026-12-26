@@ -14,12 +14,13 @@ function requireCustomerManagementAccess(req, res, next) {
     });
   }
 
-  const allowedAdminTypes = new Set([
-    "customer_manager",
-    "super_admin",
-  ]);
-
-  if (!allowedAdminTypes.has(req.user.adminType)) {
+  if (
+    req.user.adminType !== "super_admin" &&
+    !(
+      req.user.adminType === "admin" &&
+      req.user.department === "customer_manager"
+    )
+  ) {
     return res.status(403).json({
       success: false,
       message: "You are not authorized to access Customer Management.",

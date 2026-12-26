@@ -6,7 +6,9 @@ const {
 } = require("../middleware/firebaseAuth");
 
 const { requireAuth } = require("../middleware/requireAuth");
-const { requireRole } = require("../middleware/requireRole");
+const {
+  requireAdminDepartment,
+} = require("../middleware/requireAdminDepartment");
 
 const {
   getAllSubscriptions,
@@ -25,7 +27,7 @@ const router = express.Router();
 router.use(
   verifyFirebaseToken,
   requireAuth,
-  requireRole("admin", "super_admin"),
+requireAdminDepartment("subscription_manager")
 );
 
 // GET: View all vendor subscriptions.

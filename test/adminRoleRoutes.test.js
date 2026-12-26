@@ -123,11 +123,13 @@ test("PATCH /api/admin/roles/:userId allows Super Admin to assign customer_manag
     capturedFilter = filter;
     capturedUpdate = update;
 
-    return {
-      userId: targetUserId,
-      adminType: "customer_manager",
-      provisionedBy: actorUserId,
-    };
+return {
+  userId: targetUserId,
+  adminType: "admin",
+  department: "customer_manager",
+  permissions: [],
+  provisionedBy: actorUserId,
+};
   });
 
   const { server, baseUrl } = await startServer();
@@ -141,7 +143,7 @@ test("PATCH /api/admin/roles/:userId allows Super Admin to assign customer_manag
           Authorization: "Bearer valid-test-token",
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ adminType: "customer_manager" }),
+       body: JSON.stringify({ department: "customer_manager" }),
       }
     );
 
@@ -149,20 +151,22 @@ test("PATCH /api/admin/roles/:userId allows Super Admin to assign customer_manag
 
     assert.equal(response.status, 200);
     assert.equal(body.success, true);
-    assert.equal(body.data.adminType, "customer_manager");
-    assert.equal(body.data.provisionedBy, actorUserId);
+assert.equal(body.data.adminType, "admin");
+assert.equal(body.data.department, "customer_manager");
+assert.equal(body.data.provisionedBy, actorUserId);
 
-    assert.deepEqual(capturedFilter, {
-      userId: targetUserId,
-      adminType: "admin",
-    });
+assert.deepEqual(capturedFilter, {
+  userId: targetUserId,
+  adminType: "admin",
+  department: null,
+});
 
-    assert.deepEqual(capturedUpdate, {
-      $set: {
-        adminType: "customer_manager",
-        provisionedBy: actorUserId,
-      },
-    });
+assert.deepEqual(capturedUpdate, {
+  $set: {
+    department: "customer_manager",
+    provisionedBy: actorUserId,
+  },
+});
   } finally {
     await closeServer(server);
   }

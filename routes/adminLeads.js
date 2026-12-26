@@ -5,7 +5,9 @@ const {
 } = require("../middleware/firebaseAuth");
 
 const { requireAuth } = require("../middleware/requireAuth");
-const { requireRole } = require("../middleware/requireRole");
+const {
+  requireAdminDepartment,
+} = require("../middleware/requireAdminDepartment");
 
 const {
   getLeadDashboardStats,
@@ -25,7 +27,7 @@ const router = express.Router();
 router.use(
   verifyFirebaseToken,
   requireAuth,
-  requireRole("admin", "super_admin")
+  requireAdminDepartment("lead_manager")
 );
 
 // Assignment routes

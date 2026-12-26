@@ -45,7 +45,8 @@ async function closeServer(server) {
 function mockAuthentication(
   t,
   role = "admin",
-  adminType = "customer_manager"
+  adminType = "admin",
+  department = "customer_manager"
 ) {
   t.mock.method(firebaseAuth, "verifyIdToken", async () => ({
     uid: "firebase-customer-admin-test",
@@ -61,11 +62,13 @@ function mockAuthentication(
   }));
 
   if (role === "admin") {
-    t.mock.method(Admin, "findOne", async () => ({
-      _id: adminId,
-      userId: adminUserId,
-      adminType,
-    }));
+t.mock.method(Admin, "findOne", async () => ({
+  _id: adminId,
+  userId: adminUserId,
+  adminType,
+  department,
+  permissions: [],
+}));
   }
 
   if (role === "customer") {
@@ -246,7 +249,7 @@ test("GET /api/admin/customers allows a super_admin to list customers", async (t
 
 // Normal admins cannot access Customer Management.
 test("GET /api/admin/customers returns 403 for a normal admin", async (t) => {
-  mockAuthentication(t, "admin", "admin");
+  mockAuthentication(t, "admin", "admin", null);
 
   const { server, baseUrl } = await startServer();
 

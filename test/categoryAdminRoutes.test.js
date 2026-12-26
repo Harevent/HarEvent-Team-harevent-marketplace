@@ -55,10 +55,11 @@ function mockAuthentication(t, role = "admin") {
   }));
 
   t.mock.method(Admin, "findOne", async () => ({
-    _id: "507f1f77bcf86cd799439013",
-    userId: "507f1f77bcf86cd799439012",
-    adminType: "admin",
-  }));
+  _id: "507f1f77bcf86cd799439013",
+  userId: "507f1f77bcf86cd799439012",
+  adminType: "admin",
+  department: "category_manager",
+}));
 
   t.mock.method(Customer, "findOne", async () => ({
     _id: "507f1f77bcf86cd799439014",

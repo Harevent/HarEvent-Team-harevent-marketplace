@@ -8,7 +8,9 @@ const EventType = require("../models/EventType");
 
 const { verifyFirebaseToken } = require("../middleware/firebaseAuth");
 const { requireAuth } = require("../middleware/requireAuth");
-const { requireRole } = require("../middleware/requireRole");
+const {
+  requireAdminDepartment,
+} = require("../middleware/requireAdminDepartment");
 
 const router = express.Router();
 
@@ -126,7 +128,7 @@ router.get("/:id", async (req, res, next) => {
 router.use(
   verifyFirebaseToken,
   requireAuth,
-  requireRole("admin"),
+  requireAdminDepartment("category_manager"),
 );
 
 // ---------------------------------------------

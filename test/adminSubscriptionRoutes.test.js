@@ -1,4 +1,3 @@
-
 const process = require("node:process");
 
 process.env.NODE_ENV = "test";
@@ -62,8 +61,8 @@ function mockAuthentication(t, role = "admin", adminType = "admin") {
     t.mock.method(Admin, "findOne", async () => ({
       _id: adminId,
       userId: adminUserId,
-      adminType,
-    }));
+adminType,
+department: adminType === "super_admin" ? null : "subscription_manager",    }));
   }
 
   if (role === "customer") {

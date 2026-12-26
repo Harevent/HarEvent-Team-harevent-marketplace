@@ -101,6 +101,8 @@ async function requireAuth(req, res, next) {
       role: user.role,
 
       adminType: admin?.adminType ?? null,
+      department: admin?.department ?? null,
+      permissions: admin?.permissions ?? [],
 
       accountStatus: user.accountStatus,
 

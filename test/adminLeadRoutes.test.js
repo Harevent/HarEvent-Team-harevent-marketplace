@@ -62,8 +62,8 @@ function mockAuthentication(t, role = "admin") {
     t.mock.method(Admin, "findOne", async () => ({
       _id: adminId,
       userId: adminUserId,
-      adminType: "admin",
-    }));
+adminType: "admin",
+department: "lead_manager",    }));
   }
 
   if (role === "customer") {

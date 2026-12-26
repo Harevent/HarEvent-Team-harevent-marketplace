@@ -10,7 +10,9 @@ const {
 } = require("../middleware/firebaseAuth");
 
 const { requireAuth } = require("../middleware/requireAuth");
-const { requireRole } = require("../middleware/requireRole");
+const {
+  requireAdminDepartment,
+} = require("../middleware/requireAdminDepartment");
 
 const {
   getEventTypes,
@@ -86,7 +88,7 @@ router.get("/:eventTypeId/vendor-categories", async (req, res, next) => {
 router.use(
   verifyFirebaseToken,
   requireAuth,
-  requireRole("admin")
+requireAdminDepartment("category_manager")
 );
 
 // POST /api/event-types

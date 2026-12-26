@@ -71,6 +71,7 @@ function mockAuthentication(t) {
     _id: adminUserId,
     userId: adminUserId,
     adminType: "admin",
+department: "lead_manager",
   }));
 }
 
