@@ -261,9 +261,33 @@ const vendorOnboardingSchema = new mongoose.Schema(
     ],
     status: {
       type: String,
+<<<<<<< HEAD
       enum: ["draft", "pending", "under_review", "completed", "rejected"],
       default: "draft",
     },
+=======
+      enum: [
+        "draft",
+        "pending",
+        "under_review",
+        "approved",
+        "completed",
+        "rejected",
+      ],
+      default: "draft",
+    },
+
+    requestChangesNote: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+
+    requestedFields: {
+      type: [String],
+      default: [],
+    },
+>>>>>>> origin/deployment
     submittedAt: {
       type: Date,
       default: null,

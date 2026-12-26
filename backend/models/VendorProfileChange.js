@@ -32,6 +32,37 @@ const proposedChangesSchema = new mongoose.Schema(
       publicId: { type: String, trim: true },
       secureUrl: { type: String, trim: true },
     },
+<<<<<<< HEAD
+=======
+    portfolioMedia: {
+      type: [
+        {
+          publicId: { type: String, trim: true },
+          secureUrl: { type: String, trim: true },
+          resourceType: {
+            type: String,
+            enum: ["image", "video"],
+          },
+          originalName: { type: String, trim: true },
+          uploadedAt: { type: Date },
+        },
+      ],
+      default: undefined,
+    },
+    brochures: {
+      type: [
+        {
+          title: { type: String, trim: true },
+          publicId: { type: String, trim: true },
+          secureUrl: { type: String, trim: true },
+          originalName: { type: String, trim: true },
+          size: { type: Number },
+          uploadedAt: { type: Date },
+        },
+      ],
+      default: undefined,
+    },
+>>>>>>> origin/deployment
 
     website: { type: String, trim: true },
     instagram: { type: String, trim: true },
@@ -57,7 +88,11 @@ const vendorProfileChangeSchema = new mongoose.Schema(
 
     status: {
       type: String,
+<<<<<<< HEAD
       enum: ["pending", "approved", "rejected"],
+=======
+      enum: ["pending", "approved", "rejected", "request_changes"],
+>>>>>>> origin/deployment
       default: "pending",
       index: true,
     },
@@ -78,6 +113,20 @@ const vendorProfileChangeSchema = new mongoose.Schema(
       trim: true,
       default: "",
     },
+<<<<<<< HEAD
+=======
+
+    reviewNote: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+
+    requestedFields: {
+      type: [String],
+      default: [],
+    },
+>>>>>>> origin/deployment
   },
   { timestamps: true },
 );

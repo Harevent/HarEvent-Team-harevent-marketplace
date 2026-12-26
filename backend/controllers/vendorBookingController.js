@@ -1,8 +1,14 @@
 const mongoose = require("mongoose");
 const VendorBooking = require("../models/VendorBooking");
+<<<<<<< HEAD
 const Vendor = require("../models/Vendor");
 const { vendorBookingSchema } = require("../validators/vendorBookingValidator");
 const Enquiry = require("../models/Enquiry");
+=======
+const { vendorBookingSchema } = require("../validators/vendorBookingValidator");
+const Enquiry = require("../models/Enquiry");
+const Vendor = require("../models/Vendor");
+>>>>>>> origin/deployment
 
 // POST /api/vendor/bookings
 // Manually mark a date as blocked or booked.

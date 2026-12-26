@@ -7,7 +7,15 @@ const weddingVendorListings = [
     serviceType: "Photographers",
     category: "Wedding Photography",
     cities: ["Pune"],
+<<<<<<< HEAD
     subcategories: ["Wedding Photography", "Candid Photography", "Cinematic Films"],
+=======
+    subcategories: [
+      "Wedding Photography",
+      "Candid Photography",
+      "Cinematic Films",
+    ],
+>>>>>>> origin/deployment
     businessName: "Royal Moments...",
     description:
       "Specializing in cinematic wedding stories, candid moments and timeless portraits.",
@@ -411,7 +419,15 @@ const sportsEventVendors = [
     priceNote: "sample rate",
     portfolioImage: "/sports.jpg",
     imageAlt: "Sports event arena prepared for a tournament",
+<<<<<<< HEAD
     services: ["Tournament planning", "Match-day operations", "Fan experiences"],
+=======
+    services: [
+      "Tournament planning",
+      "Match-day operations",
+      "Fan experiences",
+    ],
+>>>>>>> origin/deployment
     isDemo: true,
   },
   {
@@ -430,7 +446,15 @@ const sportsEventVendors = [
     priceNote: "sample rate",
     portfolioImage: "/sports.jpg",
     imageAlt: "Sports arena venue for tournaments and events",
+<<<<<<< HEAD
     services: ["Tournament grounds", "Team facilities", "Event-day venue support"],
+=======
+    services: [
+      "Tournament grounds",
+      "Team facilities",
+      "Event-day venue support",
+    ],
+>>>>>>> origin/deployment
     isDemo: true,
   },
 ];
@@ -460,11 +484,16 @@ export const vendorListings = [
   ...weddingVendorListings,
   ...eventVendorSamples,
   ...sportsEventVendors,
+<<<<<<< HEAD
 ].map((vendor, index) => ({
   ...vendor,
   plan:
     vendorPlanBySlug[vendor.slug] ||
     demoPlanRotation[index % demoPlanRotation.length],
+=======
+].map((vendor) => ({
+  ...vendor,
+>>>>>>> origin/deployment
   inquiryUrl: `/enquiry?vendor=${encodeURIComponent(vendor.businessName)}&category=${encodeURIComponent(vendor.category)}`,
   profileUrl: `/vendors/${vendor.slug}`,
 }));

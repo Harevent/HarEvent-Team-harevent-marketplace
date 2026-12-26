@@ -63,6 +63,7 @@ async function getMyVendorServices(req, res, next) {
 // PUT: Save the authenticated vendor's selected services.
 async function updateMyVendorServices(req, res, next) {
   try {
+<<<<<<< HEAD
     const onboarding = await VendorOnboarding.findOne({
       userId: req.user.userId,
     }).select("status");
@@ -74,6 +75,8 @@ async function updateMyVendorServices(req, res, next) {
           "Your application is locked because it has already been submitted for review.",
       });
     }
+=======
+>>>>>>> origin/deployment
     const { serviceIds, customServices } = req.body;
 
     if (

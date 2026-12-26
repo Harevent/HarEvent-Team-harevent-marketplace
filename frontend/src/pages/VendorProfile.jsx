@@ -343,12 +343,19 @@ function PriceValue({ price }) {
 
   return (
     <>
+<<<<<<< HEAD
       {match[1]}{" "}
       <span className="he-price-suffix">{match[2]}</span>
     </>
   );
 }
 
+=======
+      {match[1]} <span className="he-price-suffix">{match[2]}</span>
+    </>
+  );
+}
+>>>>>>> origin/deployment
 function AvailabilityCalendar({
   open,
   onClose,
@@ -386,7 +393,10 @@ function AvailabilityCalendar({
 
     return { blocked, booked };
   }, [open]);
+<<<<<<< HEAD
 
+=======
+>>>>>>> origin/deployment
   const activeMonth =
     months.find((month) => month.key === activeMonthKey) || months[0];
   const cells = getMonthGrid(activeMonth.year, activeMonth.monthIndex);
@@ -414,7 +424,10 @@ function AvailabilityCalendar({
       String(date.getUTCDate()).padStart(2, "0"),
     ].join("-");
   };
+<<<<<<< HEAD
 
+=======
+>>>>>>> origin/deployment
   const blockedDates = new Set([
     ...(publicAvailability?.blockedDates || []).map((item) =>
       getDateKey(item.bookedDate),
@@ -718,13 +731,20 @@ export default function VendorProfile() {
     const availabilityTarget = resolvedId || vendorId;
 
     if (!availabilityTarget) return;
+<<<<<<< HEAD
 
+=======
+>>>>>>> origin/deployment
     let cancelled = false;
 
     const loadPublicAvailability = async () => {
       try {
         const response =
+<<<<<<< HEAD
           await getPublicVendorCalendarAvailability(availabilityTarget);
+=======
+          await await getPublicVendorCalendarAvailability(availabilityTarget);
+>>>>>>> origin/deployment
 
         if (!response?.success) {
           throw new Error("Unable to load vendor availability.");
@@ -817,6 +837,10 @@ export default function VendorProfile() {
         id: event._id,
         name: event.name,
       }));
+<<<<<<< HEAD
+=======
+    console.log("Vendor event types with IDs:", eventTypes);
+>>>>>>> origin/deployment
 
     const selectedServices = (backendVendor.selectedVendorServiceIds || []).map(
       (service) => {
@@ -865,6 +889,10 @@ export default function VendorProfile() {
       ]
         .filter(Boolean)
         .filter((value, index, list) => list.indexOf(value) === index)
+<<<<<<< HEAD
+=======
+
+>>>>>>> origin/deployment
         .join(", "),
 
       cities: backendVendor.serviceAreas || [],
@@ -1308,9 +1336,13 @@ export default function VendorProfile() {
                   }}
                 />
               )}
+<<<<<<< HEAD
 
               <VendorBadges vendor={vendor} size="lg" className="left-4" />
 
+=======
+              <VendorBadges vendor={vendor} size="lg" className="left-4" />
+>>>>>>> origin/deployment
               <div className="he-verified-badge">
                 <BadgeCheck size={17} />
                 HarEvent Verified
@@ -1541,7 +1573,11 @@ export default function VendorProfile() {
                   aria-label="LinkedIn"
                   title="LinkedIn"
                 >
+<<<<<<< HEAD
                   <img src="/linkedin.jpg" alt="LinkedIn" />
+=======
+                  <img src="/linkedin.jpg.jpeg" alt="LinkedIn" />
+>>>>>>> origin/deployment
                 </button>
               </div>
             </div>
@@ -1718,7 +1754,10 @@ export default function VendorProfile() {
                     </div>
                   </article>
                 </div>
+<<<<<<< HEAD
 
+=======
+>>>>>>> origin/deployment
                 <div className="he-business-details">
                   <div className="he-details-head">
                     <span className="he-eyebrow">Business details</span>
@@ -2088,7 +2127,10 @@ export default function VendorProfile() {
                         e.currentTarget.src = "/preview.png";
                       }}
                     />
+<<<<<<< HEAD
 
+=======
+>>>>>>> origin/deployment
                     <VendorBadges vendor={item} />
                   </span>
 

@@ -40,6 +40,10 @@ import SettingsSection from "../components/vendor-dashboard/SettingsSection.jsx"
 import {
   getVendorDashboard,
   submitVendorProfileChange,
+<<<<<<< HEAD
+=======
+  updateVendorPublicDetails,
+>>>>>>> origin/deployment
   getVendorProfileChangeStatus,
   uploadVendorProfilePhoto,
   deleteVendorProfilePhoto,
@@ -74,6 +78,10 @@ import {
   getMyVendorCalendarAvailability,
   createMyVendorBlockedDate,
   deleteMyVendorBlockedDate,
+<<<<<<< HEAD
+=======
+  updateVendorResponseTime,
+>>>>>>> origin/deployment
 } from "../services/api";
 import {
   getAllIndianStates,
@@ -117,7 +125,10 @@ import hotToast from "react-hot-toast";
  * #0D1B2A, #1B263B, #415A77, #778DA9, #E0E1DD.
  * Font scale matches all HarEvent pages (14px–16px body, 18px–28px headings).
  */
+<<<<<<< HEAD
 
+=======
+>>>>>>> origin/deployment
 const DASHBOARD_SECTION_SLUGS = {
   dashboard: "dashboard",
   account: "account",
@@ -177,7 +188,10 @@ function getDashboardPath(navId, subTab) {
 
   return `/vendor-dashboard/${slug}`;
 }
+<<<<<<< HEAD
 
+=======
+>>>>>>> origin/deployment
 function validateUrl(value, label, { required = false } = {}) {
   const url = String(value ?? "").trim();
   if (!url) return required ? `${label} is required` : "";
@@ -244,7 +258,10 @@ export default function VendorDashboard() {
   const [accountMenuOpen, setAccountMenuOpen] = useState(true);
   const [leadTab, setLeadTab] = useState("enquiries");
   const [leadMenuOpen, setLeadMenuOpen] = useState(true);
+<<<<<<< HEAD
 
+=======
+>>>>>>> origin/deployment
   // Keep the active panel in sync with the URL (/vendor-dashboard/:tab).
   useEffect(() => {
     const target = DASHBOARD_SLUG_TARGETS[dashboardTab];
@@ -283,6 +300,10 @@ export default function VendorDashboard() {
   // Account Manage — Details, Photo, Structured Address, Contact Channels & Documents
 
   const [account, setAccount] = useState(INITIAL_ACCOUNT);
+<<<<<<< HEAD
+=======
+  const [originalVendorProfile, setOriginalVendorProfile] = useState(null);
+>>>>>>> origin/deployment
 
   // Profile loading states
   const [profileLoading, setProfileLoading] = useState(true);
@@ -296,17 +317,35 @@ export default function VendorDashboard() {
   const [categoriesLoading, setCategoriesLoading] = useState(true);
 
   const [isOnboarding, setIsOnboarding] = useState(false);
+<<<<<<< HEAD
 
   // Load vendor profile from backend
   useEffect(() => {
     let isMounted = true;
 
+=======
+  const [isVendorApproved, setIsVendorApproved] = useState(false);
+
+  // Load vendor profile from backend
+  // Load vendor profile from backend
+  useEffect(() => {
+    let isMounted = true;
+>>>>>>> origin/deployment
     const loadVendorDashboard = async () => {
       try {
         setProfileLoading(true);
         setProfileError("");
 
         const response = await getVendorDashboard();
+<<<<<<< HEAD
+=======
+        console.log("DASHBOARD RESPONSE TIME CHECK:", {
+          vendorId: response.data.vendor?._id,
+          vendorValue: response.data.vendor?.typicalResponseTime,
+          profileValue: response.data.profile?.typicalResponseTime,
+          onboardingValue: response.data.onboarding?.typicalResponseTime,
+        });
+>>>>>>> origin/deployment
 
         if (!response?.success || !response?.data?.profile) {
           throw new Error(
@@ -315,6 +354,33 @@ export default function VendorDashboard() {
         }
 
         const profile = response.data.profile;
+<<<<<<< HEAD
+=======
+        const onboarding = response.data.onboarding;
+        if (response.data.vendor?.approvalStatus === "approved") {
+          setOriginalVendorProfile({
+            businessName: profile.businessName || "",
+            ownerName: profile.ownerName || "",
+            whatsapp: profile.whatsapp || "",
+            addressLine: profile.addressLine || "",
+            addressCity: profile.addressCity || profile.city || "",
+            cityCode: profile.cityCode || "",
+            district: profile.district || "",
+            districtCode: profile.districtCode || "",
+            state: profile.state || "",
+            pincode: profile.pincode || "",
+            cities: Array.isArray(profile.serviceCities)
+              ? profile.serviceCities
+              : [],
+            startingPrice: Number(profile.startingPrice || 0),
+            experienceYears: profile.experienceYears || "",
+            typicalResponseTime:
+              response.data.vendor?.typicalResponseTime ||
+              onboarding?.typicalResponseTime ||
+              "Within 6 hours",
+          });
+        }
+>>>>>>> origin/deployment
 
         const backendDocuments =
           profile.documents ||
@@ -342,11 +408,47 @@ export default function VendorDashboard() {
           );
         }
         // Determine if the vendor is in onboarding mode (no vendor profile yet)
+<<<<<<< HEAD
         const onboarding = response.data.onboarding;
+=======
+>>>>>>> origin/deployment
 
         const onboardingMode = !response.data.vendor && Boolean(onboarding);
 
         setIsOnboarding(onboardingMode);
+<<<<<<< HEAD
+=======
+        setIsVendorApproved(
+          response.data.vendor?.approvalStatus === "approved" &&
+            response.data.vendor?.isActive === true,
+        );
+        let loadedProfileChangeStatus = null;
+        // Load pending profile-change review status for approved vendors.
+        if (
+          response.data.vendor?.approvalStatus === "approved" &&
+          response.data.vendor?.isActive === true
+        ) {
+          try {
+            const statusResponse = await getVendorProfileChangeStatus();
+
+            if (isMounted) {
+              loadedProfileChangeStatus = statusResponse?.success
+                ? statusResponse.data
+                : null;
+
+              setProfileChangeStatus(loadedProfileChangeStatus);
+            }
+          } catch (error) {
+            console.error("Failed to load profile change status:", error);
+
+            if (isMounted) {
+              setProfileChangeStatus(null);
+            }
+          }
+        } else {
+          setProfileChangeStatus(null);
+        }
+>>>>>>> origin/deployment
         if (onboardingMode) {
           const isPending = onboarding.status === "pending";
 
@@ -389,10 +491,31 @@ export default function VendorDashboard() {
             : [],
 
           // Onboarding information
+<<<<<<< HEAD
           profilePhoto: profile.profilePhoto || "",
           typicalResponseTime:
             onboarding?.typicalResponseTime || "Within 6 hours",
 
+=======
+          approvalStatus:
+            response.data.vendor?.approvalStatus ||
+            onboarding?.status ||
+            "pending",
+
+          hasPendingProfileChanges:
+            loadedProfileChangeStatus?.status === "pending",
+
+          profilePhoto:
+            typeof profile.profilePhoto === "string"
+              ? profile.profilePhoto
+              : profile.profilePhoto?.secureUrl || "",
+
+          typicalResponseTime:
+            response.data.vendor?.typicalResponseTime ||
+            profile.typicalResponseTime ||
+            onboarding?.typicalResponseTime ||
+            "Within 6 hours",
+>>>>>>> origin/deployment
           // Fields not yet supplied by the backend
           startingPrice: profile.startingPrice ?? "",
           experienceYears: profile.experienceYears ?? "",
@@ -535,6 +658,17 @@ export default function VendorDashboard() {
 
   // Load real enquiries for the authenticated vendor
   useEffect(() => {
+<<<<<<< HEAD
+=======
+    if (!isVendorApproved) {
+      setEnquiries([]);
+      setSelectedLeadId(null);
+      setEnquiriesLoading(false);
+      setEnquiriesError("");
+      return;
+    }
+
+>>>>>>> origin/deployment
     let isMounted = true;
 
     const loadVendorEnquiries = async () => {
@@ -607,10 +741,24 @@ export default function VendorDashboard() {
     return () => {
       isMounted = false;
     };
+<<<<<<< HEAD
   }, []);
 
   // Load real vendor profile views from MongoDB
   useEffect(() => {
+=======
+  }, [isVendorApproved]);
+
+  // Load real vendor profile views from MongoDB
+  useEffect(() => {
+    if (!isVendorApproved) {
+      setProfileViews([]);
+      setProfileViewsLoading(false);
+      setProfileViewsError("");
+      return;
+    }
+
+>>>>>>> origin/deployment
     let isMounted = true;
 
     const loadProfileViews = async () => {
@@ -664,10 +812,24 @@ export default function VendorDashboard() {
     return () => {
       isMounted = false;
     };
+<<<<<<< HEAD
   }, []);
 
   // Load real vendor profile views from MongoDB
   useEffect(() => {
+=======
+  }, [isVendorApproved]);
+
+  // Load real vendor profile views only after admin approval.
+  useEffect(() => {
+    if (!isVendorApproved) {
+      setProfileViews([]);
+      setProfileViewsLoading(false);
+      setProfileViewsError("");
+      return;
+    }
+
+>>>>>>> origin/deployment
     let isMounted = true;
 
     const loadProfileViews = async () => {
@@ -724,7 +886,11 @@ export default function VendorDashboard() {
     return () => {
       isMounted = false;
     };
+<<<<<<< HEAD
   }, []);
+=======
+  }, [isVendorApproved]);
+>>>>>>> origin/deployment
   async function handleDeleteDocument(doc) {
     if (!doc?.documentType) return;
 
@@ -793,6 +959,7 @@ export default function VendorDashboard() {
     };
   }, []);
 
+<<<<<<< HEAD
   // Load pending profile change request
   useEffect(() => {
     let isMounted = true;
@@ -816,6 +983,8 @@ export default function VendorDashboard() {
     };
   }, []);
 
+=======
+>>>>>>> origin/deployment
   const [accountErrors, setAccountErrors] = useState({});
   const [locationLoading, setLocationLoading] = useState(false);
   const [availableStates, setAvailableStates] = useState([]);
@@ -994,6 +1163,15 @@ export default function VendorDashboard() {
   });
 
   useEffect(() => {
+<<<<<<< HEAD
+=======
+    if (!isVendorApproved) {
+      setCalendarMap({});
+      setCalendarLoading(false);
+      return;
+    }
+
+>>>>>>> origin/deployment
     let isMounted = true;
 
     async function loadCalendarAvailability() {
@@ -1078,7 +1256,11 @@ export default function VendorDashboard() {
     return () => {
       isMounted = false;
     };
+<<<<<<< HEAD
   }, []);
+=======
+  }, [isVendorApproved]);
+>>>>>>> origin/deployment
 
   // Ad Management
   const [campaigns, setCampaigns] = useState([]);
@@ -1288,12 +1470,34 @@ export default function VendorDashboard() {
   const filteredEnquiries = useMemo(() => {
     return enquiries.filter((item) => {
       const statusOk = leadFilter === "All" || item.status === leadFilter;
+<<<<<<< HEAD
       const q = leadSearch.trim().toLowerCase();
       const queryOk =
         !q ||
         item.clientName.toLowerCase().includes(q) ||
         item.eventType.toLowerCase().includes(q) ||
         item.city.toLowerCase().includes(q);
+=======
+
+      const q = leadSearch.trim().toLowerCase();
+
+      const searchableFields = [
+        item.clientName,
+        item.phone,
+        item.email,
+        item.city,
+        item.enquiryNumber,
+      ];
+
+      const queryOk =
+        !q ||
+        searchableFields.some((field) =>
+          String(field ?? "")
+            .toLowerCase()
+            .includes(q),
+        );
+
+>>>>>>> origin/deployment
       return statusOk && queryOk;
     });
   }, [enquiries, leadFilter, leadSearch]);
@@ -1338,6 +1542,170 @@ export default function VendorDashboard() {
 
   // Validate ALL Account Details fields and submit changes for admin approval
   async function handleSaveAccountDetails() {
+<<<<<<< HEAD
+=======
+    // Approved vendors can directly update public business details.
+    // These changes do not require admin approval.
+
+    if (isVendorApproved) {
+      const nextErrors = {
+        businessName: validateBusinessName(account.businessName),
+        ownerName: validateName(account.ownerName, "Owner name"),
+        startingPrice:
+          !String(account.startingPrice).trim() ||
+          Number(account.startingPrice) <= 0
+            ? "Enter a valid starting price"
+            : "",
+        experienceYears: validateRequired(
+          account.experienceYears,
+          "Years of Experience",
+        ),
+        addressLine: validateRequired(account.addressLine, "Street / Locality"),
+        addressCity: validateRequired(account.addressCity, "City / Town"),
+        district: validateRequired(account.district, "District"),
+        state: validateRequired(account.state, "State"),
+        pincode: validatePinCode(account.pincode),
+        description:
+          account.description.trim().length < 20
+            ? "About Our Business must be at least 20 characters"
+            : "",
+        whatsapp: validatePhone(account.whatsapp),
+        website: validateUrl(account.website, "Website"),
+        instagram: validateUrl(account.instagram, "Instagram"),
+        facebook: validateUrl(account.facebook, "Facebook"),
+      };
+
+      setAccountErrors(nextErrors);
+
+      if (hasErrors(nextErrors)) {
+        hotToast.error("Please fix the highlighted fields.");
+        return;
+      }
+      console.log("ACCOUNT PROFILE PHOTO:", account.profilePhoto);
+      console.log("PROFILE PHOTO TYPE:", typeof account.profilePhoto);
+      try {
+        // 1. Submit approval-required fields for admin review.
+        const currentProfileValues = {
+          businessName: account.businessName,
+          ownerName: account.ownerName,
+          whatsapp: account.whatsapp,
+          addressLine: account.addressLine,
+          addressCity: account.addressCity,
+          district: account.district,
+          state: account.state,
+          pincode: account.pincode,
+          cities: account.cities,
+          startingPrice: Number(account.startingPrice),
+          experienceYears: account.experienceYears,
+        };
+
+        const changedProfileFields = {};
+
+        for (const [field, value] of Object.entries(currentProfileValues)) {
+          const originalValue = originalVendorProfile?.[field];
+
+          const hasChanged =
+            field === "cities"
+              ? JSON.stringify([...value].sort()) !==
+                JSON.stringify([...(originalValue || [])].sort())
+              : String(value ?? "").trim() !==
+                String(originalValue ?? "").trim();
+
+          if (hasChanged) {
+            changedProfileFields[field] = value;
+          }
+        }
+
+        let profileChangeResponse = null;
+
+        if (Object.keys(changedProfileFields).length > 0) {
+          profileChangeResponse =
+            await submitVendorProfileChange(changedProfileFields);
+
+          if (!profileChangeResponse?.success) {
+            throw new Error(
+              profileChangeResponse?.message ||
+                "Unable to submit profile changes for approval.",
+            );
+          }
+
+          setProfileChangeStatus(
+            profileChangeResponse.data || {
+              status: "pending",
+              changes: changedProfileFields,
+            },
+          );
+        }
+        // Update Typical Response Time directly without admin approval.
+        const responseTimeChanged =
+          String(account.typicalResponseTime || "").trim() !==
+          String(originalVendorProfile?.typicalResponseTime || "").trim();
+        console.log("RESPONSE TIME DEBUG:", {
+          selected: account.typicalResponseTime,
+          original: originalVendorProfile?.typicalResponseTime,
+          changed: responseTimeChanged,
+        });
+        if (responseTimeChanged) {
+          console.log(
+            "CALLING RESPONSE TIME API:",
+            account.typicalResponseTime,
+          );
+
+          const responseTimeResult = await updateVendorResponseTime(
+            account.typicalResponseTime,
+          );
+
+          console.log("RESPONSE TIME API RESULT:", responseTimeResult);
+
+          if (!responseTimeResult?.success) {
+            throw new Error(
+              responseTimeResult?.message ||
+                "Unable to update Typical Response Time.",
+            );
+          }
+
+          setOriginalVendorProfile((prev) => ({
+            ...prev,
+            typicalResponseTime: account.typicalResponseTime,
+          }));
+        }
+
+        // 2. Update directly editable public details.
+        const publicDetailsResponse = await updateVendorPublicDetails({
+          description: account.description.trim(),
+          website: account.website.trim(),
+          instagram: account.instagram.trim(),
+          facebook: account.facebook.trim(),
+        });
+
+        if (!publicDetailsResponse?.success) {
+          throw new Error(
+            publicDetailsResponse?.message ||
+              "Profile changes submitted, but public details could not be updated.",
+          );
+        }
+
+        setAccount((prev) => ({
+          ...prev,
+          ...publicDetailsResponse.data,
+        }));
+
+        hotToast.success(
+          "Profile changes submitted for admin approval. Public details updated successfully.",
+        );
+      } catch (error) {
+        hotToast.error(
+          error?.response?.data?.message ||
+            error?.data?.message ||
+            error.message ||
+            "Unable to save business details.",
+        );
+      }
+
+      return;
+    }
+
+>>>>>>> origin/deployment
     const nextErrors = {
       businessName: validateBusinessName(account.businessName),
       ownerName: validateName(account.ownerName, "Owner name"),
@@ -1385,7 +1753,11 @@ export default function VendorDashboard() {
       const draftData = {
         businessName: account.businessName,
         ownerName: account.ownerName,
+<<<<<<< HEAD
         category: account.category,
+=======
+
+>>>>>>> origin/deployment
         mobile: account.mobile,
         whatsapp: account.whatsapp,
         email: account.email,
@@ -1398,6 +1770,10 @@ export default function VendorDashboard() {
         startingPrice: Number(account.startingPrice),
         experienceYears: account.experienceYears,
         description: account.description,
+<<<<<<< HEAD
+=======
+        profilePhoto: account.profilePhoto || "",
+>>>>>>> origin/deployment
         website: account.website,
         instagram: account.instagram,
         facebook: account.facebook,
@@ -1414,6 +1790,7 @@ export default function VendorDashboard() {
             "Your business details have been saved successfully.",
         );
       } else {
+<<<<<<< HEAD
         const response = await submitVendorProfileChange(draftData);
 
         setProfileChangeStatus(response?.data || null);
@@ -1421,6 +1798,44 @@ export default function VendorDashboard() {
         hotToast.success(
           response?.message ||
             "Your profile changes have been submitted for admin approval.",
+=======
+        const { typicalResponseTime, ...profileChangeData } = draftData;
+        console.log("PROFILE CHANGE DATA:", profileChangeData);
+        // Save Typical Response Time directly without admin approval.
+        const responseTimeResult =
+          await updateVendorResponseTime(typicalResponseTime);
+
+        if (!responseTimeResult?.success) {
+          throw new Error(
+            responseTimeResult?.message ||
+              "Unable to update Typical Response Time.",
+          );
+        }
+
+        // Submit all remaining profile changes for admin approval.
+        const response = await submitVendorProfileChange(profileChangeData);
+
+        if (!response?.success) {
+          throw new Error(
+            response?.message || "Unable to submit profile changes.",
+          );
+        }
+
+        setProfileChangeStatus(
+          response.data || {
+            status: "pending",
+            changes: profileChangeData,
+          },
+        );
+
+        setAccount((prev) => ({
+          ...prev,
+          approvalStatus: "approved",
+        }));
+
+        hotToast.success(
+          "Typical Response Time updated. Other profile changes submitted for admin approval.",
+>>>>>>> origin/deployment
         );
       }
     } catch (error) {
@@ -2114,15 +2529,37 @@ export default function VendorDashboard() {
         throw new Error(response?.message || "Unable to delete media.");
       }
 
+<<<<<<< HEAD
       await loadPortfolioMedia();
 
       hotToast.success("Portfolio media deleted successfully.");
+=======
+      const requiresApproval = response.message
+        ?.toLowerCase()
+        .includes("submitted for admin approval");
+
+      if (requiresApproval) {
+        await loadPortfolioMedia();
+        hotToast.success(
+          response.message || "Portfolio removal submitted for admin approval.",
+        );
+      } else {
+        await loadPortfolioMedia();
+        hotToast.success(
+          response.message || "Portfolio media deleted successfully.",
+        );
+      }
+>>>>>>> origin/deployment
     } catch (error) {
       console.error("Failed to delete portfolio media:", error);
 
       hotToast.error(
         error?.response?.data?.message ||
           error?.data?.message ||
+<<<<<<< HEAD
+=======
+          error?.message ||
+>>>>>>> origin/deployment
           "Unable to delete portfolio media. Please try again.",
       );
     }
@@ -2163,6 +2600,7 @@ export default function VendorDashboard() {
 
       const uploadedBrochure = response.data.brochure;
 
+<<<<<<< HEAD
       setBrochures((prev) => [
         ...prev,
         {
@@ -2173,12 +2611,37 @@ export default function VendorDashboard() {
           fileUrl: uploadedBrochure.secureUrl,
         },
       ]);
+=======
+      const requiresApproval = response.message
+        ?.toLowerCase()
+        .includes("submitted for admin approval");
+
+      // Only add immediately when the backend confirms an immediate upload.
+      if (!requiresApproval) {
+        setBrochures((prev) => [
+          ...prev,
+          {
+            id: uploadedBrochure._id,
+            title: uploadedBrochure.title,
+            fileName: uploadedBrochure.originalName,
+            size: `${(uploadedBrochure.size / (1024 * 1024)).toFixed(1)} MB`,
+            fileUrl: uploadedBrochure.secureUrl,
+          },
+        ]);
+      } else {
+        await loadMyBrochures();
+      }
+>>>>>>> origin/deployment
 
       setBrochureFile(null);
       setBrochureTitle("");
       event.target.value = "";
 
+<<<<<<< HEAD
       hotToast.success("PDF brochure uploaded successfully.");
+=======
+      hotToast.success(response.message || "Brochure uploaded successfully.");
+>>>>>>> origin/deployment
     } catch (error) {
       console.error("Brochure upload failed:", error);
 
@@ -2198,17 +2661,38 @@ export default function VendorDashboard() {
         throw new Error(response?.message || "Unable to delete brochure.");
       }
 
+<<<<<<< HEAD
       setBrochures((prev) =>
         prev.filter((brochure) => brochure.id !== brochureId),
       );
 
       hotToast.success("Brochure deleted successfully.");
+=======
+      const requiresApproval = response.message
+        ?.toLowerCase()
+        .includes("submitted for admin approval");
+
+      // Keep the brochure visible until admin approves its removal.
+      if (requiresApproval) {
+        await loadMyBrochures();
+      } else {
+        setBrochures((prev) =>
+          prev.filter((brochure) => brochure.id !== brochureId),
+        );
+      }
+
+      hotToast.success(response.message || "Brochure deleted successfully.");
+>>>>>>> origin/deployment
     } catch (error) {
       console.error("Failed to delete brochure:", error);
 
       hotToast.error(
         error?.response?.data?.message ||
           error?.data?.message ||
+<<<<<<< HEAD
+=======
+          error?.message ||
+>>>>>>> origin/deployment
           "Unable to delete brochure. Please try again.",
       );
     }
@@ -2527,6 +3011,10 @@ export default function VendorDashboard() {
     handleSubmitForVerification,
     isAccountDetailsSaved,
     isOnboarding,
+<<<<<<< HEAD
+=======
+    isVendorApproved, // ADD THIS
+>>>>>>> origin/deployment
     isVerificationSubmitted,
     setIsAccountDetailsSaved,
     kycVerified,
@@ -2547,7 +3035,13 @@ export default function VendorDashboard() {
     passwordForm,
     pendingEnquiryCount,
     privacy,
+<<<<<<< HEAD
     profileChangeStatus,
+=======
+
+    profileChangeStatus,
+    getVendorProfileChangeStatus,
+>>>>>>> origin/deployment
     publishedPackages,
     reminderDraft,
     reminderError,
@@ -2589,7 +3083,13 @@ export default function VendorDashboard() {
     setPasswordErrors,
     setPasswordForm,
     setPreviewModalOpen,
+<<<<<<< HEAD
     setPrivacy,
+=======
+
+    setPrivacy,
+    setProfileChangeStatus,
+>>>>>>> origin/deployment
     setReminderDraft,
     setReminderError,
     setReminders,
@@ -2917,7 +3417,10 @@ export default function VendorDashboard() {
             </div>
           </div>
         )}
+<<<<<<< HEAD
 
+=======
+>>>>>>> origin/deployment
         {/* ================================================================= */}
         {/* LEFT DARK SIDEBAR (#0D1B2A)                                       */}
         {/* ================================================================= */}
@@ -2939,13 +3442,25 @@ export default function VendorDashboard() {
                       </div>
                     )}
                   </div>
+<<<<<<< HEAD
+=======
+
+>>>>>>> origin/deployment
                   <div className="min-w-0">
                     <p className="truncate text-[14px] font-semibold text-white">
                       {account.businessName}
                     </p>
+<<<<<<< HEAD
                     <p className="truncate text-[12px] text-[#778DA9]">
                       {account.category}
                     </p>
+=======
+
+                    <p className="truncate text-[12px] text-[#778DA9]">
+                      {account.category}
+                    </p>
+
+>>>>>>> origin/deployment
                     {account.vendorId && (
                       <p className="truncate text-[12px] text-[#778DA9]">
                         {account.vendorId}
@@ -2953,6 +3468,10 @@ export default function VendorDashboard() {
                     )}
                   </div>
                 </div>
+<<<<<<< HEAD
+=======
+
+>>>>>>> origin/deployment
                 <button
                   type="button"
                   onClick={() => setMobileMenuOpen(false)}
@@ -2962,10 +3481,35 @@ export default function VendorDashboard() {
                   <X size={16} />
                 </button>
               </div>
+<<<<<<< HEAD
               {account.vendorId && (
                 <span className="mt-2.5 inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold tracking-wide vd-badge-pending">
                   <ShieldCheck size={11} />
                   Under Review
+=======
+
+              {account.vendorId && (
+                <span
+                  className={`mt-2.5 inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold tracking-wide ${
+                    account.hasPendingProfileChanges
+                      ? "vd-badge-pending"
+                      : account.approvalStatus === "approved"
+                        ? "bg-green-500/15 text-green-400"
+                        : account.approvalStatus === "rejected"
+                          ? "bg-red-500/15 text-red-400"
+                          : "vd-badge-pending"
+                  }`}
+                >
+                  <ShieldCheck size={11} />
+
+                  {account.hasPendingProfileChanges
+                    ? "Under Review"
+                    : account.approvalStatus === "approved"
+                      ? "Approved"
+                      : account.approvalStatus === "rejected"
+                        ? "Rejected"
+                        : "Under Review"}
+>>>>>>> origin/deployment
                 </span>
               )}
             </div>
@@ -3072,7 +3616,10 @@ export default function VendorDashboard() {
                 </div>
               </div>
             ))}
+<<<<<<< HEAD
 
+=======
+>>>>>>> origin/deployment
             {/* Vendor Support Directly Inside the Side Panel */}
             <div className="vd-support-box">
               <div className="flex items-center justify-between">
@@ -3086,7 +3633,11 @@ export default function VendorDashboard() {
                   href={`tel:${SUPPORT_INFO.mobile.replace(/\s+/g, "")}`}
                   className="flex items-center gap-2 rounded px-1 py-0.5 transition hover:bg-white/5 hover:text-white"
                 >
+<<<<<<< HEAD
                   <Phone size={13} className="shrink-0 text-[#778DA9]" />
+=======
+                  <Phone size={13} className="shrink-0 text-[#34D399]" />
+>>>>>>> origin/deployment
                   <span>{SUPPORT_INFO.mobile}</span>
                 </a>
                 <a
@@ -3095,7 +3646,14 @@ export default function VendorDashboard() {
                   rel="noreferrer"
                   className="flex items-center gap-2 rounded px-1 py-0.5 transition hover:bg-white/5 hover:text-white"
                 >
+<<<<<<< HEAD
                   <MessageSquare size={13} className="shrink-0 text-[#E0E1DD]" />
+=======
+                  <MessageSquare
+                    size={13}
+                    className="shrink-0 text-[#25D366]"
+                  />
+>>>>>>> origin/deployment
                   <span>WhatsApp Support</span>
                 </a>
                 <a

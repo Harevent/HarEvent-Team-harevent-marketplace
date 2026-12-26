@@ -18,6 +18,13 @@ const vendorProfileViewsRoutes = require("./routes/vendorProfileViews");
 const vendorBookingRoutes = require("./routes/vendorBookings");
 
 const adminVendorRoutes = require("./routes/adminVendors");
+<<<<<<< HEAD
+=======
+const subscriptionPlanRoutes = require("./routes/subscriptionPlans");
+const adminSubscriptionRoutes = require("./routes/adminSubscriptions");
+const adminCustomerRoutes = require("./routes/adminCustomers");
+const adminLeadRoutes = require("./routes/adminLeads");
+>>>>>>> origin/deployment
 
 const app = express();
 
@@ -84,8 +91,19 @@ app.use("/api/profile-views", profileViewRoutes);
 app.use("/api/vendor/profile-change", vendorProfileChangeRoutes);
 
 app.use("/api/vendor/bookings", vendorBookingRoutes);
+<<<<<<< HEAD
 
 app.use("/api/admin/vendors", adminVendorRoutes);
+=======
+// Admin routes
+// Admin routes
+app.use("/api/admin/vendors", adminVendorRoutes);
+app.use("/api/admin/customers", adminCustomerRoutes);
+app.use("/api/admin/subscriptions", adminSubscriptionRoutes);
+app.use("/api/subscription-plans", subscriptionPlanRoutes);
+app.use("/api/admin/leads", adminLeadRoutes);
+
+>>>>>>> origin/deployment
 // Handle unknown routes.
 app.use((req, res) => {
   res.status(404).json({

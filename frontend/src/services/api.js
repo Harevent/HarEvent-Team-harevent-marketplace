@@ -67,6 +67,89 @@ export const publicApiRequest = async (endpoint, options = {}) => {
 };
 
 /**
+<<<<<<< HEAD
+=======
+ * Make an authenticated request using the Firebase ID token.
+ * Used exclusively by Admin Dashboard APIs.
+ */
+
+export const adminApiRequest = async (endpoint, options = {}) => {
+  const token = localStorage.getItem("harevent_admin_token");
+
+  if (!token || token === "undefined") {
+    throw new Error("Admin authentication required. Please log in again.");
+  }
+
+  const response = await fetch(
+    `${API_BASE_URL.replace(/\/$/, "")}${endpoint}`,
+    {
+      ...options,
+      headers: {
+        ...(options.body instanceof FormData
+          ? {}
+          : { "Content-Type": "application/json" }),
+        ...options.headers,
+        Authorization: `Bearer ${token}`,
+      },
+    },
+  );
+
+  const contentType = response.headers.get("content-type");
+  const result = contentType?.includes("application/json")
+    ? await response.json()
+    : await response.text();
+
+  if (!response.ok) {
+    const message =
+      typeof result === "object"
+        ? result.message || result.error || "Admin request failed."
+        : result || "Admin request failed.";
+
+    const error = new Error(message);
+    error.status = response.status;
+    error.data = result;
+
+    throw error;
+  }
+
+  return result;
+};
+
+export const adminApiRequestBlob = async (endpoint) => {
+  const token = localStorage.getItem("harevent_admin_token");
+
+  if (!token || token === "undefined") {
+    throw new Error("Admin authentication required. Please log in again.");
+  }
+
+  const response = await fetch(
+    `${API_BASE_URL.replace(/\/$/, "")}${endpoint}`,
+    {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    },
+  );
+
+  if (!response.ok) {
+    let message = "Failed to load document.";
+
+    try {
+      const error = await response.json();
+      message = error.message || message;
+    } catch {
+      // Keep the default error message.
+    }
+
+    throw new Error(message);
+  }
+
+  return response.blob();
+};
+
+/**
+>>>>>>> origin/deployment
  * Fetch active primary vendor categories from MongoDB.
  * GET /api/categories
  */
@@ -277,6 +360,15 @@ export async function registerCustomer({
   email,
   password,
   phoneNumber,
+<<<<<<< HEAD
+=======
+  city,
+  cityCode,
+  district,
+  districtCode,
+  state,
+  stateCode,
+>>>>>>> origin/deployment
 }) {
   return apiRequest("/customers/register", {
     method: "POST",
@@ -285,6 +377,15 @@ export async function registerCustomer({
       email,
       password,
       phoneNumber,
+<<<<<<< HEAD
+=======
+      city,
+      cityCode,
+      district,
+      districtCode,
+      state,
+      stateCode,
+>>>>>>> origin/deployment
     }),
   });
 }
@@ -486,6 +587,29 @@ export const submitVendorProfileChange = async (changes) => {
   });
 };
 
+<<<<<<< HEAD
+=======
+export const updateVendorResponseTime = async (typicalResponseTime) => {
+  return apiRequest("/vendors/me/response-time", {
+    method: "PATCH",
+    body: JSON.stringify({ typicalResponseTime }),
+  });
+};
+
+/**
+ * Update approved vendor's public business details directly.
+ * No admin approval required.
+ *
+ * PUT /api/vendors/me/public-details
+ */
+export const updateVendorPublicDetails = async (details) => {
+  return apiRequest("/vendors/me/public-details", {
+    method: "PUT",
+    body: JSON.stringify(details),
+  });
+};
+
+>>>>>>> origin/deployment
 /**
  * Get the vendor's pending profile change request.
  *

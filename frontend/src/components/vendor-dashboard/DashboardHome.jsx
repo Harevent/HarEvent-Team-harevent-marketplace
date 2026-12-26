@@ -41,14 +41,25 @@ export default function DashboardHome() {
   } = useVendorDashboard();
   const [verificationInfoOpen, setVerificationInfoOpen] = useState(false);
   const [inquiryPage, setInquiryPage] = useState(1);
+<<<<<<< HEAD
   const totalViewCount = profileViews.filter(
     (view) => view.countedInTotal,
   ).length;
 
+=======
+>>>>>>> origin/deployment
   const totalInquiryPages = Math.max(
     1,
     Math.ceil(enquiries.length / INQUIRIES_PER_PAGE),
   );
+<<<<<<< HEAD
+=======
+  const totalViewCount = profileViews.filter(
+    (view) => view.countedInTotal,
+  ).length;
+  const totalLeads = enquiries.length + totalViewCount;
+
+>>>>>>> origin/deployment
   const activeInquiryPage = Math.min(inquiryPage, totalInquiryPages);
   const visibleEnquiries = enquiries.slice(
     (activeInquiryPage - 1) * INQUIRIES_PER_PAGE,
@@ -59,7 +70,10 @@ export default function DashboardHome() {
     activeInquiryPage * INQUIRIES_PER_PAGE,
     enquiries.length,
   );
+<<<<<<< HEAD
 
+=======
+>>>>>>> origin/deployment
   return (
     <div className="space-y-6">
       {/* Asymmetric Split Executive Header */}
@@ -100,9 +114,31 @@ export default function DashboardHome() {
               </div>
 
               <div className="relative flex items-center gap-1.5">
+<<<<<<< HEAD
                 <span className="vd-badge-pending inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-semibold">
                   <ShieldCheck size={13} />
                   Under Review
+=======
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-semibold ${
+                    account.hasPendingProfileChanges
+                      ? "vd-badge-pending"
+                      : account.approvalStatus === "approved"
+                        ? "bg-green-100 text-green-700"
+                        : account.approvalStatus === "rejected"
+                          ? "bg-red-100 text-red-700"
+                          : "vd-badge-pending"
+                  }`}
+                >
+                  <ShieldCheck size={13} />
+                  {account.hasPendingProfileChanges
+                    ? "Under Review"
+                    : account.approvalStatus === "approved"
+                      ? "Approved"
+                      : account.approvalStatus === "rejected"
+                        ? "Rejected"
+                        : "Under Review"}
+>>>>>>> origin/deployment
                 </span>
                 <div
                   className="relative"
@@ -132,6 +168,7 @@ export default function DashboardHome() {
                   >
                     <span className="absolute -top-1 right-2.5 h-2.5 w-2.5 rotate-45 border-l border-t border-[#E0E1DD] bg-white" />
                     <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#778DA9]">
+<<<<<<< HEAD
                       Review status
                     </p>
                     <p className="mt-1 text-[13px] font-bold text-[#0D1B2A]">
@@ -140,6 +177,33 @@ export default function DashboardHome() {
                     <p className="mt-1 text-[12px] leading-relaxed text-[#415A77]">
                       The HarEvent team is reviewing your profile. Once
                       approved, this status will change.
+=======
+                      {account.hasPendingProfileChanges
+                        ? "Profile change status"
+                        : account.approvalStatus === "approved"
+                          ? "Verification status"
+                          : "Review status"}
+                    </p>
+
+                    <p className="mt-1 text-[13px] font-bold text-[#0D1B2A]">
+                      {account.hasPendingProfileChanges
+                        ? "Profile Changes Under Review"
+                        : account.approvalStatus === "approved"
+                          ? "Verified"
+                          : account.approvalStatus === "rejected"
+                            ? "Application Rejected"
+                            : "Under Review"}
+                    </p>
+
+                    <p className="mt-1 text-[12px] leading-relaxed text-[#415A77]">
+                      {account.hasPendingProfileChanges
+                        ? "Your profile changes have been submitted and are awaiting admin approval. Your existing approved profile remains active until the changes are reviewed."
+                        : account.approvalStatus === "approved"
+                          ? "Your vendor profile has been verified by the HarEvent team. You can now access your approved vendor features."
+                          : account.approvalStatus === "rejected"
+                            ? "Your application was not approved. Please review the feedback and update your application."
+                            : "The HarEvent team is reviewing your profile. Once approved, this status will change."}{" "}
+>>>>>>> origin/deployment
                     </p>
                   </div>
                 </div>
@@ -243,7 +307,11 @@ export default function DashboardHome() {
                 Total Leads
               </p>
               <p className="mt-0.5 text-[20px] font-bold tabular-nums text-white">
+<<<<<<< HEAD
                 {enquiries.length}
+=======
+                {totalLeads}
+>>>>>>> origin/deployment
               </p>
             </div>
             <div className="vd-hero-stat-cell">
@@ -470,7 +538,13 @@ export default function DashboardHome() {
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
+<<<<<<< HEAD
                   onClick={() => setInquiryPage(Math.max(1, activeInquiryPage - 1))}
+=======
+                  onClick={() =>
+                    setInquiryPage(Math.max(1, activeInquiryPage - 1))
+                  }
+>>>>>>> origin/deployment
                   disabled={activeInquiryPage === 1}
                   className={PAGE_BUTTON_CLASS}
                 >

@@ -385,7 +385,14 @@ export default function EventPlanners() {
                   initial={{ opacity: 0, y: 24 }}
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true, margin: "-60px" }}
+<<<<<<< HEAD
                   transition={{ duration: 0.5, delay: Math.min(index, 6) * 0.05 }}
+=======
+                  transition={{
+                    duration: 0.5,
+                    delay: Math.min(index, 6) * 0.05,
+                  }}
+>>>>>>> origin/deployment
                   className="group relative flex h-full flex-col overflow-hidden rounded-[22px] border border-[#F1DDE5] bg-white shadow-[0_5px_18px_rgba(0,0,0,0.06)] ring-1 ring-black/5 transition-[border-color,box-shadow,transform] duration-300 hover:-translate-y-1 hover:border-[#E9A0BA] hover:shadow-[0_14px_30px_rgba(48,35,43,0.16)]"
                 >
                   <span className="pointer-events-none absolute left-0 top-0 z-30 h-[3px] w-0 bg-gradient-to-r from-[#D4145A] to-[#FF7628] transition-[width] duration-500 group-hover:w-full" />

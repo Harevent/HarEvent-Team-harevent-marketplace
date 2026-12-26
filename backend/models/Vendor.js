@@ -54,6 +54,14 @@ const locationSchema = new mongoose.Schema(
       required: true,
       trim: true,
     },
+<<<<<<< HEAD
+=======
+    cityCode: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+>>>>>>> origin/deployment
     state: {
       type: String,
       trim: true,
@@ -183,6 +191,7 @@ const vendorSchema = new mongoose.Schema(
           ref: "EventType",
         },
       ],
+<<<<<<< HEAD
       required: true,
       validate: [
         {
@@ -194,6 +203,13 @@ const vendorSchema = new mongoose.Schema(
           message: "Event type IDs must not contain duplicates",
         },
       ],
+=======
+      default: [],
+      validate: {
+        validator: containsUniqueObjectIds,
+        message: "Event type IDs must not contain duplicates",
+      },
+>>>>>>> origin/deployment
     },
     contactPhone: {
       type: String,
@@ -239,6 +255,14 @@ const vendorSchema = new mongoose.Schema(
       trim: true,
       default: "",
     },
+<<<<<<< HEAD
+=======
+    districtCode: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+>>>>>>> origin/deployment
     pincode: {
       type: String,
       trim: true,
@@ -249,6 +273,14 @@ const vendorSchema = new mongoose.Schema(
       trim: true,
       default: "",
     },
+<<<<<<< HEAD
+=======
+    typicalResponseTime: {
+      type: String,
+      trim: true,
+      default: "Within 6 hours",
+    },
+>>>>>>> origin/deployment
 
     location: {
       type: locationSchema,
@@ -431,6 +463,27 @@ const vendorSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+<<<<<<< HEAD
+=======
+    isSuspended: {
+      type: Boolean,
+      default: false,
+    },
+    suspensionReason: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    suspendedAt: {
+      type: Date,
+      default: null,
+    },
+    suspendedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
+>>>>>>> origin/deployment
     deletedAt: {
       type: Date,
       default: null,
