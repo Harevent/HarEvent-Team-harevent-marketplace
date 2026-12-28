@@ -152,6 +152,8 @@ function AppFloatingActionsRoute({ isChecklistOpen, isIntroFinished }) {
   const { pathname } = useLocation();
   const isAdminPath = pathname.startsWith("/admin");
 
+  if (isAdminPath) return null;
+
   return (
     <AppFloatingActions
       isChecklistOpen={isChecklistOpen}

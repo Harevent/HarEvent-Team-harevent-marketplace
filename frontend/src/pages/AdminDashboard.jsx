@@ -320,10 +320,22 @@ export default function AdminDashboard() {
 
           // Business information
           businessName: vendor.businessName || "",
+          
           owner: vendor.userId?.fullName || "",
           phone: vendor.contactPhone || vendor.userId?.phoneNumber || "",
           email: vendor.contactEmail || vendor.userId?.email || "",
           category: category || "Uncategorized",
+          serviceType:
+  vendor.selectedCategories
+    ?.flatMap((item) =>
+      (item.serviceIds || []).map((service) =>
+        typeof service === "object" ? service.name : ""
+      )
+    )
+    .filter(Boolean)
+    .join(", ") ||
+  vendor.serviceCategory ||
+  "",
 
           // Location
           addressLine: vendor.location?.address || "",
@@ -371,17 +383,38 @@ export default function AdminDashboard() {
           })),
           brochureCount: vendor.brochures?.length || 0,
 
-          services: (vendor.customServices || []).map((service) => ({
-            ...service,
-            showOnCustomerPage: service.showOnCustomerPage !== false,
-          })),
+services: [
+  ...(Array.isArray(vendor.selectedVendorServiceIds)
+    ? vendor.selectedVendorServiceIds
+        .filter((service) => service && typeof service === "object")
+        .map((service) => ({
+          ...service,
+          id: String(service._id || service.id || ""),
+          name: service.name || "",
+          isCustom: false,
+          showOnCustomerPage: true,
+        }))
+    : []),
+
+  ...(Array.isArray(vendor.customServices)
+    ? vendor.customServices.map((service, index) => ({
+        ...service,
+        id: String(service._id || service.id || `custom-${index}`),
+        name: service.name || service.serviceName || "",
+        isCustom: true,
+        showOnCustomerPage: service.showOnCustomerPage !== false,
+      }))
+    : []),
+],
 
           submittedAt: vendor.createdAt,
           updatedAt: vendor.updatedAt,
         };
       });
 
-      setVendors(normalizedVendors);
+  
+
+setVendors(normalizedVendors);
     } catch (error) {
       console.error("Registered vendor loading failed:", error);
     }

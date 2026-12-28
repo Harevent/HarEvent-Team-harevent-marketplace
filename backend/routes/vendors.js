@@ -327,12 +327,13 @@ router.get("/", async (req, res, next) => {
         packagesByUser.set(userKey, []);
       }
 
-      packagesByUser.get(userKey).push({
-        id: String(pkg._id),
-        name: pkg.name,
-        price: pkg.price,
-        inclusions: pkg.inclusions,
-      });
+ packagesByUser.get(userKey).push({
+  id: String(pkg._id),
+  name: pkg.name,
+  price: pkg.price,
+  inclusions: pkg.inclusions,
+  published: Boolean(pkg.published),
+});
     }
 
     const vendorsWithPackages = vendors.map((vendor) => ({

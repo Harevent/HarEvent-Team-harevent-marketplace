@@ -168,17 +168,19 @@ function getCompletion(vendor) {
         vendor.startingPrice !== undefined,
       ),
     ],
-    [
-      "Business Location & Service Areas",
-      Boolean(
-        vendor.addressLine?.trim() &&
-        vendor.city?.trim() &&
-        vendor.district?.trim() &&
-        vendor.state?.trim() &&
-        /^[1-9]\d{5}$/.test(String(vendor.pincode || "").replace(/\D/g, "")) &&
-        vendor.cities?.length > 0,
-      ),
-    ],
+   [
+  "Business Location & Service Areas",
+  Boolean(
+    vendor.addressLine?.trim() &&
+    vendor.city?.trim() &&
+    vendor.district?.trim() &&
+    vendor.state?.trim() &&
+    /^[1-9]\d{5}$/.test(
+      String(vendor.pincode || "").replace(/\D/g, "")
+    ) &&
+    (vendor.serviceAreas || vendor.cities || []).length > 0
+  ),
+],
     [
       "Customer Contact Channels",
       Boolean(
@@ -193,7 +195,13 @@ function getCompletion(vendor) {
       (vendor.services || []).filter((service) => service.showOnCustomerPage)
         .length >= 2,
     ],
-    ["Service Packages & Pricing", Number(vendor.packagesCount || 0) >= 1],
+  [
+  "Service Packages & Pricing",
+  Boolean(
+    Number(vendor.packagesCount || 0) >= 1 ||
+    (Array.isArray(vendor.packages) && vendor.packages.length >= 1)
+  ),
+],
     ["Portfolio Media Photos", Number(vendor.mediaCount || 0) >= 4],
     ["Digital Brochure / Rate Card", Number(vendor.brochureCount || 0) >= 1],
     ["Owner Identity Verification", Boolean(vendor.documents?.pan?.publicId)],
@@ -586,11 +594,11 @@ useEffect(() => {
         const vendorId = change.vendorId || change.userId?.vendorId;
 
         const vendor = vendors.find(
-          (item) =>
-            String(item.vendorId) === String(vendorId) ||
-            String(item._id) === String(vendorId),
-        );
-
+  (item) =>
+    String(item.publicVendorId) === String(vendorId) ||
+    String(item.vendorId) === String(vendorId) ||
+    String(item._id) === String(vendorId),
+);
         const changes = change.changes || {};
 
         return {
@@ -616,7 +624,16 @@ useEffect(() => {
             vendor?.location?.city ||
             changes.addressCity ||
             "—",
-          category: vendor?.category || changes.category || "—",
+          category:
+  vendor?.category?.name ||
+  vendor?.category ||
+  vendor?.primaryCategoryId?.name ||
+  vendor?.serviceCategory ||
+  changes?.category?.name ||
+  changes?.category ||
+  changes?.primaryCategoryId?.name ||
+  changes?.serviceCategory ||
+  "—",
           submittedAt: change.submittedAt || change.createdAt,
           stage: STAGE_LABELS[change.status] || change.status,
           kyc: vendor?.documents?.pan?.status || "not_submitted",
@@ -630,6 +647,16 @@ useEffect(() => {
         new Date(a.submittedAt || 0).getTime(),
     );
   }, [vendorApplications, vendors, profileChanges]);
+const samerChanges = profileChanges.filter(
+  (change) => change.vendorId === "HEV-002"
+);
+
+const samerVendor = vendors.find(
+  (vendor) => vendor.publicVendorId === "HEV-002"
+);
+
+
+
 
 const filteredQueue = useMemo(() => {
   const text = query.trim().toLowerCase();
@@ -1621,8 +1648,7 @@ requestedFields: application.requestedFields || [],
       : getWarnings(vendor);
 
     const completion = getCompletion(reviewData);
-    console.log("Completion details:", completion);
-    console.log("Review data:", reviewData);
+
 
     return (
       <div className="vm-section vm-decision">
@@ -1778,6 +1804,8 @@ requestedFields: application.requestedFields || [],
       ? application.services || []
       : profile.services || [];
 
+
+
     return (
       <>
         {renderKeyValue("Registration & identity", [
@@ -1819,13 +1847,27 @@ requestedFields: application.requestedFields || [],
               ? profile.primaryCategoryId?.name || profile.serviceCategory
               : profile.category,
           ],
-          [
-            "Service type",
-            isApplication ? profile.serviceCategory : profile.serviceType,
-          ],
+        
+[
+  "Service type",
+  isApplication
+    ? profile.serviceCategory || "—"
+    : [
+        ...(profile.selectedCategories || []).flatMap((selection) =>
+          (selection.serviceIds || []).map((service) =>
+            typeof service === "object"
+              ? service?.name
+              : ""
+          )
+        ),
+      ]
+        .filter(Boolean)
+        .filter((name, index, array) => array.indexOf(name) === index)
+        .join(", ") || "—",
+],
           [
             "Experience",
-            profile.experienceYears ? `${profile.experienceYears} years` : "",
+            profile.experienceYears ? `${profile.experienceYears}` : "",
           ],
           ["Starting price", fmtMoney(profile.startingPrice)],
           ["Response time", profile.typicalResponseTime],
@@ -2085,12 +2127,9 @@ requestedFields: application.requestedFields || [],
   }
 
   function renderMediaSection(vendor) {
-    console.log("BROCHURE DEBUG:", {
-      vendorId: vendor?._id,
-      brochures: vendor?.brochures,
-    });
+   
 
-    console.log("VENDOR OBJECT:", vendor);
+    
     const mediaItems = (vendor.media || []).length
       ? vendor.media
       : Array.from({ length: Number(vendor.mediaCount || 0) }, (_, i) => ({
@@ -2100,7 +2139,7 @@ requestedFields: application.requestedFields || [],
             `${vendor.businessName} — Portfolio photo ${i + 1}`,
           ),
         }));
-    console.log("RAW BROCHURES IN renderMediaSection:", vendor.brochures);
+   
     const brochureItems = (vendor.brochures || []).map((item) => {
       if (typeof item === "string") {
         return { name: item, file: `${item}.pdf`, url: "", _id: "" };
@@ -3067,7 +3106,7 @@ function renderAuditSection(vendor) {
     }
   }
   function renderApplicationDrawer(application) {
-    console.log("DRAWER DOCUMENT DATA:", application.documents);
+
     const documents = [
       ["PAN Document", application.documents?.pan],
       ["GST Document", application.documents?.gst],

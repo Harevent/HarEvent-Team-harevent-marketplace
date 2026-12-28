@@ -23,16 +23,11 @@ export default function AdminLogin() {
   const [busy, setBusy] = useState(false);
 
   function enterConsole(user, token) {
-    console.log("TOKEN RECEIVED:", Boolean(token));
 
     localStorage.setItem("harevent_admin_auth", "1");
     localStorage.setItem("harevent_admin_token", token);
     localStorage.setItem("harevent_admin_user", JSON.stringify(user));
 
-    console.log(
-      "TOKEN SAVED:",
-      Boolean(localStorage.getItem("harevent_admin_token")),
-    );
 
     navigate("/admin", { replace: true });
   }
@@ -49,8 +44,7 @@ export default function AdminLogin() {
         role: "admin",
       });
 
-      console.log("ADMIN LOGIN RESPONSE:", response);
-      console.log("ADMIN TOKEN:", response?.token);
+   
 
       if (!response?.success || !response?.token || !response?.user) {
         setError(response?.message || "Email or password is incorrect.");

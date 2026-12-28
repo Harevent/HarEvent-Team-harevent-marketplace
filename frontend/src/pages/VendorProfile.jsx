@@ -1726,7 +1726,7 @@ export default function VendorProfile() {
                     </div>
 
                     <div className="he-detail">
-                      <dt>Owner / Contact Name</dt>
+                      <dt>Owner Name</dt>
                       <dd>{vendor.ownerName || "—"}</dd>
                     </div>
 

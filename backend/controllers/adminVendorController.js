@@ -11,6 +11,7 @@ const VendorOnboarding = require("../models/VendorOnboarding");
 const VendorPackage = require("../models/VendorPackage");
 const { Readable } = require("stream");
 const VendorProfileChange = require("../models/VendorProfileChange");
+
 function escapeRegex(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
@@ -107,6 +108,178 @@ function buildVendorFilter(query) {
   }
 
   return { filter };
+}
+
+// GET /api/admin/vendors/registered
+
+async function getAllRegisteredVendors(req, res, next) {
+  try {
+    const { page = 1, limit = 100 } = req.query;
+
+    const pageNumber = Number(page);
+    const limitNumber = Number(limit);
+
+    if (
+      !Number.isInteger(pageNumber) ||
+      pageNumber < 1 ||
+      !Number.isInteger(limitNumber) ||
+      limitNumber < 1 ||
+      limitNumber > 100
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid pagination parameters.",
+      });
+    }
+
+    const result = buildVendorFilter({
+      ...req.query,
+      status: req.query.status || "all",
+    });
+
+    if (result.error) {
+      return res.status(400).json({
+        success: false,
+        message: result.error,
+      });
+    }
+
+    const skip = (pageNumber - 1) * limitNumber;
+
+    const [vendors, total] = await Promise.all([
+      Vendor.find(result.filter)
+        .select("-__v")
+        .populate(
+          "userId",
+          "fullName phoneNumber email vendorId isPhoneVerified"
+        )
+        .populate("categoryIds", "name slug")
+     .populate("selectedVendorServiceIds", "name slug")
+        .populate("selectedCategories.categoryId", "name slug")
+        .populate("selectedCategories.serviceIds", "name slug")
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limitNumber)
+        .lean(),
+
+      Vendor.countDocuments(result.filter),
+    ]);
+
+    // Fetch packages using vendor owner userId.
+    const userIds = vendors
+      .map((vendor) => vendor.userId?._id)
+      .filter(Boolean)
+      .map(String);
+
+    const allPackages = userIds.length
+      ? await VendorPackage.find({
+          userId: { $in: userIds },
+        })
+          .select("-__v")
+          .sort({ createdAt: -1 })
+          .lean()
+      : [];
+
+    const packagesByUserId = new Map();
+
+    allPackages.forEach((pkg) => {
+      const userId = String(pkg.userId);
+
+      if (!packagesByUserId.has(userId)) {
+        packagesByUserId.set(userId, []);
+      }
+
+      packagesByUserId.get(userId).push(pkg);
+    });
+
+    // Fetch subscriptions for registered vendors.
+    const vendorIds = vendors.map((vendor) => vendor._id);
+
+    const subscriptions = vendorIds.length
+      ? await VendorSubscription.find({
+          vendorId: { $in: vendorIds },
+        })
+          .populate(
+            "planId",
+            "name slug priceAmount currency billingPeriod"
+          )
+          .sort({ createdAt: -1 })
+          .lean()
+      : [];
+
+   
+
+    const subscriptionByVendorId = new Map();
+
+    subscriptions.forEach((subscription) => {
+      const vendorId = String(subscription.vendorId);
+
+      if (!subscriptionByVendorId.has(vendorId)) {
+        subscriptionByVendorId.set(vendorId, subscription);
+      }
+    });
+   
+
+    // Build final vendor response.
+    const data = vendors.map((vendor) => {
+      const subscription = subscriptionByVendorId.get(
+        String(vendor._id)
+      );
+
+
+const serviceTypes = [
+  ...(vendor.selectedVendorServiceIds || []).map((service) =>
+    typeof service === "object" ? service?.name || "" : ""
+  ),
+
+  ...(vendor.selectedCategories || []).flatMap((selected) =>
+    (selected.serviceIds || []).map((service) =>
+      typeof service === "object" ? service?.name || "" : ""
+    )
+  ),
+].filter(Boolean);
+
+const uniqueServiceTypes = [...new Set(serviceTypes)];
+
+
+      return {
+        ...vendor,
+
+        packages:
+          packagesByUserId.get(String(vendor.userId?._id)) || [],
+
+        serviceType: uniqueServiceTypes.join(", "),
+
+        plan: subscription?.planId?.name || "—",
+
+        subscription: subscription
+          ? {
+              status: subscription.status,
+              plan: subscription.planId,
+              finalAmount: subscription.finalAmount,
+              startsAt: subscription.startsAt,
+              expiresAt: subscription.expiresAt,
+            }
+          : null,
+      };
+    });
+
+    return res.status(200).json({
+      success: true,
+      count: data.length,
+      total,
+      page: pageNumber,
+      limit: limitNumber,
+      totalPages: Math.ceil(total / limitNumber),
+      data,
+    });
+  } catch (error) {
+    console.error(
+      "GET ALL REGISTERED VENDORS ERROR:",
+      error.stack || error
+    );
+    return next(error);
+  }
 }
 
 // GET /api/admin/vendors
@@ -329,73 +502,7 @@ if (status === "pending") {
   }
 }
 
-// GET /api/admin/vendors/registered
-async function getAllRegisteredVendors(req, res, next) {
-  try {
-    const {
-      page = 1,
-      limit = 10,
-    } = req.query;
 
-    const pageNumber = Number(page);
-    const limitNumber = Number(limit);
-
-    if (
-      !Number.isInteger(pageNumber) ||
-      pageNumber < 1 ||
-      !Number.isInteger(limitNumber) ||
-      limitNumber < 1 ||
-      limitNumber > 100
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid pagination parameters.",
-      });
-    }
-
-    // Default to all registered vendors, not only pending vendors.
-    const result = buildVendorFilter({
-      ...req.query,
-      status: req.query.status || "all",
-    });
-
-    if (result.error) {
-      return res.status(400).json({
-        success: false,
-        message: result.error,
-      });
-    }
-
- const [vendors, total] = await Promise.all([
-  Vendor.find(result.filter)
-    .select("-__v")
-    .populate(
-      "userId",
-      "fullName phoneNumber email vendorId isPhoneVerified"
-    )
-    .populate("categoryIds", "name slug")
-    .sort({ createdAt: -1 })
-    .skip((pageNumber - 1) * limitNumber)
-    .limit(limitNumber)
-    .lean(),
-
-  Vendor.countDocuments(result.filter),
-]);
-
-    return res.status(200).json({
-      success: true,
-      message: "Registered vendors fetched successfully.",
-      count: vendors.length,
-      total,
-      page: pageNumber,
-      limit: limitNumber,
-      totalPages: Math.ceil(total / limitNumber),
-      data: vendors,
-    });
-  } catch (error) {
-    return next(error);
-  }
-}
 // GET /api/admin/vendors/export
 async function exportVendorsCsv(req, res, next) {
   try {
@@ -482,6 +589,17 @@ async function getVendorApplicationById(req, res, next) {
         message: "Vendor application not found.",
       });
     }
+
+    // Fetch packages belonging to this vendor account.
+const packages = await VendorPackage.find({
+  userId: String(application.userId?._id || application.userId),
+})
+  .select("-__v")
+  .sort({ createdAt: -1 })
+  .lean();
+
+application.packages = packages;
+application.packagesCount = packages.length;
     
     return res.status(200).json({
       success: true,
@@ -602,13 +720,28 @@ async function approveVendor(req, res, next) {
         throw new Error("EVENT_TYPES_NOT_CONFIGURED");
       }
 
-      // Validate selected vendor services.
-      const selectedServiceIds = (onboarding.services || [])
-        .filter(
-          (service) =>
-            service.showOnCustomerPage === true && service.isCustom !== true,
-        )
-        .map((service) => service.id);
+    // Debug: Check services saved in vendor onboarding.
+console.log(
+  "APPROVAL ONBOARDING SERVICES:",
+  JSON.stringify(onboarding.services, null, 2)
+);
+
+// Validate selected vendor services.
+const selectedServiceIds = [
+  ...new Set(
+    (onboarding.services || [])
+      .filter(
+        (service) =>
+          service.showOnCustomerPage !== false &&
+          service.isCustom !== true,
+      )
+      .map((service) => service.id || service._id)
+      .filter(Boolean)
+      .map(String),
+  ),
+];
+
+console.log("EXTRACTED SELECTED SERVICE IDS:", selectedServiceIds);
 
       if (
         selectedServiceIds.some(
@@ -634,13 +767,17 @@ async function approveVendor(req, res, next) {
         throw new Error("INVALID_VENDOR_SERVICES");
       }
 
-      const customServices = (onboarding.services || [])
-        .filter((service) => service.isCustom === true)
-        .map((service) => ({
-          name: service.name,
-          showOnCustomerPage: service.showOnCustomerPage,
-        }))
-        .filter((service) => service.name?.trim().length >= 3);
+     const customServices = (onboarding.services || [])
+  .filter(
+    (service) =>
+      service.isCustom === true &&
+      typeof service.name === "string" &&
+      service.name.trim().length >= 3,
+  )
+  .map((service) => ({
+    name: service.name.trim(),
+    showOnCustomerPage: service.showOnCustomerPage !== false,
+  }));
 
       const prepareDocument = (document) => ({
         publicId: document?.publicId || "",
@@ -1889,10 +2026,11 @@ async function viewVendorBrochure(req, res, next) {
 }
 
 // PATCH /api/admin/vendors/:id/documents/:documentType/review
+
 async function reviewVendorDocument(req, res, next) {
   try {
     const { id, documentType } = req.params;
-    const { status, rejectionReason } = req.body;
+    const { status, rejectionReason } = req.body || {};
 
     const allowedTypes = ["pan", "gst", "businessLicense"];
 
@@ -1916,8 +2054,19 @@ async function reviewVendorDocument(req, res, next) {
         message: "Status must be approved or rejected.",
       });
     }
+
     const reason =
-      typeof rejectionReason === "string" ? rejectionReason.trim() : "";
+      typeof rejectionReason === "string"
+        ? rejectionReason.trim()
+        : "";
+
+    if (status === "rejected" && !reason) {
+      return res.status(400).json({
+        success: false,
+        message: "A rejection reason is required.",
+      });
+    }
+
     const application = await VendorOnboarding.findById(id);
 
     if (!application) {
@@ -1926,16 +2075,21 @@ async function reviewVendorDocument(req, res, next) {
         message: "Vendor application not found.",
       });
     }
-       if (!["pending", "under_review", "resubmitted"].includes(application.status)) {
-  return res.status(400).json({
-    success: false,
-    message: "Documents can only be reviewed for applications awaiting review.",
-  });
 
+    if (
+      !["pending", "under_review", "resubmitted"].includes(
+        application.status
+      )
+    ) {
+      return res.status(400).json({
+        success: false,
+        message:
+          "Documents can only be reviewed for applications awaiting review.",
+      });
+    }
+
+    // Get the document after validating the application.
     const document = application.documents?.[documentType];
-
- 
-}
 
     if (!document?.publicId) {
       return res.status(404).json({
@@ -1945,7 +2099,8 @@ async function reviewVendorDocument(req, res, next) {
     }
 
     document.status = status;
-    document.rejectionReason = status === "rejected" ? reason : "";
+    document.rejectionReason =
+      status === "rejected" ? reason : "";
     document.reviewedAt = new Date();
 
     await application.save();
@@ -1965,6 +2120,7 @@ async function reviewVendorDocument(req, res, next) {
     return next(error);
   }
 }
+
 
 module.exports = {
   getVendorApplications,

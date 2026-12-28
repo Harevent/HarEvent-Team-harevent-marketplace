@@ -1036,6 +1036,7 @@ const [requestedFields, setRequestedFields] = useState([]);
 
   // Account Manage — Packages (Package Name, Price, Inclusions, Edit, Delete, Publish)
   const [packages, setPackages] = useState([]);
+
   const [packagesLoading, setPackagesLoading] = useState(false);
   const [packagesSaving, setPackagesSaving] = useState(false);
   const [packageForm, setPackageForm] = useState(INITIAL_PACKAGE_FORM);
@@ -1587,9 +1588,7 @@ const [requestedFields, setRequestedFields] = useState([]);
           ...publicDetailsResponse.data,
         }));
 
-        hotToast.success(
-          "Profile changes submitted for admin approval. Public details updated successfully.",
-        );
+       hotToast.success("Business details submitted for approval.");
       } catch (error) {
         hotToast.error(
           error?.response?.data?.message ||

@@ -13,6 +13,7 @@ const {
 } = require("../validators/vendorValidator");
 
 async function registerVendor(req, res, next) {
+  
   // 1. Validate the registration request.
   const validation = vendorRegistrationSchema.safeParse(req.body);
 
@@ -38,6 +39,10 @@ async function registerVendor(req, res, next) {
     serviceAreas = [],
     startingPrice,
   } = validation.data;
+  console.log(
+  "VENDOR REGISTRATION SELECTED CATEGORIES:",
+  JSON.stringify(selectedCategories, null, 2)
+);
 
   // 2. Use identity verified by Firebase middleware.
   const { firebaseUid, phoneNumber } = req.firebaseUser;
@@ -279,6 +284,7 @@ async function getMyVendorProfile(req, res, next) {
           "description",
           "categoryIds",
           "selectedCategories",
+          "selectedVendorServiceIds",
           "eventTypeIds",
           "contactPhone",
           "contactEmail",
@@ -304,10 +310,11 @@ async function getMyVendorProfile(req, res, next) {
           "updatedAt",
         ].join(" "),
       )
-      .populate("categoryIds", "name slug")
-      .populate("selectedCategories.categoryId", "name slug")
-      .populate("selectedCategories.serviceIds", "name slug")
-      .populate("eventTypeIds", "name slug")
+     .populate("categoryIds", "name slug")
+.populate("selectedCategories.categoryId", "name slug")
+.populate("selectedCategories.serviceIds", "name slug")
+.populate("selectedVendorServiceIds", "name slug")
+.populate("eventTypeIds", "name slug")
       .lean();
 
     if (!vendor) {

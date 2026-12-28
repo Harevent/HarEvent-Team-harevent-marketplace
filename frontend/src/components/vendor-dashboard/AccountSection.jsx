@@ -459,7 +459,7 @@ const showChangesRequested =
 
               <label className="block">
                 <span className="text-[13px] font-semibold text-[#415A77]">
-                  Owner / Contact Name <span className="text-red-500">*</span>
+                  Owner Name <span className="text-red-500">*</span>
                 </span>
                 <input
                   type="text"
