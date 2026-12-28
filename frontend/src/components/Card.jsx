@@ -22,7 +22,7 @@ export function VendorCard({
       whileInView={{ opacity: 1, y: 0, scale: 1 }}
       viewport={{ once: true, margin: "-60px" }}
       transition={{ duration: 0.55, delay: index * 0.08, ease: EASE_OUT }}
-      className="group relative flex flex-col overflow-hidden rounded-[15px] border border-[#F1DDE5] bg-white shadow-[0_3px_14px_rgba(71,34,52,0.04)] transition-[border-color,box-shadow] duration-300 hover:border-[#E9A0BA] hover:shadow-[0_18px_38px_rgba(71,34,52,0.16)] sm:min-h-[408px]"
+      className="group relative flex flex-col overflow-hidden rounded-[15px] border border-[#F1DDE5] bg-white shadow-[0_3px_14px_rgba(71,34,52,0.04)] transition-[border-color,box-shadow] duration-300 hover:border-[#E9A0BA] hover:shadow-[0_18px_38px_rgba(71,34,52,0.16)]"
     >
       <span className="pointer-events-none absolute left-0 top-0 z-30 h-[3px] w-0 bg-gradient-to-r from-[#D4145A] to-[#FF7628] transition-[width] duration-[700ms] group-hover:w-full" />
       {!disableActionNavigation && (
@@ -104,7 +104,7 @@ export function VendorCard({
         </p>
 
         <div
-          className={`${showPricing ? "mt-auto pt-3" : "mt-2 pt-1"} relative z-20 flex gap-2`}
+          className={`${showPricing ? "mt-auto pt-4" : "mt-4"} relative z-20 flex gap-2`}
         >
           {disableActionNavigation ? (
             <button
@@ -150,7 +150,7 @@ export function EmptyVendorCard({ category }) {
   const isAll = category === "All";
 
   return (
-    <article className="flex flex-col overflow-hidden rounded-[15px] border border-[#F1DDE5] bg-white shadow-[0_3px_14px_rgba(71,34,52,0.04)] sm:min-h-[408px]">
+    <article className="flex flex-col overflow-hidden rounded-[15px] border border-[#F1DDE5] bg-white shadow-[0_3px_14px_rgba(71,34,52,0.04)]">
       <div className="flex h-[186px] shrink-0 items-center justify-center bg-gradient-to-br from-[#FFF0F5] via-[#FFF8F2] to-[#FCE4EC] text-[#D4145A]/50 sm:h-[196px] lg:h-[206px]">
         {isAll ? (
           <BriefcaseBusiness size={28} strokeWidth={1.5} />
@@ -172,7 +172,7 @@ export function EmptyVendorCard({ category }) {
           Business details and portfolio will appear when available.
         </p>
 
-        <div className="mt-auto flex gap-2">
+        <div className="mt-auto flex gap-2 pt-4">
           <Link
             to="/enquiry"
             state={{ returnTo }}

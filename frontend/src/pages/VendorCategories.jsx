@@ -1191,6 +1191,8 @@ function VendorDirectory({
                         key={vendor.id}
                         vendor={vendor}
                         index={index}
+                        showCategory={false}
+                        locationBelowName
                         locationLabel={city || undefined}
                       />
                     ))}
