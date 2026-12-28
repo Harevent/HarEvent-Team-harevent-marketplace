@@ -2445,17 +2445,38 @@ function renderAuditSection(vendor) {
 }
 
   function renderLocationWise() {
-    const rows = (locationStats?.locations || []).map((location) => ({
-  city: location.city,
-  state: location.state,
-  total: location.totalRegisteredVendors,
-  active: location.activeVendors,
-  pending: location.pendingApprovalVendors,
-  suspended: location.suspendedVendors,
-  paid: location.paidVendors,
-  free: location.freeVendors,
-  expired: location.expiredSubscriptionVendors,
-}));
+const rows = (locationStats?.locations || []).map((location) => {
+  const profileChangeRequests = (profileChanges || []).filter((change) => {
+    if (change.status !== "pending") return false;
+
+    const requestCity = String(
+      change.currentAddressCity || "",
+    ).trim().toLowerCase();
+
+    const requestState = String(
+      change.currentState || "",
+    ).trim().toLowerCase();
+
+    return (
+      requestCity === String(location.city || "").trim().toLowerCase() &&
+      requestState === String(location.state || "").trim().toLowerCase()
+    );
+  });
+
+  return {
+    city: location.city,
+    state: location.state,
+    total: location.totalRegisteredVendors,
+    active: location.activeVendors,
+    pending:
+      Number(location.pendingApprovalVendors || 0) +
+      profileChangeRequests.length,
+    suspended: location.suspendedVendors,
+    paid: location.paidVendors,
+    free: location.freeVendors,
+    expired: location.expiredSubscriptionVendors,
+  };
+});
 
 
     return (
