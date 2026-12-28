@@ -993,14 +993,7 @@ const showChangesRequested =
                   social/web links.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={handleSaveAccountDetails}
-                disabled={isApplicationLocked}
-                className="vd-btn-secondary h-9.5 px-4"
-              >
-                Validate &amp; Save
-              </button>
+             
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
