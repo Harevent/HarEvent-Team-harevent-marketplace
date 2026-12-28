@@ -13,6 +13,7 @@ import {
   MessageSquare,
   ShieldCheck,
   Store,
+  X,
 } from "lucide-react";
 import { useVendorDashboard } from "./VendorDashboardContext";
 
@@ -38,9 +39,17 @@ export default function DashboardHome() {
     handleSelectLead,
     pendingEnquiryCount,
     setPreviewModalOpen,
+    isOnboarding,
+onboardingStatus,
+requestChangesNote,
+requestedFields,
   } = useVendorDashboard();
-  const [verificationInfoOpen, setVerificationInfoOpen] = useState(false);
-  const [inquiryPage, setInquiryPage] = useState(1);
+const [verificationInfoOpen, setVerificationInfoOpen] = useState(false);
+const [inquiryPage, setInquiryPage] = useState(1);
+const [showAdminMessage, setShowAdminMessage] = useState(false);
+
+const showChangesRequested =
+  isOnboarding && onboardingStatus === "changes_requested";
   const totalInquiryPages = Math.max(
     1,
     Math.ceil(enquiries.length / INQUIRIES_PER_PAGE),
@@ -59,7 +68,9 @@ export default function DashboardHome() {
   const inquiryRangeEnd = Math.min(
     activeInquiryPage * INQUIRIES_PER_PAGE,
     enquiries.length,
+    
   );
+  
   return (
     <div className="space-y-6">
       {/* Asymmetric Split Executive Header */}
@@ -192,11 +203,10 @@ export default function DashboardHome() {
             </div>
           </div>
 
-          <div className="mt-5 flex flex-wrap items-center gap-2.5 border-t border-[#E0E1DD] pt-4">
-            <button
+<div className="mt-5 flex flex-nowrap items-center gap-2.5 border-t border-[#E0E1DD] pt-4 overflow-x-auto">            <button
               type="button"
               onClick={() => goToSection("account", "details")}
-              className="vd-btn-primary h-9.5 px-4"
+              className="vd-btn-primary h-13 px-4"
             >
               <Store size={15} />
               <span>Account Manage</span>
@@ -205,7 +215,7 @@ export default function DashboardHome() {
             <button
               type="button"
               onClick={() => setPreviewModalOpen(true)}
-              className="vd-btn-secondary h-9.5 px-4"
+              className="vd-btn-secondary h-13 px-4"
             >
               <Eye size={15} className="text-[#415A77]" />
               <span>Preview Customer View</span>
@@ -214,11 +224,21 @@ export default function DashboardHome() {
             <button
               type="button"
               onClick={() => goToSection("leads")}
-              className="vd-btn-secondary h-9.5 px-4"
+              className="vd-btn-secondary h-13 px-4"
             >
               <MessageSquare size={15} className="text-[#415A77]" />
               <span>Inquiries ({enquiries.length})</span>
             </button>
+            {showChangesRequested && (
+  <button
+    type="button"
+    onClick={() => setShowAdminMessage(true)}
+    className="inline-flex h-13 items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-4 text-sm font-semibold text-amber-800 transition hover:bg-amber-100"
+  >
+    <MessageSquare size={15} />
+    <span>Review Request</span>
+  </button>
+)}
           </div>
         </div>
 
@@ -607,6 +627,114 @@ export default function DashboardHome() {
           })}
         </div>
       </section>
+          {/* Admin Change Request Popup */}
+      {showChangesRequested && showAdminMessage && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-[#0D1B2A]/55 p-4 backdrop-blur-sm"
+          onClick={() => setShowAdminMessage(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="admin-message-title"
+            className="w-full max-w-lg overflow-hidden rounded-2xl border border-[#E0E1DD] bg-white shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-[#E0E1DD] px-6 py-5">
+              <div className="flex items-center gap-3">
+                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
+                  <MessageSquare size={21} />
+                </div>
+
+                <div>
+                  <h3
+                    id="admin-message-title"
+                    className="text-lg font-bold text-[#0D1B2A]"
+                  >
+                    Changes Requested
+                  </h3>
+                  <p className="text-xs text-[#778DA9]">
+                    Feedback from HarEvent Admin
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setShowAdminMessage(false)}
+                className="flex h-9 w-9 items-center justify-center rounded-lg text-[#778DA9] hover:bg-[#F4F5F3]"
+              >
+                <X size={19} />
+              </button>
+            </div>
+
+            <div className="space-y-5 p-6">
+              <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
+                <p className="mb-2 text-xs font-bold uppercase tracking-wider text-amber-800">
+                  Message from Admin
+                </p>
+
+                <p className="whitespace-pre-wrap text-sm leading-7 text-[#1B263B]">
+                  {requestChangesNote ||
+                    "Please review and update your application."}
+                </p>
+              </div>
+
+              {requestedFields?.length > 0 && (
+                <div>
+                  <h4 className="mb-3 text-sm font-bold text-[#0D1B2A]">
+                    Information requiring correction
+                  </h4>
+
+                  <div className="space-y-2">
+                    {requestedFields.map((field, index) => (
+                      <div
+                        key={`${field}-${index}`}
+                        className="flex items-center gap-2.5 rounded-lg border border-[#E0E1DD] bg-[#F8F9F8] px-3.5 py-3"
+                      >
+                        <span className="h-2 w-2 shrink-0 rounded-full bg-amber-500" />
+                        <span className="text-sm font-medium text-[#415A77]">
+                          {field}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <p className="text-sm leading-relaxed text-[#778DA9]">
+                Please update the requested information and resubmit your
+                application for admin review.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap justify-end gap-3 border-t border-[#E0E1DD] bg-[#F8F9F8] px-6 py-4">
+              <button
+                type="button"
+                onClick={() => setShowAdminMessage(false)}
+                className="vd-btn-secondary h-10 px-4"
+              >
+                Close
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setShowAdminMessage(false);
+                  goToSection("account", "details");
+                }}
+                className="vd-btn-primary h-10 px-4"
+              >
+                <Store size={15} />
+                Account Manage
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
     </div>
   );
 }
+
+  

@@ -26,6 +26,7 @@ import VendorManagement from "./admin/VendorManagement";
 import {
   getVendorApplications,
   getAdminProfileChangeRequests,
+  getAllRegisteredVendors,
 } from "../services/adminVendorService";
 import CustomerManagement from "./admin/CustomerManagement";
 import CategoryManagement from "./admin/CategoryManagement";
@@ -195,7 +196,7 @@ export default function AdminDashboard() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
-  const [vendors, setVendors] = useState(INITIAL_ADMIN_VENDORS);
+ const [vendors, setVendors] = useState([]);
   const [vendorApplications, setVendorApplications] = useState([]);
   const [applicationsLoading, setApplicationsLoading] = useState(false);
   const [applicationsError, setApplicationsError] = useState("");
@@ -227,12 +228,30 @@ export default function AdminDashboard() {
       setApplicationsLoading(true);
       setApplicationsError("");
 
-      try {
-        const [applicationsResponse, profileChangesResponse] =
-          await Promise.all([
-            getVendorApplications(),
-            getAdminProfileChangeRequests({ status: "all" }),
-          ]);
+    try {
+  const [applicationsResponse, profileChangesResponse] =
+    await Promise.all([
+      getVendorApplications({ status: "all" }),
+      getAdminProfileChangeRequests({ status: "all" }),
+    ]);
+
+  console.log("APPLICATIONS API RESPONSE:", applicationsResponse);
+  console.log("PROFILE CHANGES API RESPONSE:", profileChangesResponse);
+
+  console.log("APPLICATION DATA:", applicationsResponse?.data);
+  console.log("PROFILE CHANGE DATA:", profileChangesResponse?.data);
+
+  console.log(
+    "APPLICATION STATUS CHECK:",
+    applicationsResponse?.data?.map((app) => ({
+      id: app._id,
+      businessName: app.businessName,
+      status: app.status,
+      rejectionReason: app.rejectionReason,
+    }))
+  );
+
+  // Keep your existing code below this point unchanged.
 
         if (cancelled) return;
 
@@ -269,25 +288,148 @@ export default function AdminDashboard() {
     };
   }, []);
 
+  //vendor list loading effect
+  useEffect(() => {
+  let cancelled = false;
+
+  const fetchRegisteredVendors = async () => {
+    try {
+      const response = await getAllRegisteredVendors({
+        page: 1,
+        limit: 100,
+        status: "all",
+      });
+
+      if (cancelled) return;
+
+      const registeredVendors = Array.isArray(response.data)
+        ? response.data
+        : [];
+
+      const normalizedVendors = registeredVendors.map((vendor) => {
+        const status = vendor.isSuspended
+          ? "Suspended"
+          : vendor.approvalStatus === "rejected"
+            ? "Rejected"
+            : vendor.approvalStatus === "pending"
+              ? "Pending"
+              : vendor.isActive
+                ? "Active"
+                : "Inactive";
+
+        const category = Array.isArray(vendor.categoryIds)
+          ? vendor.categoryIds
+              .map((item) =>
+                typeof item === "object" ? item.name : "",
+              )
+              .filter(Boolean)
+              .join(", ")
+          : "";
+
+        return {
+          ...vendor,
+
+          // IDs
+          vendorId: String(vendor._id),
+          publicVendorId: vendor.publicVendorId,
+
+          // Business information
+          businessName: vendor.businessName || "",
+          owner: vendor.userId?.fullName || "",
+          phone: vendor.contactPhone || vendor.userId?.phoneNumber || "",
+          email: vendor.contactEmail || vendor.userId?.email || "",
+          category: category || "Uncategorized",
+
+          // Location
+          addressLine: vendor.location?.address || "",
+          city: vendor.location?.city || "",
+          state: vendor.location?.state || "",
+          country: vendor.location?.country || "",
+          district: vendor.district || "",
+          pincode: vendor.pincode || "",
+
+          // Account status
+          status,
+          workflowStage: vendor.approvalStatus,
+          approvalStatus: vendor.approvalStatus,
+          isActive: Boolean(vendor.isActive),
+          isSuspended: Boolean(vendor.isSuspended),
+
+          // Documents
+          documents: vendor.documents || {},
+          kycStatus: vendor.documents?.pan?.status || "not_submitted",
+
+          // Profile
+          about: vendor.description || "",
+          experienceYears: vendor.experienceYears || "",
+          startingPrice: vendor.startingPrice || 0,
+          typicalResponseTime: vendor.typicalResponseTime || "",
+          serviceAreas: vendor.serviceAreas || [],
+          mobileVerified: Boolean(vendor.userId?.isPhoneVerified),
+
+          // Actual uploaded media
+          profilePhoto: vendor.profilePhoto || {},
+          profilePhotoUrl: vendor.profilePhoto?.secureUrl || "",
+          media: (vendor.portfolioMedia || []).map((item) => ({
+            ...item,
+            name: item.originalName || "Portfolio media",
+            file: item.originalName || "",
+            url: item.secureUrl || "",
+          })),
+          mediaCount: vendor.portfolioMedia?.length || 0,
+
+          brochures: (vendor.brochures || []).map((item) => ({
+            ...item,
+            name: item.title || item.originalName || "Brochure",
+            file: item.originalName || "",
+            url: item.secureUrl || "",
+          })),
+          brochureCount: vendor.brochures?.length || 0,
+
+          services: (vendor.customServices || []).map((service) => ({
+            ...service,
+            showOnCustomerPage: service.showOnCustomerPage !== false,
+          })),
+
+          submittedAt: vendor.createdAt,
+          updatedAt: vendor.updatedAt,
+        };
+      });
+
+      setVendors(normalizedVendors);
+    } catch (error) {
+      console.error("Registered vendor loading failed:", error);
+    }
+  };
+
+  if (localStorage.getItem("harevent_admin_auth") === "1") {
+    fetchRegisteredVendors();
+  }
+
+  return () => {
+    cancelled = true;
+  };
+}, []);
+
   useEffect(() => {
     writeDemoSetting("admin_event_categories", eventCategories);
     writeDemoSetting("admin_vendor_categories", vendorCategories);
     writeDemoSetting("admin_subcategories", subcategories);
   }, [eventCategories, vendorCategories, subcategories]);
 
-  const pendingCount = useMemo(
-    () =>
-      vendorApplications.filter((application) =>
-        ["pending", "under_review"].includes(application.status),
-      ).length +
-      vendors.filter((v) =>
-        ["pending", "under_review", "request_changes", "resubmitted"].includes(
-          v.workflowStage,
-        ),
-      ).length +
-      profileChanges.filter((change) => change.status === "pending").length,
-    [vendorApplications, vendors, profileChanges],
-  );
+ const pendingCount = useMemo(
+  () =>
+    vendorApplications.filter((application) =>
+      ["pending", "under_review", "resubmitted"].includes(application.status),
+    ).length +
+    vendors.filter((v) =>
+      ["pending", "under_review", "request_changes", "resubmitted"].includes(
+        v.workflowStage,
+      ),
+    ).length +
+    profileChanges.filter((change) => change.status === "pending").length,
+  [vendorApplications, vendors, profileChanges],
+);
   const activeModuleLabel = NAV.find((n) => n.id === activeModule)?.label || "";
 
   function toggleModule(id) {

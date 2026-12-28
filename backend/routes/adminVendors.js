@@ -2,6 +2,7 @@ const express = require("express");
 const { requireSuperAdmin } = require("../middleware/requireSuperAdmin");
 const {
   getVendorApplications,
+    getAllRegisteredVendors, 
   getVendorLocationStats,
   getVendorApplicationById,
   approveVendor,
@@ -58,6 +59,7 @@ router.get(
 );
 
 // Vendor listing and reports
+router.get("/registered", getAllRegisteredVendors);
 router.get("/", getVendorApplications);
 router.get("/location-stats", getVendorLocationStats);
 router.get("/export", exportVendorsCsv);

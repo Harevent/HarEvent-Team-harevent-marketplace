@@ -1,14 +1,14 @@
 const mongoose = require("mongoose");
 
 const ADMIN_DEPARTMENTS = [
-  "vendor_management",
-  "customer_management",
-  "lead_management",
-  "category_management",
-  "subscription_management",
-  "finance_management",
-  "advertisement_management",
-  "notification_management",
+  "vendor_manager",
+  "customer_manager",
+  "lead_manager",
+  "category_manager",
+  "subscription_manager",
+  "finance_manager",
+  "advertisement_manager",
+  "notification_manager",
   "reports_analytics",
 ];
 

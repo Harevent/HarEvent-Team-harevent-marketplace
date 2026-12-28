@@ -1,3 +1,4 @@
+import AdminDateFilter, { useAdminDateRange } from "./AdminDateFilter";
 import AdminPagination from "./AdminPagination";
 import {
   getCatalog,
@@ -41,6 +42,7 @@ import {
   getVendorManagementActionQueue,
   getVendorCategorySummary,
   getVendorLocationStats,
+  getAllRegisteredVendors, // New import
 } from "../../services/adminVendorService";
 
 import { adminApiRequestBlob } from "../../services/api";
@@ -305,6 +307,16 @@ export default function VendorManagement({
   profileChanges,
   setProfileChanges,
 }) {
+const dateRange = useAdminDateRange();
+
+const filteredProfileChanges = useMemo(
+  () =>
+    (profileChanges || []).filter((change) =>
+      dateRange.includes(change.submittedAt)
+    ),
+  [profileChanges, dateRange]
+);
+
   const [query, setQuery] = useState("");
   const [queueFilter, setQueueFilter] = useState("All");
   const [queueStatus, setQueueStatus] = useState("All");
@@ -518,9 +530,17 @@ useEffect(() => {
 
   const queue = useMemo(() => {
     const applicationCases = vendorApplications
-      .filter((application) =>
-        ["pending", "under_review"].includes(application.status),
-      )
+    
+.filter((application) =>
+  [
+    "pending",
+    "under_review",
+    "resubmitted",
+    "changes_requested",
+    "rejected",
+  ].includes(application.status)
+)
+      
       .map((application) => ({
         key: `application-${application._id}`,
         type: "New application",
@@ -534,20 +554,33 @@ useEffect(() => {
           application.serviceCategory ||
           "—",
         submittedAt: application.submittedAt || application.createdAt,
-        stage:
-          application.status === "under_review"
-            ? "Under review"
-            : "Pending review",
+
+ stage:
+  application.status === "resubmitted"
+    ? "Resubmitted"
+    : application.status === "under_review"
+      ? "Under review"
+      : application.status === "changes_requested"
+        ? "Request Changes"
+        : application.status === "rejected"
+          ? "Rejected"
+          : "Pending review",
         kyc: application.documents?.pan?.status || "not_submitted",
         open: () => openApplication(application._id),
       }));
 
+// ADD THE CONSOLE LOG HERE
+
     const changeCases = profileChanges
-      .filter((change) =>
-        ["pending", "under_review", "request_changes", "resubmitted"].includes(
-          change.status,
-        ),
-      )
+.filter((change) =>
+  [
+    "pending",
+    "under_review",
+    "request_changes",
+    "resubmitted",
+    "rejected",
+  ].includes(change.status),
+)
       .map((change) => {
         const changeId = String(change.id || change._id);
         const vendorId = change.vendorId || change.userId?.vendorId;
@@ -590,6 +623,7 @@ useEffect(() => {
           open: () => openChange(changeId),
         };
       });
+     
 
     return [...applicationCases, ...changeCases].sort(
       (a, b) =>
@@ -598,67 +632,109 @@ useEffect(() => {
     );
   }, [vendorApplications, vendors, profileChanges]);
 
-  const filteredQueue = useMemo(() => {
-    const text = query.trim().toLowerCase();
+const filteredQueue = useMemo(() => {
+  const text = query.trim().toLowerCase();
 
-    return queue.filter((item) => {
-      const matchesText =
-        !text ||
-        [
-          item.businessName,
-          item.owner,
-          item.reference,
-          item.city,
-          item.category,
-        ]
-          .join(" ")
-          .toLowerCase()
-          .includes(text);
+  return queue.filter((item) => {
+   
+    const matchesText =
+      !text ||
+      [
+        item.businessName,
+        item.owner,
+        item.reference,
+        item.city,
+        item.category,
+      ]
+        .join(" ")
+        .toLowerCase()
+        .includes(text);
 
-      const matchesType = queueFilter === "All" || item.type === queueFilter;
+    const matchesType =
+      queueFilter === "All" ||
+      (queueFilter === "Resubmitted"
+        ? item.application?.status === "resubmitted"
+        : queueFilter === "Rejected"
+          ? item.stage === "Rejected"
+          : item.type === queueFilter);
 
-      const matchesStatus = queueStatus === "All" || item.stage === queueStatus;
+    const matchesStatus =
+      queueStatus === "All" ||
+      (queueStatus === "Request Changes"
+        ? item.application?.status === "changes_requested"
+        : item.stage === queueStatus);
 
-      return matchesText && matchesType && matchesStatus;
-    });
-  }, [queue, query, queueFilter, queueStatus]);
+    // Date filter
+    const matchesDate = dateRange.includes(
+      item.submittedAt ||
+      item.application?.submittedAt ||
+      item.application?.createdAt
+    );
 
-  const filteredVendors = useMemo(() => {
-    const text = query.trim().toLowerCase();
-    return vendors.filter((vendor) => {
-      const matchesText =
-        !text ||
-        [
-          reference(vendor),
-          vendor.businessName,
-          vendor.owner,
-          vendor.category,
-          vendor.city,
-          vendor.phone,
-          vendor.email,
-        ]
-          .join(" ")
-          .toLowerCase()
-          .includes(text);
-      const matchesStatus =
-        statusFilter === "All" ||
-        vendor.status === statusFilter ||
-        (statusFilter === "Pending" &&
-          ["pending", "resubmitted"].includes(vendor.workflowStage));
-      const matchesCity = cityFilter === "All" || vendor.city === cityFilter;
-      const matchesCategory =
-        categoryFilter === "All" || vendor.category === categoryFilter;
-      const matchesKyc =
-        kycFilter === "All" || vendor.documents?.pan?.status === kycFilter;
-      return (
-        matchesText &&
-        matchesStatus &&
-        matchesCity &&
-        matchesCategory &&
-        matchesKyc
-      );
-    });
-  }, [vendors, query, statusFilter, cityFilter, categoryFilter, kycFilter]);
+    return (
+      matchesText &&
+      matchesType &&
+      matchesStatus &&
+      matchesDate
+    );
+  });
+}, [queue, query, queueFilter, queueStatus, dateRange]);
+
+ const filteredVendors = useMemo(() => {
+  const text = query.trim().toLowerCase();
+
+  return vendors.filter((vendor) => {
+    const matchesText =
+      !text ||
+      [
+        reference(vendor),
+        vendor.businessName,
+        vendor.owner,
+        vendor.category,
+        vendor.city,
+        vendor.phone,
+        vendor.email,
+      ]
+        .join(" ")
+        .toLowerCase()
+        .includes(text);
+
+    const matchesStatus =
+      statusFilter === "All" ||
+      vendor.status === statusFilter ||
+      (statusFilter === "Pending" &&
+        ["pending", "resubmitted"].includes(vendor.workflowStage));
+
+    const matchesCity = cityFilter === "All" || vendor.city === cityFilter;
+
+    const matchesCategory =
+      categoryFilter === "All" || vendor.category === categoryFilter;
+
+    const matchesKyc =
+      kycFilter === "All" || vendor.documents?.pan?.status === kycFilter;
+
+  const matchesDate = dateRange.includes(
+  vendor.registrationDate || vendor.createdAt
+);
+
+    return (
+      matchesText &&
+      matchesStatus &&
+      matchesCity &&
+      matchesCategory &&
+      matchesKyc &&
+      matchesDate
+    );
+  });
+}, [
+  vendors,
+  query,
+  statusFilter,
+  cityFilter,
+  categoryFilter,
+  kycFilter,
+  dateRange,
+]);
 
   function openVendor(vendorId, section = "decision") {
     setSelectedChangeId(null);
@@ -772,12 +848,12 @@ useEffect(() => {
           application._id === selectedApplication._id
             ? {
                 ...application,
-                status:
-                  type === "approve"
-                    ? "approved"
-                    : type === "reject"
-                      ? "rejected"
-                      : "under_review",
+             status:
+  type === "approve"
+    ? "approved"
+    : type === "reject"
+      ? "rejected"
+      : "changes_requested",
                 rejectionReason: type === "reject" ? note.trim() : "",
                 requestChangesNote:
                   type === "request_changes" ? note.trim() : "",
@@ -792,6 +868,7 @@ useEffect(() => {
             : application,
         ),
       );
+
 
       setToast(
         type === "approve"
@@ -1133,56 +1210,80 @@ useEffect(() => {
         </div>
         <div className="ad-panel-head vm-filter-bar">
           <div className="ad-filters">
-            {["All", "New application", "Profile change", "Resubmitted"].map(
-              (filter) => (
-                <button
-                  key={filter}
-                  type="button"
-                  className={`ad-filter ${queueFilter === filter ? "is-active" : ""}`}
-                  onClick={() => {
-                    setQueueFilter(filter);
-                    if (filter === "Resubmitted") setQueueStatus("All");
-                  }}
-                >
-                  {filter}
-                </button>
-              ),
-            )}
+          {["All", "New application", "Profile change", "Resubmitted"].map(
+  (filter) => (
+    <button
+      key={filter}
+      type="button"
+      className={`ad-filter ${queueFilter === filter ? "is-active" : ""}`}
+      onClick={() => {
+        setQueueFilter(filter);
+        setQueueStatus("All");
+      }}
+    >
+      {filter}
+    </button>
+  ),
+)}
           </div>
-          <select
-            className="ad-filter"
-            aria-label="Filter review status"
-            value={queueStatus}
-            onChange={(e) => {
-              setQueueStatus(e.target.value);
-              if (e.target.value !== "All" && queueFilter === "Resubmitted")
-                setQueueFilter("All");
-            }}
-          >
-            {["All", "Pending review", "Under review"].map((status) => (
-              <option key={status} value={status}>
-                {status === "All" ? "All statuses" : status}
-              </option>
-            ))}
-          </select>
+          <div className="ad-review-filters">
+        <select
+  className="ad-filter"
+  aria-label="Filter review status"
+  value={queueStatus}
+  onChange={(e) => {
+    setQueueStatus(e.target.value);
+    setQueueFilter("All");
+  }}
+>
+  {[
+    "All",
+    "Pending review",
+    "Under review",
+    "Request Changes",
+    "Rejected",
+  ].map((status) => (
+    <option key={status} value={status}>
+      {status === "All" ? "All statuses" : status}
+    </option>
+  ))}
+</select>
+<AdminDateFilter range={dateRange} label="Submission date" compact />
+          </div>
         </div>
-        {applicationsLoading && (
-          <div className="ad-empty">Loading vendor applications...</div>
-        )}
-
-        {applicationsError && (
-          <div className="ad-empty" role="alert">
-            Failed to load vendor applications: {applicationsError}
-          </div>
-        )}
-
         <AdminPagination
           items={filteredQueue}
           resetKey={JSON.stringify([query, queueFilter, queueStatus])}
         >
-          {(pageItems) => (
-            <div className="ad-table-wrap">
-              <table className="ad-table ad-mobile-cards">
+         {(pageItems) => {
+ 
+
+  return (
+           <div
+  className="ad-table-wrap"
+  style={{
+    width: "100%",
+    overflowX: "hidden",
+  }}
+>
+<table
+  className="ad-table ad-mobile-cards"
+  style={{
+    width: "100%",
+    minWidth: "100%",
+    tableLayout: "fixed",
+  }}
+>
+  <colgroup>
+    <col style={{ width: "5%" }} />
+    <col style={{ width: "18%" }} />
+    <col style={{ width: "16%" }} />
+    <col style={{ width: "15%" }} />
+    <col style={{ width: "14%" }} />
+    <col style={{ width: "12%" }} />
+    <col style={{ width: "20%" }} />
+  </colgroup>
+
                 <thead>
                   <tr>
                     <th>Vendor</th>
@@ -1238,29 +1339,38 @@ useEffect(() => {
                         <td data-label="Submitted">
                           {fmtDate(item.submittedAt)}
                         </td>
-                        <td data-label="Status">
-                          <span
-                            className={`ad-badge ${stageTone(item.stage === "Approved" ? "approved" : item.stage === "Rejected" ? "rejected" : "pending")}`}
-                          >
-                            {item.stage}
-                          </span>
-                        </td>
-                        <td data-label="Action">
-                          <button
-                            type="button"
-                            className="ad-btn ad-btn-ghost"
-                            onClick={item.open}
-                          >
-                            <Eye size={14} /> Review
-                          </button>
-                        </td>
+             <td data-label="Status">
+  <span
+    className={`ad-badge ${stageTone(
+      item.stage === "Approved"
+        ? "approved"
+        : item.stage === "Rejected"
+          ? "rejected"
+          : "pending"
+    )}`}
+  >
+    {item.stage}
+  </span>
+</td>
+
+<td data-label="Action">
+  <button
+    type="button"
+    className="ad-btn ad-btn-ghost"
+    style={{ whiteSpace: "nowrap" }}
+    onClick={item.open}
+  >
+    <Eye size={14} /> Review
+  </button>
+</td>
                       </tr>
                     ))
                   )}
                 </tbody>
               </table>
             </div>
-          )}
+       );
+}}
         </AdminPagination>
       </section>
     );
@@ -1348,20 +1458,39 @@ useEffect(() => {
               <option value="Missing">Missing</option>
             </select>
           </div>
+               <AdminDateFilter range={dateRange} label="Registered" />
         </div>
         <AdminPagination
           items={filteredVendors}
-          resetKey={JSON.stringify([
-            query,
-            statusFilter,
-            cityFilter,
-            categoryFilter,
-            kycFilter,
-          ])}
+resetKey={JSON.stringify([
+  query,
+  statusFilter,
+  cityFilter,
+  categoryFilter,
+  kycFilter,
+  dateRange.period,
+  dateRange.from,
+  dateRange.to,
+])}
         >
           {(pageItems) => (
             <div className="ad-table-wrap">
-              <table className="ad-table ad-mobile-cards">
+            <table
+  className="ad-table ad-mobile-cards"
+  style={{
+    width: "100%",
+    tableLayout: "fixed",
+  }}
+>
+ <colgroup>
+  <col style={{ width: "5%" }} />  
+  <col style={{ width: "20%" }} /> 
+  <col style={{ width: "15%" }} />  
+  <col style={{ width: "16%" }} /> 
+  <col style={{ width: "17%" }} />  
+  <col style={{ width: "12%" }} />  
+  <col style={{ width: "15%" }} />  
+</colgroup>
                 <thead>
                   <tr>
                     <th>Vendor</th>
@@ -1461,7 +1590,9 @@ useEffect(() => {
           ),
           mediaCount: application.portfolioMedia?.length || 0,
           brochureCount: application.brochures?.length || 0,
-          requestNotes: application.rejectionReason,
+       requestNotes:
+  application.requestChangesNote || application.rejectionReason || "",
+requestedFields: application.requestedFields || [],
         }
       : vendor;
 
@@ -1492,8 +1623,7 @@ useEffect(() => {
       : getWarnings(vendor);
 
     const completion = getCompletion(reviewData);
-    console.log("Completion details:", completion);
-    console.log("Review data:", reviewData);
+ 
 
     return (
       <div className="vm-section vm-decision">
@@ -1956,12 +2086,9 @@ useEffect(() => {
   }
 
   function renderMediaSection(vendor) {
-    console.log("BROCHURE DEBUG:", {
-      vendorId: vendor?._id,
-      brochures: vendor?.brochures,
-    });
+  
 
-    console.log("VENDOR OBJECT:", vendor);
+  
     const mediaItems = (vendor.media || []).length
       ? vendor.media
       : Array.from({ length: Number(vendor.mediaCount || 0) }, (_, i) => ({
@@ -1971,7 +2098,7 @@ useEffect(() => {
             `${vendor.businessName} — Portfolio photo ${i + 1}`,
           ),
         }));
-    console.log("RAW BROCHURES IN renderMediaSection:", vendor.brochures);
+
     const brochureItems = (vendor.brochures || []).map((item) => {
       if (typeof item === "string") {
         return { name: item, file: `${item}.pdf`, url: "", _id: "" };
@@ -2183,57 +2310,98 @@ useEffect(() => {
     );
   }
 
-  function renderAuditSection(vendor) {
-    return (
-      <div className="vm-section">
-        <div className="vm-section-head">
+function renderAuditSection(vendor) {
+  const isApplication = Boolean(selectedApplication);
+  const application = selectedApplication;
+
+  const reviewData = isApplication
+    ? {
+        ...vendor,
+        requestNotes:
+          application.requestChangesNote ||
+          application.rejectionReason ||
+          "",
+        requestedFields: application.requestedFields || [],
+      }
+    : vendor;
+
+  return (
+    <div className="vm-section">
+      <div className="vm-section-head">
+        <div>
+          <h3>Audit trail</h3>
+          <p>Latest review activity for this vendor.</p>
+        </div>
+      </div>
+
+      <ul className="vm-timeline">
+        {(vendor.timeline || []).map((entry, index) => (
+          <li key={`${entry.at}-${index}`}>
+            <span
+              className={`ad-activity-dot ${
+                entry.tone === "maroon"
+                  ? "is-maroon"
+                  : entry.tone === "plum"
+                    ? "is-plum"
+                    : ""
+              }`}
+            />
+            <div>
+              <p className="ad-activity-text">{entry.label}</p>
+              <p className="ad-activity-time">{entry.at}</p>
+            </div>
+          </li>
+        ))}
+
+        {!vendor.timeline?.length && (
+          <li>
+            <span className="ad-activity-dot" />
+            <div>
+              <p className="ad-activity-text">
+                No review activity recorded.
+              </p>
+            </div>
+          </li>
+        )}
+      </ul>
+
+      {reviewData.requestNotes && (
+        <div className="vm-request-note">
+          <MessageSquare size={16} />
           <div>
-            <h3>Audit trail</h3>
-            <p>Latest review activity for this vendor.</p>
+            <strong>
+              {isApplication
+                ? application.status === "resubmitted"
+                  ? "Previous change request"
+                  : application.status === "changes_requested"
+                    ? "Change request"
+                    : "Previous rejection reason"
+                : "Last change request"}
+            </strong>
+
+            <p>{reviewData.requestNotes}</p>
+
+            {Boolean(reviewData.requestedFields?.length) && (
+              <p className="ad-vendor-meta">
+                Requested fields: {reviewData.requestedFields.join(", ")}
+              </p>
+            )}
           </div>
         </div>
-        <ul className="vm-timeline">
-          {(vendor.timeline || []).map((entry, index) => (
-            <li key={`${entry.at}-${index}`}>
-              <span
-                className={`ad-activity-dot ${entry.tone === "maroon" ? "is-maroon" : entry.tone === "plum" ? "is-plum" : ""}`}
-              />
-              <div>
-                <p className="ad-activity-text">{entry.label}</p>
-                <p className="ad-activity-time">{entry.at}</p>
-              </div>
-            </li>
-          ))}
-          {!vendor.timeline?.length && (
-            <li>
-              <span className="ad-activity-dot" />
-              <div>
-                <p className="ad-activity-text">No review activity recorded.</p>
-              </div>
-            </li>
-          )}
-        </ul>
-        {vendor.rejectionReason && (
-          <div className="vm-request-note">
-            <AlertTriangle size={16} />
-            <div>
-              <strong>Rejection reason</strong>
-              <p>{vendor.rejectionReason}</p>
-            </div>
+      )}
+
+      {vendor.suspensionReason && (
+        <div className="vm-request-note">
+          <Pause size={16} />
+          <div>
+            <strong>Account note</strong>
+            <p>{vendor.suspensionReason}</p>
           </div>
-        )}
-        {vendor.suspensionReason && (
-          <div className="vm-request-note">
-            <Pause size={16} />
-            <div>
-              <strong>Account note</strong>
-              <p>{vendor.suspensionReason}</p>
-            </div>
-          </div>
-        )}
-      </div>
-    );
-  }
+        </div>
+      )}
+    </div>
+  );
+}
 
   function renderLocationWise() {
     const rows = (locationStats?.locations || []).map((location) => ({
@@ -2296,6 +2464,7 @@ useEffect(() => {
               </p>
             </div>
           </div>
+          <AdminPagination items={rows}>{(pageItems) => (
           <div className="ad-table-wrap">
             <table className="ad-table">
               <thead>
@@ -2309,7 +2478,7 @@ useEffect(() => {
               </thead>
               <tbody>
   {rows.length > 0 ? (
-    rows.map((row) => (
+    pageItems.map((row) => (
       <tr key={`${row.city}-${row.state}`}>
         <td>{row.city}</td>
         <td>{row.total}</td>
@@ -2329,6 +2498,7 @@ useEffect(() => {
            
             </table>
           </div>
+             )}</AdminPagination>
         </section>
       </>
     );
@@ -2895,21 +3065,23 @@ useEffect(() => {
     }
   }
   function renderApplicationDrawer(application) {
-    console.log("DRAWER DOCUMENT DATA:", application.documents);
+   
     const documents = [
       ["PAN Document", application.documents?.pan],
       ["GST Document", application.documents?.gst],
       ["Business License", application.documents?.businessLicense],
     ];
 
-    const statusLabel = {
-      draft: "Draft",
-      pending: "Pending review",
-      under_review: "Under review",
-      approved: "Approved",
-      rejected: "Rejected",
-      completed: "Completed",
-    };
+const statusLabel = {
+  draft: "Draft",
+  pending: "Pending review",
+  under_review: "Under review",
+  resubmitted: "Resubmitted",
+  changes_requested: "Changes requested",
+  approved: "Approved",
+  rejected: "Rejected",
+  completed: "Completed",
+};
 
     return (
       <div className="vm-drawer-wrap">
@@ -2977,6 +3149,22 @@ useEffect(() => {
               <strong>{fmtDate(application.submittedAt)}</strong>
             </div>
           </div>
+
+          {application.status === "resubmitted" && application.requestChangesNote && (
+  <div className="vm-request-note">
+    <MessageSquare size={16} />
+    <div>
+      <strong>Previous change request</strong>
+      <p>{application.requestChangesNote}</p>
+
+      {application.requestedFields?.length > 0 && (
+        <p>
+          Requested fields: {application.requestedFields.join(", ")}
+        </p>
+      )}
+    </div>
+  </div>
+)}
 
           <div className="vm-drawer-body">
             <section className="ad-panel">
@@ -3607,9 +3795,6 @@ useEffect(() => {
   }
 
   function renderOverview() {
-    if (dashboardLoading) {
-  return <div className="ad-empty">Loading vendor dashboard...</div>;
-}
 
 if (dashboardError) {
   return <div className="ad-empty">{dashboardError}</div>;
@@ -3685,7 +3870,9 @@ const categoryRows = (categorySummary || [])
     pending: Number(item.pendingReview || 0),
   }))
   .sort((a, b) => b.total - a.total)
-  .slice(0, 6);
+
+
+
 
     return (
       <>
@@ -3882,52 +4069,80 @@ const categoryRows = (categorySummary || [])
           </section>
         </div>
 
-        <section className="ad-panel">
-          <div className="ad-panel-head">
-            <div>
-              <h2 className="ad-panel-title">Category-wise vendor summary</h2>
-              <p className="ad-panel-sub">
-                Where vendors are registered and how many are active/pending.
-              </p>
-            </div>
-          </div>
-          <div className="ad-table-wrap">
-            <table className="ad-table">
-              <thead>
-                <tr>
-                  <th>Category</th>
-                  <th>Total vendors</th>
-                  <th>Active</th>
-                  <th>Pending review</th>
-                  <th>Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {categoryRows.map((row) => (
-                  <tr key={row.category}>
-                    <td style={{ fontWeight: 600, color: "#2c0b1e" }}>
-                      {row.category}
-                    </td>
-                    <td>{row.total}</td>
-                    <td>
-                      <span className="ad-badge is-approved">{row.active}</span>
-                    </td>
-                    <td>
-                      <span
-                        className={`ad-badge ${row.pending ? "is-pending" : "is-approved"}`}
-                      >
-                        {row.pending}
-                      </span>
-                    </td>
-                    <td style={{ color: "#615555", fontSize: 13 }}>
-                      {row.pending ? "Needs review" : "All clear"}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
+    <section className="ad-panel">
+  <div className="ad-panel-head">
+    <div>
+      <h2 className="ad-panel-title">Category-wise vendor summary</h2>
+      <p className="ad-panel-sub">
+        Where vendors are registered and how many are active/pending.
+      </p>
+    </div>
+  </div>
+
+  <div className="ad-table-wrap">
+    <AdminPagination
+      items={categoryRows}
+      pageSize={5}
+      resetKey={categoryRows.length}
+    >
+      {(paginatedRows) => (
+       <table
+  className="ad-table"
+  style={{
+    width: "100%",
+    tableLayout: "fixed",
+  }}
+>
+  <colgroup>
+    <col style={{ width: "6%" }} />
+    <col style={{ width: "27%" }} />
+    <col style={{ width: "17%" }} />
+    <col style={{ width: "17%" }} />
+    <col style={{ width: "17%" }} />
+    <col style={{ width: "16%" }} />
+  </colgroup>
+          <thead>
+            <tr>
+              <th>Category</th>
+              <th>Total vendors</th>
+              <th>Active</th>
+              <th>Pending review</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            {paginatedRows.map((row) => (
+              <tr key={row.category}>
+                <td style={{ fontWeight: 600, color: "#2c0b1e" }}>
+                  {row.category}
+                </td>
+                <td>{row.total}</td>
+                <td>
+                  <span className="ad-badge is-approved">
+                    {row.active}
+                  </span>
+                </td>
+                <td>
+                  <span
+                    className={`ad-badge ${
+                      row.pending ? "is-pending" : "is-approved"
+                    }`}
+                  >
+                    {row.pending}
+                  </span>
+                </td>
+                <td style={{ color: "#615555", fontSize: 13 }}>
+                  {row.pending ? "Needs review" : "All clear"}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </AdminPagination>
+  </div>
+</section>
       </>
     );
   }

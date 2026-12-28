@@ -577,15 +577,19 @@ async function updateCustomerStatus(req, res, next) {
       });
     }
 
-    const updatedUser = await User.findOneAndUpdate(
-      {
-        _id: customer.userId._id,
-        role: "customer",
-        accountStatus: currentStatus,
-      },
-      { $set: { accountStatus: transition.to } },
-      { new: true, runValidators: true }
-    ).select("fullName email phoneNumber accountStatus");
+   const updatedUser = await User.findOneAndUpdate(
+  {
+    _id: customer.userId._id,
+    role: "customer",
+    accountStatus: currentStatus,
+  },
+  { $set: { accountStatus: transition.to } },
+  { returnDocument: "after", runValidators: true }
+).select("fullName email phoneNumber accountStatus");
+
+if (!updatedUser) {
+  return res.status(400);
+}
 
     if (!updatedUser) {
       return res.status(409).json({

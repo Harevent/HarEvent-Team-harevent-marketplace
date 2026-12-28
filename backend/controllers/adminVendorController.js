@@ -153,17 +153,27 @@ async function getVendorApplications(req, res, next) {
       });
     }
 
-    const filter = {};
+   const filter = {};
 
-    if (status === "pending") {
-      filter.status = { $in: ["pending", "under_review"] };
-    } else if (status !== "all") {
-      filter.status = status;
-    } else {
-      filter.status = {
-        $in: ["pending", "under_review", "approved", "rejected", "completed"],
-      };
-    }
+if (status === "pending") {
+  filter.status = {
+    $in: ["pending", "under_review", "resubmitted"],
+  };
+} else if (status !== "all") {
+  filter.status = status;
+} else {
+  filter.status = {
+    $in: [
+      "pending",
+      "under_review",
+      "resubmitted",
+      "changes_requested",
+      "approved",
+      "rejected",
+      "completed",
+    ],
+  };
+}
 
     if (search?.trim()) {
       const searchRegex = {
@@ -203,7 +213,7 @@ async function getVendorApplications(req, res, next) {
         )
         .populate("primaryCategoryId", "name slug")
         .populate("subcategoryIds", "name slug")
-        .sort({ submittedAt: -1, createdAt: -1 })
+    .sort({ lastSubmittedAt: -1, submittedAt: -1, createdAt: -1 })
         .skip(skip)
         .limit(limitNumber)
         .lean(),
@@ -319,6 +329,73 @@ async function getVendorApplications(req, res, next) {
   }
 }
 
+// GET /api/admin/vendors/registered
+async function getAllRegisteredVendors(req, res, next) {
+  try {
+    const {
+      page = 1,
+      limit = 10,
+    } = req.query;
+
+    const pageNumber = Number(page);
+    const limitNumber = Number(limit);
+
+    if (
+      !Number.isInteger(pageNumber) ||
+      pageNumber < 1 ||
+      !Number.isInteger(limitNumber) ||
+      limitNumber < 1 ||
+      limitNumber > 100
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid pagination parameters.",
+      });
+    }
+
+    // Default to all registered vendors, not only pending vendors.
+    const result = buildVendorFilter({
+      ...req.query,
+      status: req.query.status || "all",
+    });
+
+    if (result.error) {
+      return res.status(400).json({
+        success: false,
+        message: result.error,
+      });
+    }
+
+ const [vendors, total] = await Promise.all([
+  Vendor.find(result.filter)
+    .select("-__v")
+    .populate(
+      "userId",
+      "fullName phoneNumber email vendorId isPhoneVerified"
+    )
+    .populate("categoryIds", "name slug")
+    .sort({ createdAt: -1 })
+    .skip((pageNumber - 1) * limitNumber)
+    .limit(limitNumber)
+    .lean(),
+
+  Vendor.countDocuments(result.filter),
+]);
+
+    return res.status(200).json({
+      success: true,
+      message: "Registered vendors fetched successfully.",
+      count: vendors.length,
+      total,
+      page: pageNumber,
+      limit: limitNumber,
+      totalPages: Math.ceil(total / limitNumber),
+      data: vendors,
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
 // GET /api/admin/vendors/export
 async function exportVendorsCsv(req, res, next) {
   try {
@@ -439,10 +516,11 @@ async function approveVendor(req, res, next) {
     let subscription;
 
     await session.withTransaction(async () => {
-      const onboarding = await VendorOnboarding.findOne({
-        _id: id,
-        status: { $in: ["pending", "under_review"] },
-      }).session(session);
+
+   const onboarding = await VendorOnboarding.findOne({
+  _id: id,
+  status: { $in: ["pending", "under_review", "resubmitted"] },
+}).session(session);
 
       if (!onboarding) {
         throw new Error("APPLICATION_NOT_PENDING");
@@ -774,12 +852,24 @@ async function approveVendor(req, res, next) {
 async function rejectVendor(req, res, next) {
   try {
     const { id } = req.params;
-    const { reason } = req.body;
+    const { reason } = req.body || {};
+
+    console.log("REJECT VENDOR REQUEST:", {
+      applicationId: id,
+      reason,
+    });
 
     if (!mongoose.isValidObjectId(id)) {
       return res.status(400).json({
         success: false,
         message: "Invalid vendor application ID.",
+      });
+    }
+
+    if (typeof reason !== "string" || !reason.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: "Rejection reason is required.",
       });
     }
 
@@ -792,7 +882,13 @@ async function rejectVendor(req, res, next) {
       });
     }
 
-    if (!["pending", "under_review"].includes(application.status)) {
+    console.log("BEFORE REJECTION:", {
+      id: application._id,
+      businessName: application.businessName,
+      status: application.status,
+    });
+
+    if (!["pending", "under_review", "resubmitted"].includes(application.status)) {
       return res.status(400).json({
         success: false,
         message: "Only pending applications can be rejected.",
@@ -804,12 +900,20 @@ async function rejectVendor(req, res, next) {
 
     await application.save();
 
+    console.log("AFTER REJECTION:", {
+      id: application._id,
+      businessName: application.businessName,
+      status: application.status,
+      rejectionReason: application.rejectionReason,
+    });
+
     return res.status(200).json({
       success: true,
       message: "Vendor application rejected successfully.",
       data: application,
     });
   } catch (error) {
+    console.error("REJECT VENDOR ERROR:", error);
     return next(error);
   }
 }
@@ -855,14 +959,14 @@ async function requestVendorChanges(req, res, next) {
       });
     }
 
-    if (!["pending", "under_review"].includes(application.status)) {
+    if (!["pending", "under_review", "resubmitted"].includes(application.status)) {
       return res.status(400).json({
         success: false,
         message: "Only pending applications can receive change requests.",
       });
     }
 
-    application.status = "under_review";
+application.status = "changes_requested";
     application.requestChangesNote = note.trim();
     application.requestedFields = [
       ...new Set(requestedFields.map((field) => field.trim())),
@@ -1092,11 +1196,12 @@ async function reactivateVendor(req, res, next) {
 async function getVendorManagementActionQueue(req, res, next) {
   try {
     const applications = await VendorOnboarding.find({
-      status: { $in: ["pending", "under_review"] },
-    })
+status: {
+  $in: ["pending", "under_review", "resubmitted"],
+},    })
       .populate("userId", "fullName phoneNumber email vendorId")
       .populate("primaryCategoryId", "name slug")
-      .sort({ submittedAt: -1, createdAt: -1 })
+    .sort({ lastSubmittedAt: -1, submittedAt: -1, createdAt: -1 })
       .lean();
 
     const profileChanges = await VendorProfileChange.find({
@@ -1417,7 +1522,7 @@ async function getVendorCategorySummary(req, res, next) {
           pipeline: [
             {
               $match: {
-                status: { $in: ["pending", "under_review"] },
+           status: { $in: ["pending", "under_review", "resubmitted"] },
                 $expr: {
                   $eq: ["$primaryCategoryId", "$$categoryId"],
                 },
@@ -1839,8 +1944,16 @@ async function reviewVendorDocument(req, res, next) {
         message: "Vendor application not found.",
       });
     }
+       if (!["pending", "under_review", "resubmitted"].includes(application.status)) {
+  return res.status(400).json({
+    success: false,
+    message: "Documents can only be reviewed for applications awaiting review.",
+  });
 
     const document = application.documents?.[documentType];
+
+ 
+}
 
     if (!document?.publicId) {
       return res.status(404).json({
@@ -1873,7 +1986,8 @@ async function reviewVendorDocument(req, res, next) {
 
 module.exports = {
   getVendorApplications,
-    getVendorManagementActionQueue,
+  getAllRegisteredVendors,
+  getVendorManagementActionQueue,
   getVendorApplicationById,
   approveVendor,
   reviewVendorDocument,

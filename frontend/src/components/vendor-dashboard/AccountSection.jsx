@@ -111,21 +111,33 @@ export default function AccountSection() {
     showCitySuggestions,
     setShowCitySuggestions,
     handleSubmitForVerification,
-    isAccountDetailsSaved,
-    isOnboarding,
-    isVerificationSubmitted,
+ 
     getVendorProfileChangeStatus,
     setProfileChangeStatus,
+    isOnboarding,
+onboardingStatus,
+isVerificationSubmitted,
+isAccountDetailsSaved,
+requestChangesNote,
+requestedFields,
+    
   } = useVendorDashboard();
 
-  const setAccount = (updater) => {
-    setIsAccountDetailsSaved(false);
-    setAccountState(updater);
-  };
-  const isApplicationLocked = isOnboarding && isVerificationSubmitted;
-  const [profilePhotoUploading, setProfilePhotoUploading] = useState(false);
-  const isPermanentlyLocked = isApplicationLocked || isVendorApproved;
+ const setAccount = (updater) => {
+  setIsAccountDetailsSaved(false);
+  setAccountState(updater);
+};
 
+const isApplicationLocked =
+  isOnboarding &&
+  ["pending", "under_review", "resubmitted"].includes(onboardingStatus);
+
+const [profilePhotoUploading, setProfilePhotoUploading] = useState(false);
+
+const isPermanentlyLocked = isApplicationLocked || isVendorApproved;
+
+const showChangesRequested =
+  isOnboarding && onboardingStatus === "changes_requested";
   return (
     <div className="space-y-5">
       {/* Sub-tab Strip */}

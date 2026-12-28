@@ -103,11 +103,7 @@ async function migrateVendorOnboarding() {
       );
     }
 
-    console.log("Category validation passed:", primaryCategory.name);
-    console.log(
-      "Valid subcategories:",
-      validSubcategories.map((category) => category.name),
-    );
+
 
     // Fetch all active event types compatible with the primary category
     const eventTypes = await EventType.find({
@@ -147,15 +143,9 @@ async function migrateVendorOnboarding() {
       );
     }
 
-    console.log(
-      "Compatible event types:",
-      eventTypes.map((event) => event.name),
-    );
+  
 
-    console.log(
-      "Selected database services:",
-      selectedServices.map((service) => service.name),
-    );
+ 
     // Validate required vendor information
     if (!user.vendorId) {
       throw new Error("User vendor ID is missing.");
