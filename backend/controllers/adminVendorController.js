@@ -10,6 +10,8 @@ const VendorSubscription = require("../models/VendorSubscription");
 const VendorOnboarding = require("../models/VendorOnboarding");
 const VendorPackage = require("../models/VendorPackage");
 const { Readable } = require("stream");
+const VendorProfileChange = require("../models/VendorProfileChange");
+
 function escapeRegex(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
@@ -108,6 +110,178 @@ function buildVendorFilter(query) {
   return { filter };
 }
 
+// GET /api/admin/vendors/registered
+
+async function getAllRegisteredVendors(req, res, next) {
+  try {
+    const { page = 1, limit = 100 } = req.query;
+
+    const pageNumber = Number(page);
+    const limitNumber = Number(limit);
+
+    if (
+      !Number.isInteger(pageNumber) ||
+      pageNumber < 1 ||
+      !Number.isInteger(limitNumber) ||
+      limitNumber < 1 ||
+      limitNumber > 100
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid pagination parameters.",
+      });
+    }
+
+    const result = buildVendorFilter({
+      ...req.query,
+      status: req.query.status || "all",
+    });
+
+    if (result.error) {
+      return res.status(400).json({
+        success: false,
+        message: result.error,
+      });
+    }
+
+    const skip = (pageNumber - 1) * limitNumber;
+
+    const [vendors, total] = await Promise.all([
+      Vendor.find(result.filter)
+        .select("-__v")
+        .populate(
+          "userId",
+          "fullName phoneNumber email vendorId isPhoneVerified"
+        )
+        .populate("categoryIds", "name slug")
+     .populate("selectedVendorServiceIds", "name slug")
+        .populate("selectedCategories.categoryId", "name slug")
+        .populate("selectedCategories.serviceIds", "name slug")
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limitNumber)
+        .lean(),
+
+      Vendor.countDocuments(result.filter),
+    ]);
+
+    // Fetch packages using vendor owner userId.
+    const userIds = vendors
+      .map((vendor) => vendor.userId?._id)
+      .filter(Boolean)
+      .map(String);
+
+    const allPackages = userIds.length
+      ? await VendorPackage.find({
+          userId: { $in: userIds },
+        })
+          .select("-__v")
+          .sort({ createdAt: -1 })
+          .lean()
+      : [];
+
+    const packagesByUserId = new Map();
+
+    allPackages.forEach((pkg) => {
+      const userId = String(pkg.userId);
+
+      if (!packagesByUserId.has(userId)) {
+        packagesByUserId.set(userId, []);
+      }
+
+      packagesByUserId.get(userId).push(pkg);
+    });
+
+    // Fetch subscriptions for registered vendors.
+    const vendorIds = vendors.map((vendor) => vendor._id);
+
+    const subscriptions = vendorIds.length
+      ? await VendorSubscription.find({
+          vendorId: { $in: vendorIds },
+        })
+          .populate(
+            "planId",
+            "name slug priceAmount currency billingPeriod"
+          )
+          .sort({ createdAt: -1 })
+          .lean()
+      : [];
+
+   
+
+    const subscriptionByVendorId = new Map();
+
+    subscriptions.forEach((subscription) => {
+      const vendorId = String(subscription.vendorId);
+
+      if (!subscriptionByVendorId.has(vendorId)) {
+        subscriptionByVendorId.set(vendorId, subscription);
+      }
+    });
+   
+
+    // Build final vendor response.
+    const data = vendors.map((vendor) => {
+      const subscription = subscriptionByVendorId.get(
+        String(vendor._id)
+      );
+
+
+const serviceTypes = [
+  ...(vendor.selectedVendorServiceIds || []).map((service) =>
+    typeof service === "object" ? service?.name || "" : ""
+  ),
+
+  ...(vendor.selectedCategories || []).flatMap((selected) =>
+    (selected.serviceIds || []).map((service) =>
+      typeof service === "object" ? service?.name || "" : ""
+    )
+  ),
+].filter(Boolean);
+
+const uniqueServiceTypes = [...new Set(serviceTypes)];
+
+
+      return {
+        ...vendor,
+
+        packages:
+          packagesByUserId.get(String(vendor.userId?._id)) || [],
+
+        serviceType: uniqueServiceTypes.join(", "),
+
+        plan: subscription?.planId?.name || "—",
+
+        subscription: subscription
+          ? {
+              status: subscription.status,
+              plan: subscription.planId,
+              finalAmount: subscription.finalAmount,
+              startsAt: subscription.startsAt,
+              expiresAt: subscription.expiresAt,
+            }
+          : null,
+      };
+    });
+
+    return res.status(200).json({
+      success: true,
+      count: data.length,
+      total,
+      page: pageNumber,
+      limit: limitNumber,
+      totalPages: Math.ceil(total / limitNumber),
+      data,
+    });
+  } catch (error) {
+    console.error(
+      "GET ALL REGISTERED VENDORS ERROR:",
+      error.stack || error
+    );
+    return next(error);
+  }
+}
+
 // GET /api/admin/vendors
 
 async function getVendorApplications(req, res, next) {
@@ -152,17 +326,27 @@ async function getVendorApplications(req, res, next) {
       });
     }
 
-    const filter = {};
+   const filter = {};
 
-    if (status === "pending") {
-      filter.status = { $in: ["pending", "under_review"] };
-    } else if (status !== "all") {
-      filter.status = status;
-    } else {
-      filter.status = {
-        $in: ["pending", "under_review", "approved", "rejected", "completed"],
-      };
-    }
+if (status === "pending") {
+  filter.status = {
+    $in: ["pending", "under_review", "resubmitted"],
+  };
+} else if (status !== "all") {
+  filter.status = status;
+} else {
+  filter.status = {
+    $in: [
+      "pending",
+      "under_review",
+      "resubmitted",
+      "changes_requested",
+      "approved",
+      "rejected",
+      "completed",
+    ],
+  };
+}
 
     if (search?.trim()) {
       const searchRegex = {
@@ -202,7 +386,7 @@ async function getVendorApplications(req, res, next) {
         )
         .populate("primaryCategoryId", "name slug")
         .populate("subcategoryIds", "name slug")
-        .sort({ submittedAt: -1, createdAt: -1 })
+    .sort({ lastSubmittedAt: -1, submittedAt: -1, createdAt: -1 })
         .skip(skip)
         .limit(limitNumber)
         .lean(),
@@ -318,6 +502,7 @@ async function getVendorApplications(req, res, next) {
   }
 }
 
+
 // GET /api/admin/vendors/export
 async function exportVendorsCsv(req, res, next) {
   try {
@@ -404,11 +589,18 @@ async function getVendorApplicationById(req, res, next) {
         message: "Vendor application not found.",
       });
     }
-    console.log("ADMIN VENDOR DOCUMENT DATA:", {
-      applicationId: application._id,
-      documents: application.documents,
-      brochures: application.brochures,
-    });
+
+    // Fetch packages belonging to this vendor account.
+const packages = await VendorPackage.find({
+  userId: String(application.userId?._id || application.userId),
+})
+  .select("-__v")
+  .sort({ createdAt: -1 })
+  .lean();
+
+application.packages = packages;
+application.packagesCount = packages.length;
+    
     return res.status(200).json({
       success: true,
       data: application,
@@ -438,10 +630,11 @@ async function approveVendor(req, res, next) {
     let subscription;
 
     await session.withTransaction(async () => {
-      const onboarding = await VendorOnboarding.findOne({
-        _id: id,
-        status: { $in: ["pending", "under_review"] },
-      }).session(session);
+
+   const onboarding = await VendorOnboarding.findOne({
+  _id: id,
+  status: { $in: ["pending", "under_review", "resubmitted"] },
+}).session(session);
 
       if (!onboarding) {
         throw new Error("APPLICATION_NOT_PENDING");
@@ -527,13 +720,28 @@ async function approveVendor(req, res, next) {
         throw new Error("EVENT_TYPES_NOT_CONFIGURED");
       }
 
-      // Validate selected vendor services.
-      const selectedServiceIds = (onboarding.services || [])
-        .filter(
-          (service) =>
-            service.showOnCustomerPage === true && service.isCustom !== true,
-        )
-        .map((service) => service.id);
+    // Debug: Check services saved in vendor onboarding.
+console.log(
+  "APPROVAL ONBOARDING SERVICES:",
+  JSON.stringify(onboarding.services, null, 2)
+);
+
+// Validate selected vendor services.
+const selectedServiceIds = [
+  ...new Set(
+    (onboarding.services || [])
+      .filter(
+        (service) =>
+          service.showOnCustomerPage !== false &&
+          service.isCustom !== true,
+      )
+      .map((service) => service.id || service._id)
+      .filter(Boolean)
+      .map(String),
+  ),
+];
+
+console.log("EXTRACTED SELECTED SERVICE IDS:", selectedServiceIds);
 
       if (
         selectedServiceIds.some(
@@ -559,13 +767,17 @@ async function approveVendor(req, res, next) {
         throw new Error("INVALID_VENDOR_SERVICES");
       }
 
-      const customServices = (onboarding.services || [])
-        .filter((service) => service.isCustom === true)
-        .map((service) => ({
-          name: service.name,
-          showOnCustomerPage: service.showOnCustomerPage,
-        }))
-        .filter((service) => service.name?.trim().length >= 3);
+     const customServices = (onboarding.services || [])
+  .filter(
+    (service) =>
+      service.isCustom === true &&
+      typeof service.name === "string" &&
+      service.name.trim().length >= 3,
+  )
+  .map((service) => ({
+    name: service.name.trim(),
+    showOnCustomerPage: service.showOnCustomerPage !== false,
+  }));
 
       const prepareDocument = (document) => ({
         publicId: document?.publicId || "",
@@ -773,12 +985,20 @@ async function approveVendor(req, res, next) {
 async function rejectVendor(req, res, next) {
   try {
     const { id } = req.params;
-    const { reason } = req.body;
+    const { reason } = req.body || {};
+
 
     if (!mongoose.isValidObjectId(id)) {
       return res.status(400).json({
         success: false,
         message: "Invalid vendor application ID.",
+      });
+    }
+
+    if (typeof reason !== "string" || !reason.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: "Rejection reason is required.",
       });
     }
 
@@ -791,7 +1011,8 @@ async function rejectVendor(req, res, next) {
       });
     }
 
-    if (!["pending", "under_review"].includes(application.status)) {
+
+    if (!["pending", "under_review", "resubmitted"].includes(application.status)) {
       return res.status(400).json({
         success: false,
         message: "Only pending applications can be rejected.",
@@ -803,12 +1024,15 @@ async function rejectVendor(req, res, next) {
 
     await application.save();
 
+ 
+
     return res.status(200).json({
       success: true,
       message: "Vendor application rejected successfully.",
       data: application,
     });
   } catch (error) {
+    console.error("REJECT VENDOR ERROR:", error);
     return next(error);
   }
 }
@@ -854,14 +1078,14 @@ async function requestVendorChanges(req, res, next) {
       });
     }
 
-    if (!["pending", "under_review"].includes(application.status)) {
+    if (!["pending", "under_review", "resubmitted"].includes(application.status)) {
       return res.status(400).json({
         success: false,
         message: "Only pending applications can receive change requests.",
       });
     }
 
-    application.status = "under_review";
+application.status = "changes_requested";
     application.requestChangesNote = note.trim();
     application.requestedFields = [
       ...new Set(requestedFields.map((field) => field.trim())),
@@ -1087,9 +1311,143 @@ async function reactivateVendor(req, res, next) {
   }
 }
 
+
+async function getVendorManagementActionQueue(req, res, next) {
+  try {
+    const applications = await VendorOnboarding.find({
+status: {
+  $in: ["pending", "under_review", "resubmitted"],
+},    })
+      .populate("userId", "fullName phoneNumber email vendorId")
+      .populate("primaryCategoryId", "name slug")
+    .sort({ lastSubmittedAt: -1, submittedAt: -1, createdAt: -1 })
+      .lean();
+
+    const profileChanges = await VendorProfileChange.find({
+      status: "pending",
+    })
+      .populate("userId", "fullName phoneNumber email vendorId")
+      .sort({ createdAt: -1 })
+      .lean();
+
+    const queue = applications.map((application) => {
+      const missing = [];
+      const documents = application.documents || {};
+
+      const businessComplete = Boolean(
+        application.businessName?.trim() &&
+        application.ownerName?.trim() &&
+        (application.contactPhone ||
+          application.userId?.phoneNumber)?.trim()
+      );
+
+      const locationComplete = Boolean(
+        application.addressLine?.trim() &&
+        application.city?.trim() &&
+        application.state?.trim() &&
+        application.serviceCities?.length
+      );
+
+      if (!businessComplete) {
+        missing.push("Business Information");
+      }
+
+      if (!locationComplete) {
+        missing.push("Business Location & Service Areas");
+      }
+
+      if (!application.profilePhoto?.publicId) {
+        missing.push("Profile Photo");
+      }
+
+      if (!application.documents?.pan?.publicId) {
+        missing.push("PAN Document");
+      }
+
+      if (!application.documents?.gst?.publicId) {
+        missing.push("GST Certificate");
+      }
+
+      if (!application.brochures?.length) {
+        missing.push("Brochure");
+      }
+
+      const pendingDocuments = [];
+
+      ["pan", "gst", "businessLicense"].forEach((type) => {
+        const document = documents[type];
+
+        if (document?.publicId && document.status === "pending") {
+          pendingDocuments.push(type);
+        }
+
+        if (document?.status === "rejected") {
+          pendingDocuments.push(`${type} rejected`);
+        }
+      });
+
+      return {
+        applicationId: application._id,
+        vendorId: application.userId?.vendorId || null,
+        businessName: application.businessName,
+        ownerName: application.ownerName,
+        city: application.city,
+        state: application.state,
+        category:
+          application.primaryCategoryId?.name ||
+          application.serviceCategory ||
+          "Uncategorized",
+        applicationStatus: application.status,
+        missing,
+        pendingDocuments,
+        requestChangesNote: application.requestChangesNote || "",
+        submittedAt: application.submittedAt,
+        actionRequired:
+          missing.length > 0 ||
+          pendingDocuments.length > 0 ||
+          application.status === "under_review",
+      };
+    });
+
+    const profileChangeQueue = profileChanges.map((request) => ({
+      type: "profile_change",
+      requestId: request._id,
+      vendorId: request.userId?.vendorId || null,
+      businessName: request.changes?.businessName || "",
+      ownerName: request.changes?.ownerName || "",
+      status: request.status,
+      requestedFields: request.requestedFields || [],
+      reviewNote: request.reviewNote || "",
+      submittedAt: request.createdAt,
+    }));
+
+    return res.status(200).json({
+      success: true,
+      message: "Vendor admin action queue fetched successfully.",
+      data: {
+        applicationActionCount: queue.filter(
+          (item) => item.actionRequired
+        ).length,
+        pendingProfileChanges: profileChangeQueue.length,
+        totalActions: queue.filter(
+          (item) => item.actionRequired
+        ).length + profileChangeQueue.length,
+        applications: queue,
+        profileChanges: profileChangeQueue,
+      },
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+
 // GET /api/admin/vendors/dashboard/stats
 async function getVendorDashboardStats(req, res, next) {
-  try {
+try {
+    res.set("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
+    res.set("Pragma", "no-cache");
+    res.set("Expires", "0");
     const now = new Date();
     const thirtyDaysAgo = new Date(now);
     thirtyDaysAgo.setDate(now.getDate() - 30);
@@ -1152,33 +1510,191 @@ async function getVendorDashboardStats(req, res, next) {
       }),
     ]);
 
-    const freeVendors = await VendorSubscription.countDocuments({
-      status: "active",
-      finalAmount: 0,
-    });
+const [freeVendors, paidVendors] = await Promise.all([
+  VendorSubscription.countDocuments({
+    status: "active",
+    finalAmount: 0,
+  }),
+
+  VendorSubscription.countDocuments({
+    status: "active",
+    finalAmount: { $gt: 0 },
+  }),
+]);
+
+const [
+  panVerified,
+  panPending,
+  panMissing,
+  gstVerified,
+  businessProofVerified,
+] = await Promise.all([
+  VendorOnboarding.countDocuments({
+    "documents.pan.status": "approved",
+  }),
+
+  VendorOnboarding.countDocuments({
+    "documents.pan.status": "pending",
+  }),
+
+  VendorOnboarding.countDocuments({
+    $or: [
+      { "documents.pan.status": "not_submitted" },
+      { "documents.pan.status": { $exists: false } },
+      { "documents.pan.status": null },
+    ],
+  }),
+
+  VendorOnboarding.countDocuments({
+    "documents.gst.status": "approved",
+  }),
+
+  VendorOnboarding.countDocuments({
+    "documents.businessLicense.status": "approved",
+  }),
+]);
 
     return res.status(200).json({
       success: true,
       message: "Vendor dashboard statistics fetched successfully.",
       data: {
-        totalVendors,
-        pendingVendors,
-        approvedVendors,
-        rejectedVendors,
-        activeVendors,
-        inactiveVendors,
-        suspendedVendors,
-        newVendors,
-        newVendorsPeriod: "Last 30 days",
-        freeVendors,
-        paidVendors: null,
-        paidVendorCountAvailable: false,
-      },
+  totalVendors,
+  pendingVendors,
+  approvedVendors,
+  rejectedVendors,
+  activeVendors,
+  inactiveVendors,
+  suspendedVendors,
+  newVendors,
+  newVendorsPeriod: "Last 30 days",
+
+  freeVendors,
+  paidVendors,
+  paidVendorCountAvailable: true,
+
+  kyc: {
+    panVerified,
+    panPending,
+    panMissing,
+    gstVerified,
+    businessProofVerified,
+  },
+},
     });
   } catch (error) {
     return next(error);
   }
 }
+
+
+async function getVendorCategorySummary(req, res, next) {
+  try {
+    const categories = await Category.aggregate([
+      {
+        $match: {
+          parentId: null,
+          isActive: true,
+        },
+      },
+      {
+        $lookup: {
+          from: Vendor.collection.name,
+          let: { categoryId: "$_id" },
+          pipeline: [
+            {
+              $match: {
+                deletedAt: null,
+                $expr: {
+                  $in: ["$$categoryId", "$categoryIds"],
+                },
+              },
+            },
+            {
+              $group: {
+                _id: null,
+                total: { $sum: 1 },
+                active: {
+                  $sum: {
+                    $cond: [
+                      {
+                        $and: [
+                          { $eq: ["$approvalStatus", "approved"] },
+                          { $eq: ["$isActive", true] },
+                          { $ne: ["$isSuspended", true] },
+                        ],
+                      },
+                      1,
+                      0,
+                    ],
+                  },
+                },
+              },
+            },
+          ],
+          as: "vendorStats",
+        },
+      },
+      {
+        $lookup: {
+          from: VendorOnboarding.collection.name,
+          let: { categoryId: "$_id" },
+          pipeline: [
+            {
+              $match: {
+           status: { $in: ["pending", "under_review", "resubmitted"] },
+                $expr: {
+                  $eq: ["$primaryCategoryId", "$$categoryId"],
+                },
+              },
+            },
+            { $count: "total" },
+          ],
+          as: "applicationStats",
+        },
+      },
+      {
+        $set: {
+          vendorStats: {
+            $ifNull: [
+              { $arrayElemAt: ["$vendorStats", 0] },
+              { total: 0, active: 0 },
+            ],
+          },
+          pendingReview: {
+            $ifNull: [
+              {
+                $arrayElemAt: ["$applicationStats.total", 0],
+              },
+              0,
+            ],
+          },
+        },
+      },
+      {
+        $project: {
+          _id: 0,
+          categoryId: "$_id",
+          category: "$name",
+          totalVendors: {
+            $add: ["$vendorStats.total", "$pendingReview"],
+          },
+          active: "$vendorStats.active",
+          pendingReview: 1,
+        },
+      },
+      { $sort: { category: 1 } },
+    ]);
+
+    return res.status(200).json({
+      success: true,
+      message: "Vendor category summary fetched successfully.",
+      data: categories,
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
 
 // GET /api/admin/vendors/location-stats
 async function getVendorLocationStats(req, res, next) {
@@ -1510,10 +2026,11 @@ async function viewVendorBrochure(req, res, next) {
 }
 
 // PATCH /api/admin/vendors/:id/documents/:documentType/review
+
 async function reviewVendorDocument(req, res, next) {
   try {
     const { id, documentType } = req.params;
-    const { status, rejectionReason } = req.body;
+    const { status, rejectionReason } = req.body || {};
 
     const allowedTypes = ["pan", "gst", "businessLicense"];
 
@@ -1537,8 +2054,19 @@ async function reviewVendorDocument(req, res, next) {
         message: "Status must be approved or rejected.",
       });
     }
+
     const reason =
-      typeof rejectionReason === "string" ? rejectionReason.trim() : "";
+      typeof rejectionReason === "string"
+        ? rejectionReason.trim()
+        : "";
+
+    if (status === "rejected" && !reason) {
+      return res.status(400).json({
+        success: false,
+        message: "A rejection reason is required.",
+      });
+    }
+
     const application = await VendorOnboarding.findById(id);
 
     if (!application) {
@@ -1548,6 +2076,19 @@ async function reviewVendorDocument(req, res, next) {
       });
     }
 
+    if (
+      !["pending", "under_review", "resubmitted"].includes(
+        application.status
+      )
+    ) {
+      return res.status(400).json({
+        success: false,
+        message:
+          "Documents can only be reviewed for applications awaiting review.",
+      });
+    }
+
+    // Get the document after validating the application.
     const document = application.documents?.[documentType];
 
     if (!document?.publicId) {
@@ -1558,7 +2099,8 @@ async function reviewVendorDocument(req, res, next) {
     }
 
     document.status = status;
-    document.rejectionReason = status === "rejected" ? reason : "";
+    document.rejectionReason =
+      status === "rejected" ? reason : "";
     document.reviewedAt = new Date();
 
     await application.save();
@@ -1579,8 +2121,11 @@ async function reviewVendorDocument(req, res, next) {
   }
 }
 
+
 module.exports = {
   getVendorApplications,
+  getAllRegisteredVendors,
+  getVendorManagementActionQueue,
   getVendorApplicationById,
   approveVendor,
   reviewVendorDocument,
@@ -1589,6 +2134,7 @@ module.exports = {
   reactivateVendor,
   updateVendorActivationStatus,
   getVendorDashboardStats,
+  getVendorCategorySummary,
   getVendorLocationStats,
   exportVendorsCsv,
   viewVendorDocument,

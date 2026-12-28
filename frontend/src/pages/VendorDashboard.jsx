@@ -298,6 +298,9 @@ export default function VendorDashboard() {
   const [isOnboarding, setIsOnboarding] = useState(false);
   const [isVendorApproved, setIsVendorApproved] = useState(false);
 
+  const [requestChangesNote, setRequestChangesNote] = useState("");
+const [requestedFields, setRequestedFields] = useState([]);
+
   // Load vendor profile from backend
   // Load vendor profile from backend
   useEffect(() => {
@@ -308,13 +311,7 @@ export default function VendorDashboard() {
         setProfileError("");
 
         const response = await getVendorDashboard();
-        console.log("DASHBOARD RESPONSE TIME CHECK:", {
-          vendorId: response.data.vendor?._id,
-          vendorValue: response.data.vendor?.typicalResponseTime,
-          profileValue: response.data.profile?.typicalResponseTime,
-          onboardingValue: response.data.onboarding?.typicalResponseTime,
-        });
-
+       
         if (!response?.success || !response?.data?.profile) {
           throw new Error(
             response?.message || "Unable to load vendor profile.",
@@ -407,12 +404,34 @@ export default function VendorDashboard() {
         } else {
           setProfileChangeStatus(null);
         }
-        if (onboardingMode) {
-          const isPending = onboarding.status === "pending";
+  if (onboardingMode) {
+  const isEditable = [
+    "draft",
+    "rejected",
+    "changes_requested",
+  ].includes(onboarding.status);
 
-          setIsVerificationSubmitted(isPending);
-          setIsAccountDetailsSaved(isPending);
-        }
+  const isSubmitted = [
+    "pending",
+    "under_review",
+    "resubmitted",
+  ].includes(onboarding.status);
+
+  setOnboardingStatus(onboarding.status);
+  setIsVerificationSubmitted(isSubmitted);
+  setIsAccountDetailsSaved(!isEditable);
+
+  setRequestChangesNote(onboarding.requestChangesNote || "");
+  setRequestedFields(
+    Array.isArray(onboarding.requestedFields)
+      ? onboarding.requestedFields
+      : [],
+  );
+} else {
+  setOnboardingStatus("");
+  setRequestChangesNote("");
+  setRequestedFields([]);
+}
 
         // Populate Account & Business Details from backend data.
         const contactDigits = String(profile.contactNumber || "")
@@ -1004,6 +1023,7 @@ export default function VendorDashboard() {
 
   const [isAccountDetailsSaved, setIsAccountDetailsSaved] = useState(false);
   const [isVerificationSubmitted, setIsVerificationSubmitted] = useState(false);
+  const [onboardingStatus, setOnboardingStatus] = useState("draft");
   // Account Manage — Services (Service Name only, NO price / main-service label)
   const [services, setServices] = useState([]);
   const [customServiceName, setCustomServiceName] = useState("");
@@ -1016,6 +1036,7 @@ export default function VendorDashboard() {
 
   // Account Manage — Packages (Package Name, Price, Inclusions, Edit, Delete, Publish)
   const [packages, setPackages] = useState([]);
+
   const [packagesLoading, setPackagesLoading] = useState(false);
   const [packagesSaving, setPackagesSaving] = useState(false);
   const [packageForm, setPackageForm] = useState(INITIAL_PACKAGE_FORM);
@@ -1467,8 +1488,7 @@ export default function VendorDashboard() {
         hotToast.error("Please fix the highlighted fields.");
         return;
       }
-      console.log("ACCOUNT PROFILE PHOTO:", account.profilePhoto);
-      console.log("PROFILE PHOTO TYPE:", typeof account.profilePhoto);
+    
       try {
         // 1. Submit approval-required fields for admin review.
         const currentProfileValues = {
@@ -1526,22 +1546,14 @@ export default function VendorDashboard() {
         const responseTimeChanged =
           String(account.typicalResponseTime || "").trim() !==
           String(originalVendorProfile?.typicalResponseTime || "").trim();
-        console.log("RESPONSE TIME DEBUG:", {
-          selected: account.typicalResponseTime,
-          original: originalVendorProfile?.typicalResponseTime,
-          changed: responseTimeChanged,
-        });
+      
         if (responseTimeChanged) {
-          console.log(
-            "CALLING RESPONSE TIME API:",
-            account.typicalResponseTime,
-          );
+         
 
           const responseTimeResult = await updateVendorResponseTime(
             account.typicalResponseTime,
           );
 
-          console.log("RESPONSE TIME API RESULT:", responseTimeResult);
 
           if (!responseTimeResult?.success) {
             throw new Error(
@@ -1576,9 +1588,7 @@ export default function VendorDashboard() {
           ...publicDetailsResponse.data,
         }));
 
-        hotToast.success(
-          "Profile changes submitted for admin approval. Public details updated successfully.",
-        );
+       hotToast.success("Business details submitted for approval.");
       } catch (error) {
         hotToast.error(
           error?.response?.data?.message ||
@@ -1669,7 +1679,7 @@ export default function VendorDashboard() {
         );
       } else {
         const { typicalResponseTime, ...profileChangeData } = draftData;
-        console.log("PROFILE CHANGE DATA:", profileChangeData);
+  
         // Save Typical Response Time directly without admin approval.
         const responseTimeResult =
           await updateVendorResponseTime(typicalResponseTime);
@@ -1715,29 +1725,35 @@ export default function VendorDashboard() {
     }
   }
 
-  async function handleSubmitForVerification() {
-    if (!isAccountDetailsSaved) {
-      hotToast.error("Please save your business details first.");
-      return;
-    }
+ async function handleSubmitForVerification() {
+  if (!isAccountDetailsSaved) {
+    hotToast.error("Please save your business details first.");
+    return;
+  }
 
-    try {
-      const response = await submitVendorOnboarding();
+  try {
+    const response = await submitVendorOnboarding();
 
+    if (response?.success) {
+      const newStatus = response?.data?.status || "pending";
+
+      setOnboardingStatus(newStatus);
       setIsVerificationSubmitted(true);
+      setIsAccountDetailsSaved(true);
 
       hotToast.success(
         response?.message ||
           "Your application has been submitted for verification.",
       );
-    } catch (error) {
-      hotToast.error(
-        error?.response?.data?.message ||
-          error?.data?.message ||
-          "Unable to submit your application. Please try again.",
-      );
     }
+  } catch (error) {
+    hotToast.error(
+      error?.response?.data?.message ||
+        error?.data?.message ||
+        "Unable to submit your application. Please try again.",
+    );
   }
+}
 
   function handleAddCity(event) {
     event.preventDefault();
@@ -1767,30 +1783,69 @@ export default function VendorDashboard() {
     setCityDraft("");
     setCityError("");
   }
-  async function handleSelectLead(item) {
-    setSelectedLeadId(item.id);
-
-    if (item.status !== "Pending") return;
-
-    try {
-      const response = await updateVendorEnquiryStatus(item.id, {
-        status: "viewed",
-      });
-
-      if (!response?.success) {
-        throw new Error(response?.message || "Unable to update enquiry.");
-      }
-
-      setEnquiries((prev) =>
-        prev.map((entry) =>
-          entry.id === item.id ? { ...entry, status: "Viewed" } : entry,
-        ),
-      );
-    } catch (error) {
-      console.error("Failed to mark enquiry as viewed:", error);
-      hotToast.error(error.message || "Unable to update enquiry.");
-    }
+  async function handleSubmitForVerification() {
+  if (!isAccountDetailsSaved) {
+    hotToast.error("Please save your business details first.");
+    return;
   }
+
+  try {
+    const response = await submitVendorOnboarding();
+
+    if (!response?.success) {
+      throw new Error(
+        response?.message || "Unable to submit your application.",
+      );
+    }
+
+    const newStatus = response?.data?.status;
+
+    if (!["pending", "resubmitted"].includes(newStatus)) {
+      throw new Error("Unexpected application status returned by server.");
+    }
+
+    setOnboardingStatus(newStatus);
+    setIsVerificationSubmitted(true);
+    setIsAccountDetailsSaved(true);
+
+    hotToast.success(
+      response.message ||
+        (newStatus === "resubmitted"
+          ? "Your corrected application has been resubmitted."
+          : "Your application has been submitted for verification."),
+    );
+  } catch (error) {
+    hotToast.error(
+      error?.response?.data?.message ||
+        error?.message ||
+        "Unable to submit your application. Please try again.",
+    );
+  }
+}
+async function handleSelectLead(item) {
+  setSelectedLeadId(item.id);
+
+  if (item.status !== "Pending") return;
+
+  try {
+    const response = await updateVendorEnquiryStatus(item.id, {
+      status: "viewed",
+    });
+
+    if (!response?.success) {
+      throw new Error(response?.message || "Unable to update enquiry.");
+    }
+
+    setEnquiries((prev) =>
+      prev.map((entry) =>
+        entry.id === item.id ? { ...entry, status: "Viewed" } : entry,
+      ),
+    );
+  } catch (error) {
+    console.error("Failed to mark enquiry as viewed:", error);
+    hotToast.error(error.message || "Unable to update enquiry.");
+  }
+}
 
   function handleUpdateLeadStatus(id, nextStatus) {
     setEnquiries((prev) =>
@@ -2854,6 +2909,7 @@ export default function VendorDashboard() {
     newAdForm,
     nextThreeMonths,
     notifications,
+    onboardingStatus,
     packageErrors,
     packageForm,
     packages,
@@ -2874,6 +2930,10 @@ export default function VendorDashboard() {
     replyError,
     resolveIndianSubdistrict,
     selectedPlanId,
+    requestChangesNote,
+requestedFields,
+setRequestChangesNote,
+setRequestedFields,
     serviceError,
     services,
     setAccount,
@@ -2902,6 +2962,7 @@ export default function VendorDashboard() {
     setMediaItems,
     setNewAdForm,
     setNotifications,
+    setOnboardingStatus,
     setPackageErrors,
     setPackageForm,
     setPasswordErrors,
@@ -3572,6 +3633,7 @@ export default function VendorDashboard() {
           <main className="vd-content">
             {/* =============================================================== */}
             {/* 1. DASHBOARD                                                    */}
+
             {/* =============================================================== */}
             {activeNav === "dashboard" && <DashboardHome />}
 

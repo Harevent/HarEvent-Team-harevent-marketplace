@@ -111,21 +111,33 @@ export default function AccountSection() {
     showCitySuggestions,
     setShowCitySuggestions,
     handleSubmitForVerification,
-    isAccountDetailsSaved,
-    isOnboarding,
-    isVerificationSubmitted,
+ 
     getVendorProfileChangeStatus,
     setProfileChangeStatus,
+    isOnboarding,
+onboardingStatus,
+isVerificationSubmitted,
+isAccountDetailsSaved,
+requestChangesNote,
+requestedFields,
+    
   } = useVendorDashboard();
 
-  const setAccount = (updater) => {
-    setIsAccountDetailsSaved(false);
-    setAccountState(updater);
-  };
-  const isApplicationLocked = isOnboarding && isVerificationSubmitted;
-  const [profilePhotoUploading, setProfilePhotoUploading] = useState(false);
-  const isPermanentlyLocked = isApplicationLocked || isVendorApproved;
+ const setAccount = (updater) => {
+  setIsAccountDetailsSaved(false);
+  setAccountState(updater);
+};
 
+const isApplicationLocked =
+  isOnboarding &&
+  ["pending", "under_review", "resubmitted"].includes(onboardingStatus);
+
+const [profilePhotoUploading, setProfilePhotoUploading] = useState(false);
+
+const isPermanentlyLocked = isApplicationLocked || isVendorApproved;
+
+const showChangesRequested =
+  isOnboarding && onboardingStatus === "changes_requested";
   return (
     <div className="space-y-5">
       {/* Sub-tab Strip */}
@@ -447,7 +459,7 @@ export default function AccountSection() {
 
               <label className="block">
                 <span className="text-[13px] font-semibold text-[#415A77]">
-                  Owner / Contact Name <span className="text-red-500">*</span>
+                  Owner Name <span className="text-red-500">*</span>
                 </span>
                 <input
                   type="text"
@@ -981,14 +993,7 @@ export default function AccountSection() {
                   social/web links.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={handleSaveAccountDetails}
-                disabled={isApplicationLocked}
-                className="vd-btn-secondary h-9.5 px-4"
-              >
-                Validate &amp; Save
-              </button>
+             
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">

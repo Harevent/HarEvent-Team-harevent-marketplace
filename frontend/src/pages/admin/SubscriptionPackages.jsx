@@ -15,6 +15,7 @@ export default function SubscriptionPackages({ vendors, categories }) {
   const [records, setRecords] = useState(() => loadSubscriptions(vendors));
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("All");
+  const [planFilter, setPlanFilter] = useState("All");
   const [pricingView, setPricingView] = useState("Plans");
   const [draft, setDraft] = useState(null);
   const [detail, setDetail] = useState(null);
@@ -40,11 +41,11 @@ export default function SubscriptionPackages({ vendors, categories }) {
   const revenue = paid.reduce((sum, e) => sum + Number(e.amount || 0), 0);
   const count = (status) => rows.filter((r) => r.currentStatus === status).length;
   const matches = (...values) => values.join(" ").toLowerCase().includes(query.trim().toLowerCase());
-  const filtered = rows.filter((r) => matches(r.vendor?.businessName, r.vendor?.owner, r.vendorId, r.vendor?.category, planName(r.planId)) && (filter === "All" || r.currentStatus === filter));
+  const filtered = rows.filter((r) => matches(r.vendor?.businessName, r.vendor?.owner, r.vendorId, r.vendor?.category, planName(r.planId)) && (filter === "All" || r.currentStatus === filter) && (planFilter === "All" || r.planId === planFilter));
   const packages = vendors.flatMap((v) => packagesForVendor(v).map((p) => ({ ...p, vendor: v })));
   const filteredPackages = packages.filter((p) => matches(p.name, p.vendor.businessName, p.vendorId) && (filter === "All" || (p.published ? "Published" : "Draft") === filter));
 
-  function switchView(v) { setView(v); setQuery(""); setFilter("All"); setNotice(""); setDetail(null); }
+  function switchView(v) { setView(v); setQuery(""); setFilter("All"); setPlanFilter("All"); setNotice(""); setDetail(null); }
   function persist(next) { setRecords(next); saveSubscriptions(next); }
   function saveDraft(e) {
     e.preventDefault();
@@ -149,8 +150,15 @@ export default function SubscriptionPackages({ vendors, categories }) {
     </>}
     {view === "Vendor Subscriptions" && <section className="ad-panel">
       <div className="ad-toolbar"><div className="ad-search"><Search size={16} /><input aria-label="Search subscriptions" placeholder="Search vendor or plan..." value={query} onChange={(e) => setQuery(e.target.value)} /></div>
-        <select className="ad-filter" aria-label="Subscription status" value={filter} onChange={(e) => setFilter(e.target.value)}>{["All", "Active", "Expired", "Pending", "Cancelled"].map((s) => <option key={s}>{s}</option>)}</select></div>
-      <AdminPagination items={filtered} resetKey={JSON.stringify([query, filter, view])}>{(pageItems) => filtered.length ? pageItems.map((r) => <article className="ad-review-item" key={r.id}>
+        <select className="ad-filter" aria-label="Subscription status" value={filter} onChange={(e) => setFilter(e.target.value)}>{["All", "Active", "Expired", "Pending", "Cancelled"].map((s) => <option key={s} value={s}>{s === "All" ? "All statuses" : s}</option>)}</select>
+        <select className="ad-filter" aria-label="Subscription package" value={planFilter} onChange={(e) => setPlanFilter(e.target.value)}>
+          <option value="All">All packages</option>
+          {catalog.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </select>
+        <span className="ad-vendor-meta" role="status">{filtered.length} matching {filtered.length === 1 ? "subscription" : "subscriptions"}</span>
+      </div>
+      <AdminPagination items={filtered} resetKey={JSON.stringify([query, filter, planFilter, view])}>{(pageItems, start) => filtered.length ? pageItems.map((r, index) => <article className="ad-review-item" key={r.id}>
+        <span className="ad-list-number" aria-label={`Row ${start + index + 1}`}>{start + index + 1}</span>
         <div className="ad-review-copy">
           <p className="ad-vendor-name">{r.vendor?.businessName || r.vendorId}</p><p className="ad-vendor-meta">{r.vendorId} · {r.vendor?.category} · {planName(r.planId)}</p>
           <p className="ad-vendor-meta">{money(r.amount)} · {r.expiryDate ? `Expires ${r.expiryDate}` : "No expiry"} · {r.paymentStatus}</p>

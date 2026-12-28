@@ -103,11 +103,7 @@ async function migrateVendorOnboarding() {
       );
     }
 
-    console.log("Category validation passed:", primaryCategory.name);
-    console.log(
-      "Valid subcategories:",
-      validSubcategories.map((category) => category.name),
-    );
+
 
     // Fetch all active event types compatible with the primary category
     const eventTypes = await EventType.find({
@@ -147,15 +143,9 @@ async function migrateVendorOnboarding() {
       );
     }
 
-    console.log(
-      "Compatible event types:",
-      eventTypes.map((event) => event.name),
-    );
+  
 
-    console.log(
-      "Selected database services:",
-      selectedServices.map((service) => service.name),
-    );
+ 
     // Validate required vendor information
     if (!user.vendorId) {
       throw new Error("User vendor ID is missing.");
@@ -185,7 +175,7 @@ async function migrateVendorOnboarding() {
       throw new Error("PAN document is missing.");
     }
 
-    console.log("Required vendor information validation passed.");
+
     // Prepare custom services
     const customServices = (onboarding.services || [])
       .filter((service) => service.isCustom === true)
@@ -272,7 +262,7 @@ async function migrateVendorOnboarding() {
       deletedAt: null,
     };
 
-    console.log("Vendor data prepared successfully.");
+
     // Dry-run preview: no database changes
     // Migration preview
 

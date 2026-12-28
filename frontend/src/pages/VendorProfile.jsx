@@ -812,7 +812,7 @@ export default function VendorProfile() {
         id: event._id,
         name: event.name,
       }));
-    console.log("Vendor event types with IDs:", eventTypes);
+
 
     const selectedServices = (backendVendor.selectedVendorServiceIds || []).map(
       (service) => {
@@ -1726,7 +1726,7 @@ export default function VendorProfile() {
                     </div>
 
                     <div className="he-detail">
-                      <dt>Owner / Contact Name</dt>
+                      <dt>Owner Name</dt>
                       <dd>{vendor.ownerName || "—"}</dd>
                     </div>
 

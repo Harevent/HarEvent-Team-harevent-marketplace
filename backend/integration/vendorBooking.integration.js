@@ -71,7 +71,7 @@ before(async () => {
   // Ensure the unique vendor/date index exists.
   await VendorBooking.init();
 
-  console.log(`Connected to ${DATABASE_NAME} for booking integration tests`);
+
 });
 
 after(async () => {
@@ -173,7 +173,6 @@ test("vendor can create a booking, retrieve it, and cannot duplicate the same da
       "GET should return the vendor's saved booking",
     );
 
-    console.log("Booking create, duplicate protection and retrieval verified.");
   } finally {
     // Delete only the booking created by this test.
     if (createdBookingId && vendorId) {

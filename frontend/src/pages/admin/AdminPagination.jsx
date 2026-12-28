@@ -53,8 +53,7 @@ export default function AdminPagination({ items, resetKey = "", pageSize = 10, c
   useEffect(() => { setPage(1); }, [resetKey]);
   const start = (current - 1) * pageSize;
   return <>
-    {numberTableRows(children(items.slice(start, start + pageSize)), start)}
-    {items.length > pageSize && <nav className="ad-pagination" aria-label="List pagination">
+{numberTableRows(children(items.slice(start, start + pageSize), start), start)}    {items.length > pageSize && <nav className="ad-pagination" aria-label="List pagination">
       <span className="ad-pagination-count">Showing {start + 1}–{Math.min(start + pageSize, items.length)} of {items.length}</span>
       <div className="ad-pagination-actions">
         <button type="button" className="ad-btn ad-btn-ghost" disabled={current === 1} onClick={() => setPage(current - 1)} aria-label="Previous page"><ChevronLeft size={15} /> Previous</button>

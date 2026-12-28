@@ -96,7 +96,7 @@ before(async () => {
     );
   }
 
-  console.log(`Connected to ${DATABASE_NAME} for vendor integration tests`);
+
 });
 
 // Disconnect after the test.

@@ -80,7 +80,7 @@ before(async () => {
     throw new Error("Connected database does not match the approved test database");
   }
 
-  console.log(`Connected to ${DATABASE_NAME} for integration tests`);
+ 
 });
 
 // Disconnect after the tests.

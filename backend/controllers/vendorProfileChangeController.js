@@ -70,10 +70,7 @@ async function submitVendorProfileChange(req, res, next) {
       typicalResponseTime: vendor.typicalResponseTime || "Within 6 hours",
     };
 
-    console.log("EXPERIENCE DEBUG:", {
-      vendorId: vendor._id,
-      currentExperienceYears: vendor.experienceYears,
-    });
+  
 
     const changes = {};
 
@@ -161,13 +158,7 @@ async function submitVendorProfileChange(req, res, next) {
       changes[field] = value.trim();
     }
 
-    // Remove fields that have not actually changed.
-    console.log("PROFILE CHANGE COMPARISON:", {
-      submittedExperienceYears: req.body?.experienceYears,
-      normalizedExperienceYears: changes.experienceYears,
-      currentExperienceYears: currentValues.experienceYears,
-    });
-
+  
     for (const field of Object.keys(changes)) {
       const current = currentValues[field];
       const proposed = changes[field];

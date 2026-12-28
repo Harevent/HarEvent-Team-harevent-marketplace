@@ -13,6 +13,7 @@ const {
 } = require("../validators/vendorValidator");
 
 async function registerVendor(req, res, next) {
+  
   // 1. Validate the registration request.
   const validation = vendorRegistrationSchema.safeParse(req.body);
 
@@ -38,6 +39,10 @@ async function registerVendor(req, res, next) {
     serviceAreas = [],
     startingPrice,
   } = validation.data;
+  console.log(
+  "VENDOR REGISTRATION SELECTED CATEGORIES:",
+  JSON.stringify(selectedCategories, null, 2)
+);
 
   // 2. Use identity verified by Firebase middleware.
   const { firebaseUid, phoneNumber } = req.firebaseUser;
@@ -279,6 +284,7 @@ async function getMyVendorProfile(req, res, next) {
           "description",
           "categoryIds",
           "selectedCategories",
+          "selectedVendorServiceIds",
           "eventTypeIds",
           "contactPhone",
           "contactEmail",
@@ -304,10 +310,11 @@ async function getMyVendorProfile(req, res, next) {
           "updatedAt",
         ].join(" "),
       )
-      .populate("categoryIds", "name slug")
-      .populate("selectedCategories.categoryId", "name slug")
-      .populate("selectedCategories.serviceIds", "name slug")
-      .populate("eventTypeIds", "name slug")
+     .populate("categoryIds", "name slug")
+.populate("selectedCategories.categoryId", "name slug")
+.populate("selectedCategories.serviceIds", "name slug")
+.populate("selectedVendorServiceIds", "name slug")
+.populate("eventTypeIds", "name slug")
       .lean();
 
     if (!vendor) {
@@ -682,11 +689,7 @@ async function updateVendorResponseTime(req, res, next) {
       isActive: true,
     });
 
-    console.log("RESPONSE TIME UPDATE RECORD:", {
-      userId: req.user.userId,
-      vendorId: vendor?._id?.toString(),
-      responseTimeBefore: vendor?.typicalResponseTime,
-    });
+  
 
     if (!vendor) {
       return res.status(403).json({
@@ -701,11 +704,7 @@ async function updateVendorResponseTime(req, res, next) {
       .select("typicalResponseTime")
       .lean();
 
-    console.log("RESPONSE TIME DATABASE VERIFICATION:", savedVendor);
-    console.log("RESPONSE TIME SAVED:", {
-      vendorId: vendor._id.toString(),
-      responseTimeAfter: vendor.typicalResponseTime,
-    });
+ 
     return res.status(200).json({
       success: true,
       message: "Typical Response Time updated successfully.",

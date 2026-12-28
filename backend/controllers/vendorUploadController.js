@@ -120,7 +120,7 @@ async function uploadVendorProfilePhoto(req, res, next) {
       });
     }
 
-    if (!["draft", "rejected"].includes(onboarding.status)) {
+    if (!["draft", "rejected", "changes_requested"].includes(onboarding.status)) {
       return res.status(409).json({
         success: false,
         message:
@@ -136,13 +136,6 @@ async function uploadVendorProfilePhoto(req, res, next) {
         { quality: "auto" },
         { fetch_format: "auto" },
       ],
-    });
-    console.log("CLOUDINARY BROCHURE UPLOAD:", {
-      public_id: result.public_id,
-      resource_type: result.resource_type,
-      type: result.type,
-      access_mode: result.access_mode,
-      secure_url: result.secure_url,
     });
 
     uploadedPublicId = result.public_id;
@@ -268,7 +261,7 @@ async function deleteVendorProfilePhoto(req, res, next) {
       });
     }
 
-    if (!["draft", "rejected"].includes(onboarding.status)) {
+    if (!["draft", "rejected", "changes_requested"].includes(onboarding.status)) {
       return res.status(409).json({
         success: false,
         message:
@@ -354,7 +347,7 @@ async function uploadVendorDocument(req, res, next) {
         message: "Vendor onboarding application not found.",
       });
     }
-    if (!["draft", "rejected"].includes(onboarding.status)) {
+    if (!["draft", "rejected", "changes_requested"].includes(onboarding.status)) {
       return res.status(409).json({
         success: false,
         message:
@@ -527,7 +520,9 @@ async function deleteVendorDocument(req, res, next) {
       });
     }
 
-    if (!["draft", "rejected"].includes(onboarding.status)) {
+    if (
+  !["draft", "rejected", "changes_requested"].includes(onboarding.status)
+) {
       return res.status(409).json({
         success: false,
         message:
@@ -552,11 +547,19 @@ async function deleteVendorDocument(req, res, next) {
 
     await onboarding.save();
 
-    // Remove the actual PDF from Cloudinary.
-    const result = await cloudinary.uploader.destroy(publicId, {
-      resource_type: "raw",
-      type: "authenticated",
-    });
+       // Remove the actual PDF from Cloudinary.
+    await cloudinary.uploader
+      .destroy(publicId, {
+        resource_type: "raw",
+        type: "authenticated",
+      })
+      .catch((error) => {
+        console.error(
+          "Document Cloudinary cleanup failed:",
+          error.message,
+        );
+      });
+
     return res.status(200).json({
       success: true,
       message: "Business document deleted successfully.",
@@ -566,6 +569,8 @@ async function deleteVendorDocument(req, res, next) {
     return next(error);
   }
 }
+
+// Upload onboarding or approved-vendor portfolio media.
 
 async function uploadVendorPortfolioMedia(req, res, next) {
   let uploadedPublicId;
@@ -645,7 +650,7 @@ async function uploadVendorPortfolioMedia(req, res, next) {
       });
     }
 
-    if (!vendor && !["draft", "rejected"].includes(onboarding.status)) {
+    if (!vendor && !["draft", "rejected", "changes_requested"].includes(onboarding.status)) {
       return res.status(409).json({
         success: false,
         message:
@@ -989,7 +994,7 @@ async function deleteMyPortfolioMedia(req, res, next) {
       });
     }
 
-    if (!["draft", "rejected"].includes(onboarding.status)) {
+    if (!["draft", "rejected", "changes_requested"].includes(onboarding.status)) {
       return res.status(409).json({
         success: false,
         message:
@@ -1028,8 +1033,6 @@ async function deleteMyPortfolioMedia(req, res, next) {
     return next(error);
   }
 }
-
-// Upload a vendor brochure PDF.
 
 // Upload a vendor brochure PDF.
 async function uploadMyBrochure(req, res, next) {
@@ -1088,7 +1091,7 @@ async function uploadMyBrochure(req, res, next) {
       });
     }
 
-    if (!vendor && !["draft", "rejected"].includes(onboarding.status)) {
+    if (!vendor && !["draft", "rejected", "changes_requested"].includes(onboarding.status)) {
       return res.status(409).json({
         success: false,
         message:
@@ -1419,7 +1422,7 @@ async function deleteMyBrochure(req, res, next) {
     }
 
     // Keep onboarding brochure deletion immediate.
-    if (!["draft", "rejected"].includes(onboarding.status)) {
+    if (!["draft", "rejected", "changes_requested"].includes(onboarding.status)) {
       return res.status(409).json({
         success: false,
         message:

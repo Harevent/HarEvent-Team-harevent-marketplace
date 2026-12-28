@@ -60,3 +60,24 @@ export const reviewAdminProfileChange = (id, action, payload = {}) =>
       body: JSON.stringify(payload),
     },
   );
+
+  // Admin Vendor Dashboard
+
+export const getVendorDashboardStats = () =>
+  adminApiRequest(`${BASE_URL}/dashboard/stats`);
+
+export const getVendorManagementActionQueue = () =>
+  adminApiRequest(`${BASE_URL}/dashboard/action-queue`);
+
+export const getVendorCategorySummary = () =>
+  adminApiRequest(`${BASE_URL}/dashboard/category-summary`);
+
+export const getVendorLocationStats = () =>
+  adminApiRequest(`${BASE_URL}/location-stats`);
+export const getAllRegisteredVendors = (params = {}) => {
+  const query = new URLSearchParams(params).toString();
+
+  return adminApiRequest(
+    `${BASE_URL}/registered${query ? `?${query}` : ""}`
+  );
+};

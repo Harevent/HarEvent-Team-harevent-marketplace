@@ -292,7 +292,7 @@ async function saveVendorOnboardingDraft(req, res, next) {
       });
     }
 
-    if (!["draft", "rejected"].includes(onboarding.status)) {
+if (!["draft", "rejected", "changes_requested"].includes(onboarding.status)) {
       return res.status(400).json({
         success: false,
         message: "Your application can no longer be edited.",
@@ -374,6 +374,7 @@ async function saveVendorOnboardingDraft(req, res, next) {
     return next(error);
   }
 }
+
 async function submitVendorOnboarding(req, res, next) {
   try {
     const onboarding = await VendorOnboarding.findOne({
@@ -387,7 +388,11 @@ async function submitVendorOnboarding(req, res, next) {
       });
     }
 
-    if (!["draft", "rejected"].includes(onboarding.status)) {
+    if (
+      !["draft", "rejected", "changes_requested"].includes(
+        onboarding.status
+      )
+    ) {
       return res.status(400).json({
         success: false,
         message: "This application cannot be submitted in its current status.",
@@ -408,14 +413,34 @@ async function submitVendorOnboarding(req, res, next) {
       });
     }
 
-    onboarding.submittedAt = new Date();
-    onboarding.status = "pending";
+    const isResubmission = onboarding.status === "changes_requested";
+    const submittedAt = new Date();
+
+    if (!onboarding.submittedAt) {
+      onboarding.submittedAt = submittedAt;
+    }
+
+    onboarding.lastSubmittedAt = submittedAt;
+
+    if (isResubmission) {
+      onboarding.status = "resubmitted";
+
+      onboarding.resubmissionHistory.push({
+        submittedAt,
+        note: onboarding.requestChangesNote || "",
+        requestedFields: onboarding.requestedFields || [],
+      });
+    } else {
+      onboarding.status = "pending";
+    }
 
     await onboarding.save();
 
     return res.status(200).json({
       success: true,
-      message: "Your vendor application has been submitted for review.",
+      message: isResubmission
+        ? "Your corrected application has been resubmitted for review."
+        : "Your vendor application has been submitted for review.",
       data: {
         onboardingId: onboarding._id,
         status: onboarding.status,
@@ -425,6 +450,7 @@ async function submitVendorOnboarding(req, res, next) {
     return next(error);
   }
 }
+
 
 async function getOnboardingServices(req, res, next) {
   try {

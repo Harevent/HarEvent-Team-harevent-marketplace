@@ -155,7 +155,7 @@ const vendorOnboardingSchema = new mongoose.Schema(
         uploadedAt: { type: Date, default: null },
         status: {
           type: String,
-          enum: ["not_submitted", "pending", "approved", "rejected"],
+          enum: ["not_submitted", "pending", "approved", "rejected", "resubmitted",],
           default: "not_submitted",
         },
         rejectionReason: { type: String, default: "" },
@@ -259,18 +259,20 @@ const vendorOnboardingSchema = new mongoose.Schema(
         },
       },
     ],
-    status: {
-      type: String,
-      enum: [
-        "draft",
-        "pending",
-        "under_review",
-        "approved",
-        "completed",
-        "rejected",
-      ],
-      default: "draft",
-    },
+status: {
+  type: String,
+  enum: [
+    "draft",
+    "pending",
+    "under_review",
+    "changes_requested",
+    "resubmitted",
+    "approved",
+    "completed",
+    "rejected",
+  ],
+  default: "draft",
+},
 
     requestChangesNote: {
       type: String,
@@ -286,6 +288,29 @@ const vendorOnboardingSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    lastSubmittedAt: {
+  type: Date,
+  default: null,
+},
+    resubmissionHistory: {
+  type: [
+    {
+      submittedAt: {
+        type: Date,
+        required: true,
+      },
+      note: {
+        type: String,
+        default: "",
+      },
+      requestedFields: {
+        type: [String],
+        default: [],
+      },
+    },
+  ],
+  default: [],
+},
   },
   { timestamps: true },
 );

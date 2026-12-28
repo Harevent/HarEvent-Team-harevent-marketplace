@@ -1,3 +1,4 @@
+import AdminDateFilter, { useAdminDateRange } from "./AdminDateFilter";
 import AdminPagination from "./AdminPagination";
 import {
   getCatalog,
@@ -5,7 +6,7 @@ import {
   subscriptionStatus,
 } from "../../services/subscriptionWorkspace";
 import { packagesForVendor } from "../../services/marketplaceDemoStore";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   BadgeCheck,
@@ -37,6 +38,11 @@ import {
   requestVendorApplicationChanges,
   reviewVendorApplicationDocument,
   reviewAdminProfileChange,
+  getVendorDashboardStats,
+  getVendorManagementActionQueue,
+  getVendorCategorySummary,
+  getVendorLocationStats,
+  getAllRegisteredVendors, // New import
 } from "../../services/adminVendorService";
 
 import { adminApiRequestBlob } from "../../services/api";
@@ -162,17 +168,19 @@ function getCompletion(vendor) {
         vendor.startingPrice !== undefined,
       ),
     ],
-    [
-      "Business Location & Service Areas",
-      Boolean(
-        vendor.addressLine?.trim() &&
-        vendor.city?.trim() &&
-        vendor.district?.trim() &&
-        vendor.state?.trim() &&
-        /^[1-9]\d{5}$/.test(String(vendor.pincode || "").replace(/\D/g, "")) &&
-        vendor.cities?.length > 0,
-      ),
-    ],
+   [
+  "Business Location & Service Areas",
+  Boolean(
+    vendor.addressLine?.trim() &&
+    vendor.city?.trim() &&
+    vendor.district?.trim() &&
+    vendor.state?.trim() &&
+    /^[1-9]\d{5}$/.test(
+      String(vendor.pincode || "").replace(/\D/g, "")
+    ) &&
+    (vendor.serviceAreas || vendor.cities || []).length > 0
+  ),
+],
     [
       "Customer Contact Channels",
       Boolean(
@@ -187,7 +195,13 @@ function getCompletion(vendor) {
       (vendor.services || []).filter((service) => service.showOnCustomerPage)
         .length >= 2,
     ],
-    ["Service Packages & Pricing", Number(vendor.packagesCount || 0) >= 1],
+  [
+  "Service Packages & Pricing",
+  Boolean(
+    Number(vendor.packagesCount || 0) >= 1 ||
+    (Array.isArray(vendor.packages) && vendor.packages.length >= 1)
+  ),
+],
     ["Portfolio Media Photos", Number(vendor.mediaCount || 0) >= 4],
     ["Digital Brochure / Rate Card", Number(vendor.brochureCount || 0) >= 1],
     ["Owner Identity Verification", Boolean(vendor.documents?.pan?.publicId)],
@@ -301,6 +315,16 @@ export default function VendorManagement({
   profileChanges,
   setProfileChanges,
 }) {
+const dateRange = useAdminDateRange();
+
+const filteredProfileChanges = useMemo(
+  () =>
+    (profileChanges || []).filter((change) =>
+      dateRange.includes(change.submittedAt)
+    ),
+  [profileChanges, dateRange]
+);
+
   const [query, setQuery] = useState("");
   const [queueFilter, setQueueFilter] = useState("All");
   const [queueStatus, setQueueStatus] = useState("All");
@@ -317,6 +341,53 @@ export default function VendorManagement({
   const [requestedFields, setRequestedFields] = useState("");
   const [toast, setToast] = useState("");
   const [previewDoc, setPreviewDoc] = useState(null);
+
+  const [dashboardStats, setDashboardStats] = useState(null);
+const [actionQueue, setActionQueue] = useState(null);
+const [categorySummary, setCategorySummary] = useState([]);
+const [locationStats, setLocationStats] = useState(null);
+const [dashboardLoading, setDashboardLoading] = useState(true);
+const [dashboardError, setDashboardError] = useState("");
+
+useEffect(() => {
+  let cancelled = false;
+
+  async function loadDashboardData() {
+    setDashboardLoading(true);
+    setDashboardError("");
+
+    try {
+      const [statsRes, queueRes, categoryRes, locationRes,] = await Promise.all([
+        getVendorDashboardStats(),
+        getVendorManagementActionQueue(),
+        getVendorCategorySummary(),
+          getVendorLocationStats(),
+      ]);
+
+      if (cancelled) return;
+
+      setDashboardStats(statsRes?.data || null);
+      setActionQueue(queueRes?.data || null);
+      setLocationStats(locationRes?.data || null);
+      setCategorySummary(categoryRes?.data || []);
+    } catch (error) {
+      if (!cancelled) {
+        console.error("Failed to load vendor dashboard:", error);
+        setDashboardError(
+          error.message || "Unable to load vendor dashboard data.",
+        );
+      }
+    } finally {
+      if (!cancelled) setDashboardLoading(false);
+    }
+  }
+
+  loadDashboardData();
+
+  return () => {
+    cancelled = true;
+  };
+}, []);
 
   const [documentRejection, setDocumentRejection] = useState({
     applicationId: "",
@@ -467,9 +538,17 @@ export default function VendorManagement({
 
   const queue = useMemo(() => {
     const applicationCases = vendorApplications
-      .filter((application) =>
-        ["pending", "under_review"].includes(application.status),
-      )
+    
+.filter((application) =>
+  [
+    "pending",
+    "under_review",
+    "resubmitted",
+    "changes_requested",
+    "rejected",
+  ].includes(application.status)
+)
+      
       .map((application) => ({
         key: `application-${application._id}`,
         type: "New application",
@@ -483,30 +562,43 @@ export default function VendorManagement({
           application.serviceCategory ||
           "—",
         submittedAt: application.submittedAt || application.createdAt,
-        stage:
-          application.status === "under_review"
-            ? "Under review"
-            : "Pending review",
+
+ stage:
+  application.status === "resubmitted"
+    ? "Resubmitted"
+    : application.status === "under_review"
+      ? "Under review"
+      : application.status === "changes_requested"
+        ? "Request Changes"
+        : application.status === "rejected"
+          ? "Rejected"
+          : "Pending review",
         kyc: application.documents?.pan?.status || "not_submitted",
         open: () => openApplication(application._id),
       }));
 
+// ADD THE CONSOLE LOG HERE
+  
     const changeCases = profileChanges
-      .filter((change) =>
-        ["pending", "under_review", "request_changes", "resubmitted"].includes(
-          change.status,
-        ),
-      )
+.filter((change) =>
+  [
+    "pending",
+    "under_review",
+    "request_changes",
+    "resubmitted",
+    "rejected",
+  ].includes(change.status),
+)
       .map((change) => {
         const changeId = String(change.id || change._id);
         const vendorId = change.vendorId || change.userId?.vendorId;
 
         const vendor = vendors.find(
-          (item) =>
-            String(item.vendorId) === String(vendorId) ||
-            String(item._id) === String(vendorId),
-        );
-
+  (item) =>
+    String(item.publicVendorId) === String(vendorId) ||
+    String(item.vendorId) === String(vendorId) ||
+    String(item._id) === String(vendorId),
+);
         const changes = change.changes || {};
 
         return {
@@ -532,82 +624,142 @@ export default function VendorManagement({
             vendor?.location?.city ||
             changes.addressCity ||
             "—",
-          category: vendor?.category || changes.category || "—",
+          category:
+  vendor?.category?.name ||
+  vendor?.category ||
+  vendor?.primaryCategoryId?.name ||
+  vendor?.serviceCategory ||
+  changes?.category?.name ||
+  changes?.category ||
+  changes?.primaryCategoryId?.name ||
+  changes?.serviceCategory ||
+  "—",
           submittedAt: change.submittedAt || change.createdAt,
           stage: STAGE_LABELS[change.status] || change.status,
           kyc: vendor?.documents?.pan?.status || "not_submitted",
           open: () => openChange(changeId),
         };
       });
-
+     
     return [...applicationCases, ...changeCases].sort(
       (a, b) =>
         new Date(b.submittedAt || 0).getTime() -
         new Date(a.submittedAt || 0).getTime(),
     );
   }, [vendorApplications, vendors, profileChanges]);
+const samerChanges = profileChanges.filter(
+  (change) => change.vendorId === "HEV-002"
+);
 
-  const filteredQueue = useMemo(() => {
-    const text = query.trim().toLowerCase();
+const samerVendor = vendors.find(
+  (vendor) => vendor.publicVendorId === "HEV-002"
+);
 
-    return queue.filter((item) => {
-      const matchesText =
-        !text ||
-        [
-          item.businessName,
-          item.owner,
-          item.reference,
-          item.city,
-          item.category,
-        ]
-          .join(" ")
-          .toLowerCase()
-          .includes(text);
 
-      const matchesType = queueFilter === "All" || item.type === queueFilter;
 
-      const matchesStatus = queueStatus === "All" || item.stage === queueStatus;
 
-      return matchesText && matchesType && matchesStatus;
-    });
-  }, [queue, query, queueFilter, queueStatus]);
+const filteredQueue = useMemo(() => {
+  const text = query.trim().toLowerCase();
 
-  const filteredVendors = useMemo(() => {
-    const text = query.trim().toLowerCase();
-    return vendors.filter((vendor) => {
-      const matchesText =
-        !text ||
-        [
-          reference(vendor),
-          vendor.businessName,
-          vendor.owner,
-          vendor.category,
-          vendor.city,
-          vendor.phone,
-          vendor.email,
-        ]
-          .join(" ")
-          .toLowerCase()
-          .includes(text);
-      const matchesStatus =
-        statusFilter === "All" ||
-        vendor.status === statusFilter ||
-        (statusFilter === "Pending" &&
-          ["pending", "resubmitted"].includes(vendor.workflowStage));
-      const matchesCity = cityFilter === "All" || vendor.city === cityFilter;
-      const matchesCategory =
-        categoryFilter === "All" || vendor.category === categoryFilter;
-      const matchesKyc =
-        kycFilter === "All" || vendor.documents?.pan?.status === kycFilter;
-      return (
-        matchesText &&
-        matchesStatus &&
-        matchesCity &&
-        matchesCategory &&
-        matchesKyc
-      );
-    });
-  }, [vendors, query, statusFilter, cityFilter, categoryFilter, kycFilter]);
+  return queue.filter((item) => {
+    const matchesText =
+      !text ||
+      [
+        item.businessName,
+        item.owner,
+        item.reference,
+        item.city,
+        item.category,
+      ]
+        .join(" ")
+        .toLowerCase()
+        .includes(text);
+
+    const matchesType =
+      queueFilter === "All" ||
+      (queueFilter === "Resubmitted"
+        ? item.application?.status === "resubmitted"
+        : queueFilter === "Rejected"
+          ? item.stage === "Rejected"
+          : item.type === queueFilter);
+
+    const matchesStatus =
+      queueStatus === "All" ||
+      (queueStatus === "Request Changes"
+        ? item.application?.status === "changes_requested"
+        : item.stage === queueStatus);
+
+    // Date filter
+    const matchesDate = dateRange.includes(
+      item.submittedAt ||
+      item.application?.submittedAt ||
+      item.application?.createdAt
+    );
+
+    return (
+      matchesText &&
+      matchesType &&
+      matchesStatus &&
+      matchesDate
+    );
+  });
+}, [queue, query, queueFilter, queueStatus, dateRange]);
+
+ const filteredVendors = useMemo(() => {
+  const text = query.trim().toLowerCase();
+
+  return vendors.filter((vendor) => {
+    const matchesText =
+      !text ||
+      [
+        reference(vendor),
+        vendor.businessName,
+        vendor.owner,
+        vendor.category,
+        vendor.city,
+        vendor.phone,
+        vendor.email,
+      ]
+        .join(" ")
+        .toLowerCase()
+        .includes(text);
+
+    const matchesStatus =
+      statusFilter === "All" ||
+      vendor.status === statusFilter ||
+      (statusFilter === "Pending" &&
+        ["pending", "resubmitted"].includes(vendor.workflowStage));
+
+    const matchesCity = cityFilter === "All" || vendor.city === cityFilter;
+
+    const matchesCategory =
+      categoryFilter === "All" || vendor.category === categoryFilter;
+
+    const matchesKyc =
+      kycFilter === "All" || vendor.documents?.pan?.status === kycFilter;
+
+  const matchesDate = dateRange.includes(
+  vendor.registrationDate || vendor.createdAt
+);
+
+    return (
+      matchesText &&
+      matchesStatus &&
+      matchesCity &&
+      matchesCategory &&
+      matchesKyc &&
+      matchesDate
+    );
+  });
+}, [
+  vendors,
+  query,
+  statusFilter,
+  cityFilter,
+  categoryFilter,
+  kycFilter,
+  dateRange,
+]);
 
   function openVendor(vendorId, section = "decision") {
     setSelectedChangeId(null);
@@ -721,12 +873,12 @@ export default function VendorManagement({
           application._id === selectedApplication._id
             ? {
                 ...application,
-                status:
-                  type === "approve"
-                    ? "approved"
-                    : type === "reject"
-                      ? "rejected"
-                      : "under_review",
+             status:
+  type === "approve"
+    ? "approved"
+    : type === "reject"
+      ? "rejected"
+      : "changes_requested",
                 rejectionReason: type === "reject" ? note.trim() : "",
                 requestChangesNote:
                   type === "request_changes" ? note.trim() : "",
@@ -741,6 +893,7 @@ export default function VendorManagement({
             : application,
         ),
       );
+
 
       setToast(
         type === "approve"
@@ -1082,56 +1235,80 @@ export default function VendorManagement({
         </div>
         <div className="ad-panel-head vm-filter-bar">
           <div className="ad-filters">
-            {["All", "New application", "Profile change", "Resubmitted"].map(
-              (filter) => (
-                <button
-                  key={filter}
-                  type="button"
-                  className={`ad-filter ${queueFilter === filter ? "is-active" : ""}`}
-                  onClick={() => {
-                    setQueueFilter(filter);
-                    if (filter === "Resubmitted") setQueueStatus("All");
-                  }}
-                >
-                  {filter}
-                </button>
-              ),
-            )}
+          {["All", "New application", "Profile change", "Resubmitted"].map(
+  (filter) => (
+    <button
+      key={filter}
+      type="button"
+      className={`ad-filter ${queueFilter === filter ? "is-active" : ""}`}
+      onClick={() => {
+        setQueueFilter(filter);
+        setQueueStatus("All");
+      }}
+    >
+      {filter}
+    </button>
+  ),
+)}
           </div>
-          <select
-            className="ad-filter"
-            aria-label="Filter review status"
-            value={queueStatus}
-            onChange={(e) => {
-              setQueueStatus(e.target.value);
-              if (e.target.value !== "All" && queueFilter === "Resubmitted")
-                setQueueFilter("All");
-            }}
-          >
-            {["All", "Pending review", "Under review"].map((status) => (
-              <option key={status} value={status}>
-                {status === "All" ? "All statuses" : status}
-              </option>
-            ))}
-          </select>
+          <div className="ad-review-filters">
+        <select
+  className="ad-filter"
+  aria-label="Filter review status"
+  value={queueStatus}
+  onChange={(e) => {
+    setQueueStatus(e.target.value);
+    setQueueFilter("All");
+  }}
+>
+  {[
+    "All",
+    "Pending review",
+    "Under review",
+    "Request Changes",
+    "Rejected",
+  ].map((status) => (
+    <option key={status} value={status}>
+      {status === "All" ? "All statuses" : status}
+    </option>
+  ))}
+</select>
+<AdminDateFilter range={dateRange} label="Submission date" compact />
+          </div>
         </div>
-        {applicationsLoading && (
-          <div className="ad-empty">Loading vendor applications...</div>
-        )}
-
-        {applicationsError && (
-          <div className="ad-empty" role="alert">
-            Failed to load vendor applications: {applicationsError}
-          </div>
-        )}
-
         <AdminPagination
           items={filteredQueue}
           resetKey={JSON.stringify([query, queueFilter, queueStatus])}
         >
-          {(pageItems) => (
-            <div className="ad-table-wrap">
-              <table className="ad-table ad-mobile-cards">
+         {(pageItems) => {
+  
+
+  return (
+           <div
+  className="ad-table-wrap"
+  style={{
+    width: "100%",
+    overflowX: "hidden",
+  }}
+>
+<table
+  className="ad-table ad-mobile-cards"
+  style={{
+    width: "100%",
+    minWidth: "100%",
+    tableLayout: "fixed",
+  }}
+>
+  <colgroup>
+    <col style={{ width: "5%" }} />
+    <col style={{ width: "18%" }} />
+    <col style={{ width: "16%" }} />
+    <col style={{ width: "15%" }} />
+    <col style={{ width: "14%" }} />
+    <col style={{ width: "12%" }} />
+    <col style={{ width: "20%" }} />
+  </colgroup>
+
                 <thead>
                   <tr>
                     <th>Vendor</th>
@@ -1187,29 +1364,38 @@ export default function VendorManagement({
                         <td data-label="Submitted">
                           {fmtDate(item.submittedAt)}
                         </td>
-                        <td data-label="Status">
-                          <span
-                            className={`ad-badge ${stageTone(item.stage === "Approved" ? "approved" : item.stage === "Rejected" ? "rejected" : "pending")}`}
-                          >
-                            {item.stage}
-                          </span>
-                        </td>
-                        <td data-label="Action">
-                          <button
-                            type="button"
-                            className="ad-btn ad-btn-ghost"
-                            onClick={item.open}
-                          >
-                            <Eye size={14} /> Review
-                          </button>
-                        </td>
+             <td data-label="Status">
+  <span
+    className={`ad-badge ${stageTone(
+      item.stage === "Approved"
+        ? "approved"
+        : item.stage === "Rejected"
+          ? "rejected"
+          : "pending"
+    )}`}
+  >
+    {item.stage}
+  </span>
+</td>
+
+<td data-label="Action">
+  <button
+    type="button"
+    className="ad-btn ad-btn-ghost"
+    style={{ whiteSpace: "nowrap" }}
+    onClick={item.open}
+  >
+    <Eye size={14} /> Review
+  </button>
+</td>
                       </tr>
                     ))
                   )}
                 </tbody>
               </table>
             </div>
-          )}
+       );
+}}
         </AdminPagination>
       </section>
     );
@@ -1297,20 +1483,39 @@ export default function VendorManagement({
               <option value="Missing">Missing</option>
             </select>
           </div>
+               <AdminDateFilter range={dateRange} label="Registered" />
         </div>
         <AdminPagination
           items={filteredVendors}
-          resetKey={JSON.stringify([
-            query,
-            statusFilter,
-            cityFilter,
-            categoryFilter,
-            kycFilter,
-          ])}
+    resetKey={JSON.stringify([
+  query,
+  statusFilter,
+  cityFilter,
+  categoryFilter,
+  kycFilter,
+  dateRange.period,
+  dateRange.from,
+  dateRange.to,
+])}
         >
           {(pageItems) => (
             <div className="ad-table-wrap">
-              <table className="ad-table ad-mobile-cards">
+            <table
+  className="ad-table ad-mobile-cards"
+  style={{
+    width: "100%",
+    tableLayout: "fixed",
+  }}
+>
+ <colgroup>
+  <col style={{ width: "5%" }} />  
+  <col style={{ width: "20%" }} /> 
+  <col style={{ width: "15%" }} />  
+  <col style={{ width: "16%" }} /> 
+  <col style={{ width: "17%" }} />  
+  <col style={{ width: "12%" }} />  
+  <col style={{ width: "15%" }} />  
+</colgroup>
                 <thead>
                   <tr>
                     <th>Vendor</th>
@@ -1410,7 +1615,9 @@ export default function VendorManagement({
           ),
           mediaCount: application.portfolioMedia?.length || 0,
           brochureCount: application.brochures?.length || 0,
-          requestNotes: application.rejectionReason,
+       requestNotes:
+  application.requestChangesNote || application.rejectionReason || "",
+requestedFields: application.requestedFields || [],
         }
       : vendor;
 
@@ -1441,8 +1648,7 @@ export default function VendorManagement({
       : getWarnings(vendor);
 
     const completion = getCompletion(reviewData);
-    console.log("Completion details:", completion);
-    console.log("Review data:", reviewData);
+
 
     return (
       <div className="vm-section vm-decision">
@@ -1598,6 +1804,8 @@ export default function VendorManagement({
       ? application.services || []
       : profile.services || [];
 
+
+
     return (
       <>
         {renderKeyValue("Registration & identity", [
@@ -1639,13 +1847,27 @@ export default function VendorManagement({
               ? profile.primaryCategoryId?.name || profile.serviceCategory
               : profile.category,
           ],
-          [
-            "Service type",
-            isApplication ? profile.serviceCategory : profile.serviceType,
-          ],
+        
+[
+  "Service type",
+  isApplication
+    ? profile.serviceCategory || "—"
+    : [
+        ...(profile.selectedCategories || []).flatMap((selection) =>
+          (selection.serviceIds || []).map((service) =>
+            typeof service === "object"
+              ? service?.name
+              : ""
+          )
+        ),
+      ]
+        .filter(Boolean)
+        .filter((name, index, array) => array.indexOf(name) === index)
+        .join(", ") || "—",
+],
           [
             "Experience",
-            profile.experienceYears ? `${profile.experienceYears} years` : "",
+            profile.experienceYears ? `${profile.experienceYears}` : "",
           ],
           ["Starting price", fmtMoney(profile.startingPrice)],
           ["Response time", profile.typicalResponseTime],
@@ -1905,12 +2127,9 @@ export default function VendorManagement({
   }
 
   function renderMediaSection(vendor) {
-    console.log("BROCHURE DEBUG:", {
-      vendorId: vendor?._id,
-      brochures: vendor?.brochures,
-    });
+   
 
-    console.log("VENDOR OBJECT:", vendor);
+    
     const mediaItems = (vendor.media || []).length
       ? vendor.media
       : Array.from({ length: Number(vendor.mediaCount || 0) }, (_, i) => ({
@@ -1920,7 +2139,7 @@ export default function VendorManagement({
             `${vendor.businessName} — Portfolio photo ${i + 1}`,
           ),
         }));
-    console.log("RAW BROCHURES IN renderMediaSection:", vendor.brochures);
+   
     const brochureItems = (vendor.brochures || []).map((item) => {
       if (typeof item === "string") {
         return { name: item, file: `${item}.pdf`, url: "", _id: "" };
@@ -2132,77 +2351,133 @@ export default function VendorManagement({
     );
   }
 
-  function renderAuditSection(vendor) {
-    return (
-      <div className="vm-section">
-        <div className="vm-section-head">
+function renderAuditSection(vendor) {
+  const isApplication = Boolean(selectedApplication);
+  const application = selectedApplication;
+
+  const reviewData = isApplication
+    ? {
+        ...vendor,
+        requestNotes:
+          application.requestChangesNote ||
+          application.rejectionReason ||
+          "",
+        requestedFields: application.requestedFields || [],
+      }
+    : vendor;
+
+  return (
+    <div className="vm-section">
+      <div className="vm-section-head">
+        <div>
+          <h3>Audit trail</h3>
+          <p>Latest review activity for this vendor.</p>
+        </div>
+      </div>
+
+      <ul className="vm-timeline">
+        {(vendor.timeline || []).map((entry, index) => (
+          <li key={`${entry.at}-${index}`}>
+            <span
+              className={`ad-activity-dot ${
+                entry.tone === "maroon"
+                  ? "is-maroon"
+                  : entry.tone === "plum"
+                    ? "is-plum"
+                    : ""
+              }`}
+            />
+            <div>
+              <p className="ad-activity-text">{entry.label}</p>
+              <p className="ad-activity-time">{entry.at}</p>
+            </div>
+          </li>
+        ))}
+
+        {!vendor.timeline?.length && (
+          <li>
+            <span className="ad-activity-dot" />
+            <div>
+              <p className="ad-activity-text">
+                No review activity recorded.
+              </p>
+            </div>
+          </li>
+        )}
+      </ul>
+
+      {reviewData.requestNotes && (
+        <div className="vm-request-note">
+          <MessageSquare size={16} />
           <div>
-            <h3>Audit trail</h3>
-            <p>Latest review activity for this vendor.</p>
+            <strong>
+              {isApplication
+                ? application.status === "resubmitted"
+                  ? "Previous change request"
+                  : application.status === "changes_requested"
+                    ? "Change request"
+                    : "Previous rejection reason"
+                : "Last change request"}
+            </strong>
+
+            <p>{reviewData.requestNotes}</p>
+
+            {Boolean(reviewData.requestedFields?.length) && (
+              <p className="ad-vendor-meta">
+                Requested fields: {reviewData.requestedFields.join(", ")}
+              </p>
+            )}
           </div>
         </div>
-        <ul className="vm-timeline">
-          {(vendor.timeline || []).map((entry, index) => (
-            <li key={`${entry.at}-${index}`}>
-              <span
-                className={`ad-activity-dot ${entry.tone === "maroon" ? "is-maroon" : entry.tone === "plum" ? "is-plum" : ""}`}
-              />
-              <div>
-                <p className="ad-activity-text">{entry.label}</p>
-                <p className="ad-activity-time">{entry.at}</p>
-              </div>
-            </li>
-          ))}
-          {!vendor.timeline?.length && (
-            <li>
-              <span className="ad-activity-dot" />
-              <div>
-                <p className="ad-activity-text">No review activity recorded.</p>
-              </div>
-            </li>
-          )}
-        </ul>
-        {vendor.rejectionReason && (
-          <div className="vm-request-note">
-            <AlertTriangle size={16} />
-            <div>
-              <strong>Rejection reason</strong>
-              <p>{vendor.rejectionReason}</p>
-            </div>
+      )}
+
+      {vendor.suspensionReason && (
+        <div className="vm-request-note">
+          <Pause size={16} />
+          <div>
+            <strong>Account note</strong>
+            <p>{vendor.suspensionReason}</p>
           </div>
-        )}
-        {vendor.suspensionReason && (
-          <div className="vm-request-note">
-            <Pause size={16} />
-            <div>
-              <strong>Account note</strong>
-              <p>{vendor.suspensionReason}</p>
-            </div>
-          </div>
-        )}
-      </div>
-    );
-  }
+        </div>
+      )}
+    </div>
+  );
+}
 
   function renderLocationWise() {
-    const rows = cities
-      .filter((city) => city !== "All")
-      .map((city) => {
-        const list = vendors.filter((vendor) => vendor.city === city);
-        return {
-          city,
-          total: list.length,
-          active: list.filter((vendor) => vendor.status === "Active").length,
-          pending: list.filter((vendor) =>
-            ["pending", "resubmitted", "under_review"].includes(
-              vendor.workflowStage,
-            ),
-          ).length,
-          suspended: list.filter((vendor) => vendor.status === "Suspended")
-            .length,
-        };
-      })
-      .sort((a, b) => b.total - a.total);
+const rows = (locationStats?.locations || []).map((location) => {
+  const profileChangeRequests = (profileChanges || []).filter((change) => {
+    if (change.status !== "pending") return false;
+
+    const requestCity = String(
+      change.currentAddressCity || "",
+    ).trim().toLowerCase();
+
+    const requestState = String(
+      change.currentState || "",
+    ).trim().toLowerCase();
+
+    return (
+      requestCity === String(location.city || "").trim().toLowerCase() &&
+      requestState === String(location.state || "").trim().toLowerCase()
+    );
+  });
+
+  return {
+    city: location.city,
+    state: location.state,
+    total: location.totalRegisteredVendors,
+    active: location.activeVendors,
+    pending:
+      Number(location.pendingApprovalVendors || 0) +
+      profileChangeRequests.length,
+    suspended: location.suspendedVendors,
+    paid: location.paidVendors,
+    free: location.freeVendors,
+    expired: location.expiredSubscriptionVendors,
+  };
+});
+
 
     return (
       <>
@@ -2251,6 +2526,7 @@ export default function VendorManagement({
               </p>
             </div>
           </div>
+          <AdminPagination items={rows}>{(pageItems) => (
           <div className="ad-table-wrap">
             <table className="ad-table">
               <thead>
@@ -2263,31 +2539,28 @@ export default function VendorManagement({
                 </tr>
               </thead>
               <tbody>
-                {rows.map((row) => (
-                  <tr key={row.city}>
-                    <td>
-                      <span
-                        style={{
-                          display: "inline-flex",
-                          alignItems: "center",
-                          gap: 8,
-                          fontWeight: 600,
-                          color: "#2c0b1e",
-                        }}
-                      >
-                        <MapPin size={14} color="#828D85" />
-                        {row.city}
-                      </span>
-                    </td>
-                    <td>{row.total}</td>
-                    <td>{row.active}</td>
-                    <td>{row.pending}</td>
-                    <td>{row.suspended}</td>
-                  </tr>
-                ))}
-              </tbody>
+  {rows.length > 0 ? (
+    pageItems.map((row) => (
+      <tr key={`${row.city}-${row.state}`}>
+        <td>{row.city}</td>
+        <td>{row.total}</td>
+        <td>{row.active}</td>
+        <td>{row.pending}</td>
+        <td>{row.suspended}</td>
+      </tr>
+    ))
+  ) : (
+    <tr>
+      <td colSpan={5} style={{ textAlign: "center" }}>
+        No location data available.
+      </td>
+    </tr>
+  )}
+</tbody>
+           
             </table>
           </div>
+             )}</AdminPagination>
         </section>
       </>
     );
@@ -2341,13 +2614,7 @@ export default function VendorManagement({
             </div>
             <div className="ad-table-wrap">
               <table className="ad-table">
-                <thead>
-                  <tr>
-                    <th>Field</th>
-                    <th>Current</th>
-                    <th>Proposed</th>
-                  </tr>
-                </thead>
+        
                 <tbody>
                   {Object.entries(change.changes || {}).map(
                     ([field, value]) => (
@@ -2860,21 +3127,23 @@ export default function VendorManagement({
     }
   }
   function renderApplicationDrawer(application) {
-    console.log("DRAWER DOCUMENT DATA:", application.documents);
+
     const documents = [
       ["PAN Document", application.documents?.pan],
       ["GST Document", application.documents?.gst],
       ["Business License", application.documents?.businessLicense],
     ];
 
-    const statusLabel = {
-      draft: "Draft",
-      pending: "Pending review",
-      under_review: "Under review",
-      approved: "Approved",
-      rejected: "Rejected",
-      completed: "Completed",
-    };
+const statusLabel = {
+  draft: "Draft",
+  pending: "Pending review",
+  under_review: "Under review",
+  resubmitted: "Resubmitted",
+  changes_requested: "Changes requested",
+  approved: "Approved",
+  rejected: "Rejected",
+  completed: "Completed",
+};
 
     return (
       <div className="vm-drawer-wrap">
@@ -2942,6 +3211,22 @@ export default function VendorManagement({
               <strong>{fmtDate(application.submittedAt)}</strong>
             </div>
           </div>
+
+          {application.status === "resubmitted" && application.requestChangesNote && (
+  <div className="vm-request-note">
+    <MessageSquare size={16} />
+    <div>
+      <strong>Previous change request</strong>
+      <p>{application.requestChangesNote}</p>
+
+      {application.requestedFields?.length > 0 && (
+        <p>
+          Requested fields: {application.requestedFields.join(", ")}
+        </p>
+      )}
+    </div>
+  </div>
+)}
 
           <div className="vm-drawer-body">
             <section className="ad-panel">
@@ -3572,122 +3857,106 @@ export default function VendorManagement({
   }
 
   function renderOverview() {
+
+if (dashboardError) {
+  return <div className="ad-empty">{dashboardError}</div>;
+}
     const catalog = getCatalog();
-    const currentPlans = new Map();
-    loadSubscriptions(vendors).forEach((record) => {
-      if (
-        subscriptionStatus(record) === "Active" &&
-        vendors.some((v) => v.vendorId === record.vendorId)
-      ) {
-        const plan = catalog.find((p) => p.id === record.planId);
-        if (plan) currentPlans.set(record.vendorId, plan);
-      }
-    });
-    const freeCount = [...currentPlans.values()].filter(
-      (plan) => plan.badge === "FREE" || Number(plan.price) === 0,
-    ).length;
-    const paidCount = currentPlans.size - freeCount;
-    const kycPending = vendors.filter(
-      (v) => v.documents?.pan?.status === "uploaded",
-    ).length;
-    const reviewVendorIds = new Set([
-      ...vendors
-        .filter(
-          (v) =>
-            ["pending", "under_review", "resubmitted"].includes(
-              v.workflowStage,
-            ) || v.documents?.pan?.status === "uploaded",
-        )
-        .map((v) => v.vendorId),
-      ...profileChanges
-        .filter((c) =>
-          ["pending", "under_review", "resubmitted"].includes(c.status),
-        )
-        .map((c) => c.vendorId),
-    ]);
-    const kycMissing = vendors.filter(
-      (v) =>
-        !v.documents?.pan?.status ||
-        v.documents?.pan?.status === "not_submitted",
-    ).length;
-    const needsAction = vendors
-      .filter((v) =>
-        ["pending", "resubmitted", "request_changes", "under_review"].includes(
-          v.workflowStage,
-        ),
-      )
-      .map((v) => ({
-        vendor: v,
-        missing: getCompletion(v).missing.slice(0, 2),
-        reason:
-          v.requestNotes ||
-          (v.documents?.pan?.status === "uploaded"
-            ? "PAN uploaded, needs verification"
-            : "Application waiting for review"),
-      }))
-      .slice(0, 6);
-    const categoryRows = Object.values(
-      vendors.reduce((acc, v) => {
-        const key = v.category || "Other";
-        acc[key] = acc[key] || {
-          category: key,
-          total: 0,
-          active: 0,
-          pending: 0,
-        };
-        acc[key].total += 1;
-        if (v.status === "Active") acc[key].active += 1;
-        if (
-          ["pending", "resubmitted", "under_review"].includes(v.workflowStage)
-        )
-          acc[key].pending += 1;
-        return acc;
-      }, {}),
-    )
-      .sort((a, b) => b.total - a.total)
-      .slice(0, 6);
-    const kycRows = [
-      [
-        "PAN verified",
-        vendors.filter((v) => v.documents?.pan?.status === "verified").length,
-        "is-approved",
-      ],
-      ["PAN to review", kycPending, "is-pending"],
-      ["PAN missing", kycMissing, "is-rejected"],
-      [
-        "GST verified",
-        vendors.filter((v) => v.documents?.gst?.status === "verified").length,
-        "is-approved",
-      ],
-      [
-        "Business proof verified",
-        vendors.filter(
-          (v) => v.documents?.businessLicense?.status === "verified",
-        ).length,
-        "is-approved",
-      ],
-    ];
+   const stats = dashboardStats || {};
+const kyc = stats.kyc || {};
+
+const freeCount = Number(stats.freeVendors || 0);
+const paidCount = Number(stats.paidVendors || 0);
+
+const reviewCount = Number(
+  actionQueue?.totalActions ??
+  ((actionQueue?.applicationActionCount || 0) +
+    (actionQueue?.pendingProfileChanges || 0))
+);
+
+const kycPending = Number(kyc.panPending || 0);
+const kycMissing = Number(kyc.panMissing || 0);
+const kycRows = [
+  ["PAN verified", Number(kyc.panVerified || 0), "is-approved"],
+  ["PAN to review", kycPending, "is-pending"],
+  ["PAN missing", kycMissing, "is-rejected"],
+  ["GST verified", Number(kyc.gstVerified || 0), "is-approved"],
+  [
+    "Business proof verified",
+    Number(kyc.businessProofVerified || 0),
+    "is-approved",
+  ],
+];
+const needsAction = [
+  ...(actionQueue?.applications || [])
+    .filter((item) => item.actionRequired)
+    .map((item) => ({
+      id: String(item.applicationId),
+      type: "application",
+      applicationId: item.applicationId,
+      vendorId: item.vendorId,
+      businessName: item.businessName || "Unnamed business",
+      ownerName: item.ownerName || "—",
+      city: item.city || "—",
+      category: item.category || "Uncategorized",
+      missing: item.missing || [],
+      pendingDocuments: item.pendingDocuments || [],
+      reason:
+        item.requestChangesNote ||
+        (item.pendingDocuments?.length
+          ? "Documents require admin review"
+          : "Application requires admin review"),
+      submittedAt: item.submittedAt,
+    })),
+
+  ...(actionQueue?.profileChanges || []).map((item) => ({
+    id: String(item.requestId),
+    type: "profile_change",
+    requestId: item.requestId,
+    vendorId: item.vendorId,
+    businessName: item.businessName || "Profile change request",
+    ownerName: item.ownerName || "—",
+    city: "—",
+    category: "Profile change",
+    missing: item.requestedFields || [],
+    pendingDocuments: [],
+    reason: "Vendor profile change awaiting approval",
+    submittedAt: item.submittedAt,
+  })),
+].slice(0, 6);
+const categoryRows = (categorySummary || [])
+  .map((item) => ({
+    category: item.category || item.name || "Other",
+    total: Number(item.totalVendors || 0),
+    active: Number(item.active || 0),
+    pending: Number(item.pendingReview || 0),
+  }))
+  .sort((a, b) => b.total - a.total)
+
+
+
+
     return (
       <>
         <section className="ad-kpi-grid">
           {[
             [
               "Total vendors",
-              counts.total,
+             Number(stats.totalVendors || 0),
               Store,
               "is-plum",
               "All vendor records",
             ],
             [
               "Needs review",
-              reviewVendorIds.size,
+              reviewCount,
               Clipboard,
               "is-maroon",
               "Vendors with applications, profile edits or KYC to review",
             ],
             [
               "Active / live",
-              counts.active,
+              Number(stats.activeVendors || 0),
               BadgeCheck,
               "is-sage",
               "Currently active accounts",
@@ -3744,32 +4013,53 @@ export default function VendorManagement({
             </div>
             <div className="ad-review-list">
               {needsAction.length === 0 ? (
-                <div className="ad-empty">No pending actions.</div>
-              ) : (
-                needsAction.map(({ vendor, missing, reason }) => (
-                  <article className="ad-review-item" key={vendor.vendorId}>
-                    <div className="ad-review-copy">
-                      <p className="ad-vendor-name">{vendor.businessName}</p>
-                      <p className="ad-vendor-meta">
-                        {reference(vendor)} · {vendor.city}
-                      </p>
-                      <p className="ad-review-reason">{reason}</p>
-                      {missing.length > 0 && (
-                        <p className="ad-vendor-meta">
-                          Missing: {missing.join(", ")}
-                        </p>
-                      )}
-                    </div>
-                    <button
-                      type="button"
-                      className="ad-btn ad-btn-ghost"
-                      onClick={() => openVendor(vendor.vendorId)}
-                    >
-                      Review
-                    </button>
-                  </article>
-                ))
-              )}
+        <div className="ad-empty">No pending actions.</div>
+) : (
+  needsAction.map((item) => (
+    <article className="ad-review-item" key={`${item.type}-${item.id}`}>
+      <div className="ad-review-copy">
+        <p className="ad-vendor-name">{item.businessName}</p>
+
+        <p className="ad-vendor-meta">
+          {item.type === "application"
+            ? `Application · ${item.city}`
+            : `Profile change · ${item.ownerName}`}
+        </p>
+
+        <p className="ad-review-reason">{item.reason}</p>
+
+        {item.missing.length > 0 && (
+          <p className="ad-vendor-meta">
+            {item.type === "profile_change" ? "Requested changes: " : "Missing: "}
+            {item.missing.join(", ")}
+          </p>
+        )}
+
+        {item.pendingDocuments.length > 0 && (
+          <p className="ad-vendor-meta">
+            Documents: {item.pendingDocuments.join(", ")}
+          </p>
+        )}
+      </div>
+
+      <button
+        type="button"
+        className="ad-btn ad-btn-ghost"
+        onClick={() => {
+          if (item.type === "application") {
+            setSelectedApplicationId(String(item.applicationId));
+            setSelectedChangeId(null);
+          } else {
+            setSelectedChangeId(String(item.requestId));
+            setSelectedApplicationId(null);
+          }
+        }}
+      >
+        Review
+      </button>
+    </article>
+  ))
+)}
             </div>
             <div className="ad-panel-footer">
               <button
@@ -3828,61 +4118,93 @@ export default function VendorManagement({
                   Vendor edits waiting for admin decision.
                 </p>
               </div>
-              <span
-                className={`ad-badge ${counts.profileChanges ? "is-pending" : "is-approved"}`}
-              >
-                {counts.profileChanges}
-              </span>
+            <span
+  className={`ad-badge ${
+    Number(actionQueue?.pendingProfileChanges || 0)
+      ? "is-pending"
+      : "is-approved"
+  }`}
+>
+  {Number(actionQueue?.pendingProfileChanges || 0)}
+</span>
             </div>
           </section>
         </div>
 
-        <section className="ad-panel">
-          <div className="ad-panel-head">
-            <div>
-              <h2 className="ad-panel-title">Category-wise vendor summary</h2>
-              <p className="ad-panel-sub">
-                Where vendors are registered and how many are active/pending.
-              </p>
-            </div>
-          </div>
-          <div className="ad-table-wrap">
-            <table className="ad-table">
-              <thead>
-                <tr>
-                  <th>Category</th>
-                  <th>Total vendors</th>
-                  <th>Active</th>
-                  <th>Pending review</th>
-                  <th>Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {categoryRows.map((row) => (
-                  <tr key={row.category}>
-                    <td style={{ fontWeight: 600, color: "#2c0b1e" }}>
-                      {row.category}
-                    </td>
-                    <td>{row.total}</td>
-                    <td>
-                      <span className="ad-badge is-approved">{row.active}</span>
-                    </td>
-                    <td>
-                      <span
-                        className={`ad-badge ${row.pending ? "is-pending" : "is-approved"}`}
-                      >
-                        {row.pending}
-                      </span>
-                    </td>
-                    <td style={{ color: "#615555", fontSize: 13 }}>
-                      {row.pending ? "Needs review" : "All clear"}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
+    <section className="ad-panel">
+  <div className="ad-panel-head">
+    <div>
+      <h2 className="ad-panel-title">Category-wise vendor summary</h2>
+      <p className="ad-panel-sub">
+        Where vendors are registered and how many are active/pending.
+      </p>
+    </div>
+  </div>
+
+  <div className="ad-table-wrap">
+    <AdminPagination
+      items={categoryRows}
+      pageSize={5}
+      resetKey={categoryRows.length}
+    >
+      {(paginatedRows) => (
+       <table
+  className="ad-table"
+  style={{
+    width: "100%",
+    tableLayout: "fixed",
+  }}
+>
+  <colgroup>
+    <col style={{ width: "6%" }} />
+    <col style={{ width: "27%" }} />
+    <col style={{ width: "17%" }} />
+    <col style={{ width: "17%" }} />
+    <col style={{ width: "17%" }} />
+    <col style={{ width: "16%" }} />
+  </colgroup>
+          <thead>
+            <tr>
+              <th>Category</th>
+              <th>Total vendors</th>
+              <th>Active</th>
+              <th>Pending review</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            {paginatedRows.map((row) => (
+              <tr key={row.category}>
+                <td style={{ fontWeight: 600, color: "#2c0b1e" }}>
+                  {row.category}
+                </td>
+                <td>{row.total}</td>
+                <td>
+                  <span className="ad-badge is-approved">
+                    {row.active}
+                  </span>
+                </td>
+                <td>
+                  <span
+                    className={`ad-badge ${
+                      row.pending ? "is-pending" : "is-approved"
+                    }`}
+                  >
+                    {row.pending}
+                  </span>
+                </td>
+                <td style={{ color: "#615555", fontSize: 13 }}>
+                  {row.pending ? "Needs review" : "All clear"}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </AdminPagination>
+  </div>
+</section>
       </>
     );
   }
