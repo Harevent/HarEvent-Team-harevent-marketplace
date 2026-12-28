@@ -56,7 +56,7 @@ app.use(
     },
   }),
 );
-
+console.log("REGISTERING RAZORPAY WEBHOOK ROUTE");
 // Razorpay webhook must receive the original raw request body.
 // This MUST be registered before express.json().
 app.use(
