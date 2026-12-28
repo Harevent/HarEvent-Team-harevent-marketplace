@@ -1,4 +1,3 @@
-
 const express = require("express");
 const mongoose = require("mongoose");
 
@@ -18,6 +17,7 @@ const {
   getEventTypes,
   createEventType,
   updateEventType,
+  deleteEventType,
 } = require("../controllers/eventTypeController");
 
 const router = express.Router();
@@ -98,5 +98,9 @@ router.post("/", createEventType);
 // PUT /api/event-types/:eventTypeId
 // Update or deactivate an existing event type.
 router.put("/:eventTypeId", updateEventType);
+
+// DELETE /api/event-types/:eventTypeId
+// Delete an event type only if no enquiry, booking, or vendor references it.
+router.delete("/:eventTypeId", deleteEventType);
 
 module.exports = router;

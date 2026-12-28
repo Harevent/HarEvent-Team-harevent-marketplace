@@ -1,8 +1,11 @@
-
 const mongoose = require("mongoose");
 
 const EventType = require("../models/EventType");
 const Category = require("../models/Category");
+const Enquiry = require("../models/Enquiry");
+const Booking = require("../models/Booking");
+const Vendor = require("../models/Vendor");
+
 
 const {
   createEventTypeSchema,
@@ -172,8 +175,55 @@ async function updateEventType(req, res, next) {
   }
 }
 
+// Admin: Delete an event type only when it is not in use.
+async function deleteEventType(req, res, next) {
+  try {
+    const { eventTypeId } = req.params;
+
+    if (!mongoose.isValidObjectId(eventTypeId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid event type ID.",
+      });
+    }
+
+    const eventType = await EventType.findById(eventTypeId);
+
+    if (!eventType) {
+      return res.status(404).json({
+        success: false,
+        message: "Event type not found.",
+      });
+    }
+
+    const [hasEnquiries, hasBookings, hasVendors] = await Promise.all([
+      Enquiry.exists({ eventTypeId }),
+      Booking.exists({ eventTypeId }),
+      Vendor.exists({ eventTypeIds: eventTypeId }),
+    ]);
+
+    if (hasEnquiries || hasBookings || hasVendors) {
+      return res.status(409).json({
+        success: false,
+        message:
+          "This event type is already in use and cannot be deleted. Deactivate it instead.",
+      });
+    }
+
+    await EventType.findByIdAndDelete(eventTypeId);
+
+    return res.status(200).json({
+      success: true,
+      message: "Event type deleted successfully.",
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
 module.exports = {
   getEventTypes,
   createEventType,
   updateEventType,
+  deleteEventType,
 };
