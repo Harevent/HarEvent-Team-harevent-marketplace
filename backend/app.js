@@ -24,6 +24,8 @@ const adminCustomerRoutes = require("./routes/adminCustomers");
 const adminLeadRoutes = require("./routes/adminLeads");
 
 const app = express();
+// Razorpay webhook routes
+const razorpayWebhookRoutes = require("./routes/razorpayWebhooks");
 
 app.use(helmet());
 
@@ -55,6 +57,18 @@ app.use(
   }),
 );
 
+// Razorpay webhook must receive the original raw request body.
+// This MUST be registered before express.json().
+app.use(
+  "/api/webhooks/razorpay",
+  express.raw({
+    type: "application/json",
+    limit: "1mb",
+  }),
+  razorpayWebhookRoutes
+);
+
+// Normal JSON middleware for all other APIs.
 app.use(express.json({ limit: "1mb" }));
 
 app.get("/health", (req, res) => {
