@@ -371,6 +371,16 @@ export default function BookingsSection() {
                 {st}
               </button>
             ))}
+            {historyFilter !== "All" && (
+  <div className="flex shrink-0 items-center gap-2 rounded-md bg-[#F4F5F3] px-3 py-1.5">
+    <span className="text-[13px] font-medium text-[#737D8A]">
+      {historyFilter === "Booked" ? "Total Bookings" : "Total Blocked"}
+    </span>
+    <span className="text-[14px] font-bold tabular-nums text-[#1B263B]">
+      {calendarBookingHistory.length}
+    </span>
+  </div>
+)}
 
             <span className="mx-1 hidden h-6 w-px bg-[#E0E1DD] sm:block" />
 

@@ -1021,12 +1021,12 @@ function Signup() {
                     <label htmlFor="acceptTerms" className="cursor-pointer">
                       I agree to the{" "}
                     </label>
-                    <Link
-                      to="/terms"
-                      className="font-medium text-[#D4145A] underline hover:text-[#A80F46]"
-                    >
-                      Terms
-                    </Link>{" "}
+                <Link
+  to="/terms-and-conditions"
+  className="font-medium text-[#D4145A] underline hover:text-[#A80F46]"
+>
+  Terms
+</Link>
                     <label htmlFor="acceptTerms" className="cursor-pointer">
                       &amp;{" "}
                     </label>

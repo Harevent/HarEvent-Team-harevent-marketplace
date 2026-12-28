@@ -124,6 +124,11 @@ const guestPaths = new Set([
   "/terms-and-conditions",
   "/privacy-policy",
 ]);
+
+const publicLegalPaths = new Set([
+  "/terms-and-conditions",
+  "/privacy-policy",
+]);
 function isPublicVendorProfile(pathname) {
   return (
     pathname === "/vendor-profile" ||
@@ -204,6 +209,7 @@ function App() {
           }}
         />
         <ScrollToTop />
+        
         {/* Brand intro: first thing rendered on every load / reload */}
         <MainAnimation onFinish={handleIntroFinished} />
         <AccessGuard>
@@ -349,12 +355,14 @@ function AccessGuard({ children }) {
   const user = readSessionUser();
   const { pathname, search } = location;
 
-  if (user?.role === "vendor") {
-    // If the user is a vendor and they are on the home page, redirect them to their dashboard
-    // if (pathname === "/") {
-    //  return <Navigate to="/vendor-dashboard" replace />;
-    // }
+  const normalizedPathname = pathname.replace(/\/+$/, "") || "/";
 
+  // Always allow public legal pages without authentication.
+  if (publicLegalPaths.has(normalizedPathname)) {
+    return children;
+  }
+
+  if (user?.role === "vendor") {
     if (
       isVendorApp(pathname) ||
       accountRecoveryPaths.has(pathname) ||
@@ -366,6 +374,7 @@ function AccessGuard({ children }) {
 
     return <Navigate to="/vendor-dashboard" replace />;
   }
+
   if (user?.role === "customer") {
     if (isVendorApp(pathname)) {
       return <Navigate to="/" replace />;
