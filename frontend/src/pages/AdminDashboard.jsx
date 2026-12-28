@@ -228,30 +228,15 @@ export default function AdminDashboard() {
       setApplicationsLoading(true);
       setApplicationsError("");
 
-    try {
-  const [applicationsResponse, profileChangesResponse] =
-    await Promise.all([
-      getVendorApplications({ status: "all" }),
-      getAdminProfileChangeRequests({ status: "all" }),
-    ]);
+      try {
+        const [applicationsResponse, profileChangesResponse] =
+          await Promise.all([
+            getVendorApplications(),
+            getAdminProfileChangeRequests({ status: "all" }),
+          ]);
+          
 
-  console.log("APPLICATIONS API RESPONSE:", applicationsResponse);
-  console.log("PROFILE CHANGES API RESPONSE:", profileChangesResponse);
 
-  console.log("APPLICATION DATA:", applicationsResponse?.data);
-  console.log("PROFILE CHANGE DATA:", profileChangesResponse?.data);
-
-  console.log(
-    "APPLICATION STATUS CHECK:",
-    applicationsResponse?.data?.map((app) => ({
-      id: app._id,
-      businessName: app.businessName,
-      status: app.status,
-      rejectionReason: app.rejectionReason,
-    }))
-  );
-
-  // Keep your existing code below this point unchanged.
 
         if (cancelled) return;
 

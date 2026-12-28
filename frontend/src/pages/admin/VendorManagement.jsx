@@ -570,7 +570,7 @@ useEffect(() => {
       }));
 
 // ADD THE CONSOLE LOG HERE
-
+  
     const changeCases = profileChanges
 .filter((change) =>
   [
@@ -624,7 +624,6 @@ useEffect(() => {
         };
       });
      
-
     return [...applicationCases, ...changeCases].sort(
       (a, b) =>
         new Date(b.submittedAt || 0).getTime() -
@@ -636,7 +635,6 @@ const filteredQueue = useMemo(() => {
   const text = query.trim().toLowerCase();
 
   return queue.filter((item) => {
-   
     const matchesText =
       !text ||
       [
@@ -1256,7 +1254,7 @@ const filteredQueue = useMemo(() => {
           resetKey={JSON.stringify([query, queueFilter, queueStatus])}
         >
          {(pageItems) => {
- 
+  
 
   return (
            <div
@@ -1462,7 +1460,7 @@ const filteredQueue = useMemo(() => {
         </div>
         <AdminPagination
           items={filteredVendors}
-resetKey={JSON.stringify([
+    resetKey={JSON.stringify([
   query,
   statusFilter,
   cityFilter,
@@ -1623,7 +1621,8 @@ requestedFields: application.requestedFields || [],
       : getWarnings(vendor);
 
     const completion = getCompletion(reviewData);
- 
+    console.log("Completion details:", completion);
+    console.log("Review data:", reviewData);
 
     return (
       <div className="vm-section vm-decision">
@@ -2086,9 +2085,12 @@ requestedFields: application.requestedFields || [],
   }
 
   function renderMediaSection(vendor) {
-  
+    console.log("BROCHURE DEBUG:", {
+      vendorId: vendor?._id,
+      brochures: vendor?.brochures,
+    });
 
-  
+    console.log("VENDOR OBJECT:", vendor);
     const mediaItems = (vendor.media || []).length
       ? vendor.media
       : Array.from({ length: Number(vendor.mediaCount || 0) }, (_, i) => ({
@@ -2098,7 +2100,7 @@ requestedFields: application.requestedFields || [],
             `${vendor.businessName} — Portfolio photo ${i + 1}`,
           ),
         }));
-
+    console.log("RAW BROCHURES IN renderMediaSection:", vendor.brochures);
     const brochureItems = (vendor.brochures || []).map((item) => {
       if (typeof item === "string") {
         return { name: item, file: `${item}.pdf`, url: "", _id: "" };
@@ -3065,7 +3067,7 @@ function renderAuditSection(vendor) {
     }
   }
   function renderApplicationDrawer(application) {
-   
+    console.log("DRAWER DOCUMENT DATA:", application.documents);
     const documents = [
       ["PAN Document", application.documents?.pan],
       ["GST Document", application.documents?.gst],

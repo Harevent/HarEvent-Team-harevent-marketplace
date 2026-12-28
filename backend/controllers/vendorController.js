@@ -682,11 +682,7 @@ async function updateVendorResponseTime(req, res, next) {
       isActive: true,
     });
 
-    console.log("RESPONSE TIME UPDATE RECORD:", {
-      userId: req.user.userId,
-      vendorId: vendor?._id?.toString(),
-      responseTimeBefore: vendor?.typicalResponseTime,
-    });
+  
 
     if (!vendor) {
       return res.status(403).json({
@@ -701,11 +697,7 @@ async function updateVendorResponseTime(req, res, next) {
       .select("typicalResponseTime")
       .lean();
 
-    console.log("RESPONSE TIME DATABASE VERIFICATION:", savedVendor);
-    console.log("RESPONSE TIME SAVED:", {
-      vendorId: vendor._id.toString(),
-      responseTimeAfter: vendor.typicalResponseTime,
-    });
+ 
     return res.status(200).json({
       success: true,
       message: "Typical Response Time updated successfully.",

@@ -812,7 +812,7 @@ export default function VendorProfile() {
         id: event._id,
         name: event.name,
       }));
-    console.log("Vendor event types with IDs:", eventTypes);
+
 
     const selectedServices = (backendVendor.selectedVendorServiceIds || []).map(
       (service) => {

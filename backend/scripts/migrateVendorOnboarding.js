@@ -175,7 +175,7 @@ async function migrateVendorOnboarding() {
       throw new Error("PAN document is missing.");
     }
 
-    console.log("Required vendor information validation passed.");
+
     // Prepare custom services
     const customServices = (onboarding.services || [])
       .filter((service) => service.isCustom === true)
@@ -262,7 +262,7 @@ async function migrateVendorOnboarding() {
       deletedAt: null,
     };
 
-    console.log("Vendor data prepared successfully.");
+
     // Dry-run preview: no database changes
     // Migration preview
 

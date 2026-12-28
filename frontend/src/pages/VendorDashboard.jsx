@@ -311,13 +311,7 @@ const [requestedFields, setRequestedFields] = useState([]);
         setProfileError("");
 
         const response = await getVendorDashboard();
-        console.log("DASHBOARD RESPONSE TIME CHECK:", {
-          vendorId: response.data.vendor?._id,
-          vendorValue: response.data.vendor?.typicalResponseTime,
-          profileValue: response.data.profile?.typicalResponseTime,
-          onboardingValue: response.data.onboarding?.typicalResponseTime,
-        });
-
+       
         if (!response?.success || !response?.data?.profile) {
           throw new Error(
             response?.message || "Unable to load vendor profile.",
@@ -1493,8 +1487,7 @@ const [requestedFields, setRequestedFields] = useState([]);
         hotToast.error("Please fix the highlighted fields.");
         return;
       }
-      console.log("ACCOUNT PROFILE PHOTO:", account.profilePhoto);
-      console.log("PROFILE PHOTO TYPE:", typeof account.profilePhoto);
+    
       try {
         // 1. Submit approval-required fields for admin review.
         const currentProfileValues = {
@@ -1552,22 +1545,14 @@ const [requestedFields, setRequestedFields] = useState([]);
         const responseTimeChanged =
           String(account.typicalResponseTime || "").trim() !==
           String(originalVendorProfile?.typicalResponseTime || "").trim();
-        console.log("RESPONSE TIME DEBUG:", {
-          selected: account.typicalResponseTime,
-          original: originalVendorProfile?.typicalResponseTime,
-          changed: responseTimeChanged,
-        });
+      
         if (responseTimeChanged) {
-          console.log(
-            "CALLING RESPONSE TIME API:",
-            account.typicalResponseTime,
-          );
+         
 
           const responseTimeResult = await updateVendorResponseTime(
             account.typicalResponseTime,
           );
 
-          console.log("RESPONSE TIME API RESULT:", responseTimeResult);
 
           if (!responseTimeResult?.success) {
             throw new Error(
@@ -1695,7 +1680,7 @@ const [requestedFields, setRequestedFields] = useState([]);
         );
       } else {
         const { typicalResponseTime, ...profileChangeData } = draftData;
-        console.log("PROFILE CHANGE DATA:", profileChangeData);
+  
         // Save Typical Response Time directly without admin approval.
         const responseTimeResult =
           await updateVendorResponseTime(typicalResponseTime);

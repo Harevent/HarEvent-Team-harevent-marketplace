@@ -482,11 +482,7 @@ async function getVendorApplicationById(req, res, next) {
         message: "Vendor application not found.",
       });
     }
-    console.log("ADMIN VENDOR DOCUMENT DATA:", {
-      applicationId: application._id,
-      documents: application.documents,
-      brochures: application.brochures,
-    });
+    
     return res.status(200).json({
       success: true,
       data: application,
@@ -854,10 +850,6 @@ async function rejectVendor(req, res, next) {
     const { id } = req.params;
     const { reason } = req.body || {};
 
-    console.log("REJECT VENDOR REQUEST:", {
-      applicationId: id,
-      reason,
-    });
 
     if (!mongoose.isValidObjectId(id)) {
       return res.status(400).json({
@@ -882,11 +874,6 @@ async function rejectVendor(req, res, next) {
       });
     }
 
-    console.log("BEFORE REJECTION:", {
-      id: application._id,
-      businessName: application.businessName,
-      status: application.status,
-    });
 
     if (!["pending", "under_review", "resubmitted"].includes(application.status)) {
       return res.status(400).json({
@@ -900,12 +887,7 @@ async function rejectVendor(req, res, next) {
 
     await application.save();
 
-    console.log("AFTER REJECTION:", {
-      id: application._id,
-      businessName: application.businessName,
-      status: application.status,
-      rejectionReason: application.rejectionReason,
-    });
+ 
 
     return res.status(200).json({
       success: true,

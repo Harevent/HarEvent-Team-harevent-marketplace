@@ -38,7 +38,7 @@ export default function AdminLogin() {
   }
   async function handleSubmit(e) {
     e.preventDefault();
-    console.log("ADMIN LOGIN SUBMITTED");
+  
     setBusy(true);
     setError("");
 
