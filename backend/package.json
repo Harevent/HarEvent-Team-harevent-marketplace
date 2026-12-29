@@ -11,8 +11,8 @@
     "dev": "nodemon server.js",
     "start": "node server.js",
     "migrate:vendor-onboarding": "node scripts/migrateVendorOnboarding.js",
-    "seed:subscription-plans": "node scripts/seedSubscriptionPlans.js"
-
+    "seed:subscription-plans": "node scripts/seedSubscriptionPlans.js",
+    "seed:package-prices": "node scripts/seedPackageCategoryPrices.js"
   },
   "keywords": [],
   "author": "",
@@ -30,6 +30,7 @@
     "mongoose": "^9.11.2",
     "multer": "^2.5.0",
     "nodemailer": "^10.6.8",
+    "razorpay": "^2.9.9",
     "zod": "^4.6.7"
   },
   "devDependencies": {

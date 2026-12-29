@@ -1,5 +1,10 @@
+
 const crypto = require("crypto");
+
 const RazorpayWebhookEvent = require("../models/RazorpayWebhookEvent");
+const {
+  applyCapturedPayment,
+} = require("../services/subscriptionPaymentService");
 
 async function handleRazorpayWebhook(req, res) {
   try {
@@ -14,8 +19,8 @@ async function handleRazorpayWebhook(req, res) {
       });
     }
 
-    // Razorpay signature
-    const razorpaySignature = req.headers["x-razorpay-signature"];
+    const razorpaySignature =
+      req.headers["x-razorpay-signature"];
 
     if (!razorpaySignature) {
       return res.status(400).json({
@@ -24,7 +29,6 @@ async function handleRazorpayWebhook(req, res) {
       });
     }
 
-    // Raw request body is required for signature verification.
     if (!Buffer.isBuffer(req.body)) {
       return res.status(400).json({
         success: false,
@@ -32,26 +36,31 @@ async function handleRazorpayWebhook(req, res) {
       });
     }
 
-    // Generate expected HMAC SHA256 signature.
     const expectedSignature = crypto
       .createHmac("sha256", webhookSecret)
       .update(req.body)
-      .digest("hex");
-     
+      .digest();
 
-    // Validate signature format and compare safely.
-    if (!/^[a-fA-F0-9]{64}$/.test(razorpaySignature)) {
+    if (
+      typeof razorpaySignature !== "string" ||
+      !/^[a-fA-F0-9]{64}$/.test(razorpaySignature)
+    ) {
       return res.status(400).json({
         success: false,
         message: "Invalid webhook signature",
       });
     }
 
-    const expectedBuffer = Buffer.from(expectedSignature, "hex");
-    const receivedBuffer = Buffer.from(razorpaySignature, "hex");
+    const receivedSignature = Buffer.from(
+      razorpaySignature,
+      "hex",
+    );
 
     if (
-      !crypto.timingSafeEqual(expectedBuffer, receivedBuffer)
+      !crypto.timingSafeEqual(
+        expectedSignature,
+        receivedSignature,
+      )
     ) {
       console.error("Razorpay webhook signature verification failed");
 
@@ -61,12 +70,12 @@ async function handleRazorpayWebhook(req, res) {
       });
     }
 
-    // Parse JSON only after signature verification.
+    // Parse only after verifying the signature.
     let webhookData;
 
     try {
       webhookData = JSON.parse(req.body.toString("utf8"));
-    } catch (error) {
+    } catch {
       return res.status(400).json({
         success: false,
         message: "Invalid webhook JSON",
@@ -76,21 +85,19 @@ async function handleRazorpayWebhook(req, res) {
     const eventId = req.headers["x-razorpay-event-id"];
     const eventName = webhookData.event;
 
-    if (!eventId || typeof eventId !== "string") {
+    if (
+      typeof eventId !== "string" ||
+      !eventId ||
+      typeof eventName !== "string" ||
+      !eventName
+    ) {
       return res.status(400).json({
         success: false,
-        message: "Missing Razorpay event ID",
+        message: "Missing Razorpay event ID or event name",
       });
     }
 
-    if (!eventName || typeof eventName !== "string") {
-      return res.status(400).json({
-        success: false,
-        message: "Missing webhook event name",
-      });
-    }
-
-    // Prevent duplicate webhook processing.
+    // Register the event. An unprocessed duplicate can be retried.
     try {
       await RazorpayWebhookEvent.create({
         eventId,
@@ -98,36 +105,87 @@ async function handleRazorpayWebhook(req, res) {
         processed: false,
       });
     } catch (error) {
-      if (error.code === 11000) {
-        console.log("Duplicate Razorpay webhook:", eventId);
+      if (error.code !== 11000) {
+        throw error;
+      }
 
+      const existingEvent = await RazorpayWebhookEvent.findOne({
+        eventId,
+      });
+
+      if (!existingEvent) {
+        throw error;
+      }
+
+      if (existingEvent.processed) {
         return res.status(200).json({
           success: true,
-          message: "Webhook already received",
+          message: "Webhook already processed",
         });
       }
 
-      throw error;
+      // If processed=false, continue so a previous failed attempt
+      // can be retried by Razorpay.
     }
 
-    console.log("Verified Razorpay webhook received:", {
+    console.log("Verified Razorpay webhook:", {
       eventId,
       event: eventName,
     });
 
-    // Payment-specific business logic will be added here.
-    // Do not mark processed=true until that logic succeeds.
+    // Process captured payments.
+    if (eventName === "payment.captured") {
+      const payment =
+        webhookData.payload?.payment?.entity;
+if (
+  !payment ||
+  typeof payment.id !== "string" ||
+  !payment.id ||
+  typeof payment.order_id !== "string" ||
+  !payment.order_id ||
+  !Number.isSafeInteger(payment.amount) ||
+  payment.amount <= 0 ||
+  typeof payment.currency !== "string" ||
+  payment.currency.toUpperCase() !== "INR" ||
+  payment.status !== "captured"
+) {
+  throw new Error("Invalid payment.captured webhook payload.");
+}
+
+      await applyCapturedPayment({
+        orderId: payment.order_id,
+        paymentId: payment.id,
+        amount: payment.amount,
+        currency: payment.currency,
+      });
+
+      console.log("Razorpay payment applied successfully:", {
+        paymentId: payment.id,
+        orderId: payment.order_id,
+      });
+    }
+
+    // Mark processed only after the business logic succeeds.
+    await RazorpayWebhookEvent.updateOne(
+      { eventId },
+      {
+        $set: {
+          processed: true,
+        },
+      },
+    );
 
     return res.status(200).json({
       success: true,
-      message: "Webhook received and verified successfully",
+      message: "Webhook processed successfully",
     });
   } catch (error) {
     console.error(
       "RAZORPAY WEBHOOK ERROR:",
-      error.stack || error
+      error.stack || error,
     );
 
+    // Return 500 so Razorpay can retry failed processing.
     return res.status(500).json({
       success: false,
       message: "Webhook processing failed",

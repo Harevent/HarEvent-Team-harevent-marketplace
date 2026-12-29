@@ -80,6 +80,11 @@ const vendorSchema = new mongoose.Schema(
       required: true,
       unique: true,
     },
+    subscriptionLockVersion: {
+  type: Number,
+  default: 0,
+  select: false,
+},
     publicVendorId: {
       type: String,
       required: true,
