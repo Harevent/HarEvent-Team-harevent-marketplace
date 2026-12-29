@@ -20,8 +20,10 @@ import {
 } from "../data/cities";
 import { registerWithEmail, sendSignupPhoneOtp } from "../services/authService";
 import toast from "react-hot-toast";
-import { vendorCategoryNames } from "../data/vendorCategories";
-import { vendorSubcategories } from "../data/vendorSubcategories";
+import {
+  getVendorCategories,
+  getVendorSubcategories,
+} from "../services/api";
 import { getFirebaseErrorMessage } from "../utils/firebaseErrors";
 
 function Signup() {
@@ -48,8 +50,16 @@ function Signup() {
   const [cityLoading, setCityLoading] = useState(false);
   const [cityDropdownOpen, setCityDropdownOpen] = useState(false);
   const [cityResolving, setCityResolving] = useState(false);
-  const [eventCategory, setEventCategory] = useState("");
-  const [vendorCategories, setVendorCategories] = useState([]);
+const [eventCategory, setEventCategory] = useState("");
+const [vendorCategories, setVendorCategories] = useState([]);
+
+const [databaseCategories, setDatabaseCategories] = useState([]);
+const [databaseSubcategories, setDatabaseSubcategories] = useState([]);
+
+const [categoriesLoading, setCategoriesLoading] = useState(false);
+const [subcategoriesLoading, setSubcategoriesLoading] = useState(false);
+const [categoryLoadError, setCategoryLoadError] = useState("");
+const [subcategoryLoadError, setSubcategoryLoadError] = useState("");
   const [acceptTerms, setAcceptTerms] = useState(false);
   const [categoryOpen, setCategoryOpen] = useState(false);
   const [categorySearch, setCategorySearch] = useState("");
@@ -59,15 +69,101 @@ function Signup() {
   const categoryRef = useRef(null);
   const subCategoryRef = useRef(null);
 
-  const vendorCategoryOptions = eventCategory
-    ? vendorSubcategories[eventCategory] || []
-    : [];
+const vendorCategoryNames = databaseCategories.map(
+  (category) => category.name,
+);
 
-  const filteredCategoryNames = categorySearch.trim()
-    ? vendorCategoryNames.filter((name) =>
-        name.toLowerCase().includes(categorySearch.trim().toLowerCase()),
-      )
-    : vendorCategoryNames;
+const vendorCategoryOptions = databaseSubcategories;
+
+const filteredCategoryNames = categorySearch.trim()
+  ? vendorCategoryNames.filter((name) =>
+      name.toLowerCase().includes(categorySearch.trim().toLowerCase()),
+    )
+  : vendorCategoryNames;
+useEffect(() => {
+  if (!vendorMode) return;
+
+  let active = true;
+
+  async function loadCategories() {
+    try {
+      setCategoriesLoading(true);
+      setCategoryLoadError("");
+
+      const response = await getVendorCategories();
+
+      if (!active) return;
+
+      setDatabaseCategories(response?.data || []);
+    } catch (error) {
+      console.error("Vendor category loading error:", error);
+
+    
+    } finally {
+      if (active) {
+        setCategoriesLoading(false);
+      }
+    }
+  }
+
+  loadCategories();
+
+  return () => {
+    active = false;
+  };
+}, [vendorMode]);
+
+useEffect(() => {
+  let active = true;
+
+  async function loadSubcategories() {
+    if (!vendorMode || !eventCategory) {
+      setDatabaseSubcategories([]);
+      setSubcategoriesLoading(false);
+      setSubcategoryLoadError("");
+      return;
+    }
+
+    const selectedParent = databaseCategories.find(
+      (category) =>
+        category.name.trim().toLowerCase() ===
+        eventCategory.trim().toLowerCase(),
+    );
+
+    if (!selectedParent?._id) {
+      setDatabaseSubcategories([]);
+      setSubcategoriesLoading(false);
+      setSubcategoryLoadError("");
+      return;
+    }
+
+    try {
+      setSubcategoriesLoading(true);
+      setSubcategoryLoadError("");
+      setDatabaseSubcategories([]);
+
+      const response = await getVendorSubcategories(selectedParent._id);
+
+      if (active) {
+        setDatabaseSubcategories(response?.data || []);
+      }
+    } catch (error) {
+      console.error("Vendor subcategory loading error:", error);
+
+      
+    } finally {
+      if (active) {
+        setSubcategoriesLoading(false);
+      }
+    }
+  }
+
+  loadSubcategories();
+
+  return () => {
+    active = false;
+  };
+}, [vendorMode, eventCategory, databaseCategories]);
 
   useEffect(() => {
     if (!categoryOpen) return undefined;
@@ -883,6 +979,11 @@ function Signup() {
                         {errors.eventCategory}
                       </p>
                     )}
+                    {categoryLoadError && (
+  <p className="mt-1 text-[10px] text-red-600">
+    {categoryLoadError}
+  </p>
+)}
 
                     {categoryOpen && (
                       <div
@@ -891,7 +992,15 @@ function Signup() {
                         aria-label="Service Category"
                         className="dropdown-menu absolute left-0 right-0 top-full z-50 mt-1 max-h-40 overflow-y-auto rounded-lg border border-[#F1DDE5] bg-white py-1 shadow-[0_12px_30px_rgba(55,25,40,0.18)]"
                       >
-                        {filteredCategoryNames.length > 0 ? (
+                        {categoriesLoading ? (
+  <p className="px-3 py-2 text-xs text-[#8A7580]">
+    Loading categories...
+  </p>
+) : categoryLoadError ? (
+  <p className="px-3 py-2 text-xs text-red-600">
+    {categoryLoadError}
+  </p>
+) : filteredCategoryNames.length > 0 ? (
                           filteredCategoryNames.map((option) => {
                             const selected = eventCategory === option;
 
@@ -932,7 +1041,7 @@ function Signup() {
                     )}
                   </div>
 
-                  {eventCategory && vendorCategoryOptions.length > 0 && (
+                 {eventCategory && (
                     <div
                       ref={subCategoryRef}
                       className="relative z-40 sm:col-span-2"
@@ -941,9 +1050,10 @@ function Signup() {
                         Subcategory
                       </label>
 
-                      <button
-                        type="button"
-                        aria-expanded={subCategoryOpen}
+                     <button
+  type="button"
+  disabled={subcategoriesLoading || databaseCategories.length === 0}
+  aria-expanded={subCategoryOpen}
                         aria-controls="subcategory-listbox"
                         onClick={() => setSubCategoryOpen((open) => !open)}
                         className={`flex ${
@@ -961,9 +1071,11 @@ function Signup() {
                               : "text-[#B3A3AA]"
                           }
                         >
-                          {vendorCategories.length > 0
-                            ? `${vendorCategories.length} selected`
-                            : "Select subcategories"}
+                         {subcategoriesLoading
+  ? "Loading services..."
+  : vendorCategories.length > 0
+    ? `${vendorCategories.length} selected`
+    : "Select subcategories"}
                         </span>
                         <ChevronDown
                           size={16}
@@ -981,24 +1093,49 @@ function Signup() {
                           aria-label="Subcategory"
                           className="dropdown-menu absolute left-0 right-0 top-full z-50 mt-1 max-h-48 overflow-y-auto rounded-lg border border-[#F1DDE5] bg-white py-1 shadow-[0_12px_30px_rgba(55,25,40,0.18)]"
                         >
-                          {vendorCategoryOptions.map((option) => {
-                            const selected = vendorCategories.includes(option);
+                     {subcategoriesLoading ? (
+  <p className="px-3 py-2 text-xs text-[#8A7580]">
+    Loading services...
+  </p>
+) : subcategoryLoadError ? (
+  <p className="px-3 py-2 text-xs text-red-600">
+    {subcategoryLoadError}
+  </p>
+) : vendorCategoryOptions.length > 0 ? (
+  vendorCategoryOptions.map((option) => {
+    const selected = vendorCategories.includes(option.name);
 
-                            return (
-                              <button
-                                key={option}
-                                type="button"
-                                role="option"
-                                aria-selected={selected}
-                                onClick={() => toggleVendorCategory(option)}
-                                className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-xs text-[#493640] transition-colors hover:bg-[#FFF1F5]"
-                              >
-                                <span className="truncate">{option}</span>
-                              </button>
-                            );
-                          })}
+    return (
+      <button
+        key={option._id}
+        type="button"
+        role="option"
+        aria-selected={selected}
+        onClick={() => toggleVendorCategory(option.name)}
+        className={`flex w-full items-center justify-between gap-2.5 px-3 py-1.5 text-left text-xs transition-colors ${
+          selected
+            ? "bg-[#FFF1F5] text-[#D4145A] font-semibold"
+            : "text-[#493640] hover:bg-[#FFF1F5]"
+        }`}
+      >
+        <span className="truncate">{option.name}</span>
+        {selected && <Check size={14} />}
+      </button>
+    );
+  })
+) : (
+  <p className="px-3 py-2 text-xs text-[#8A7580]">
+    No services available under this category.
+  </p>
+)}
+
                         </div>
                       )}
+                            {subcategoryLoadError && (
+  <p className="mt-1 text-[10px] text-red-600">
+    {subcategoryLoadError}
+  </p>
+)}
                     </div>
                   )}
                 </>
