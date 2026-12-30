@@ -16,6 +16,9 @@ const Customer = require("../models/Customer");
 const Admin = require("../models/Admin");
 const Category = require("../models/Category");
 const EventType = require("../models/EventType");
+const Enquiry = require("../models/Enquiry");
+const Booking = require("../models/Booking");
+const Vendor = require("../models/Vendor");
 
 const app = require("../app");
 
@@ -53,13 +56,14 @@ function mockAuthentication(t, role = "admin") {
     accountStatus: "active",
   }));
 
-  if (role === "admin") {
-    t.mock.method(Admin, "findOne", async () => ({
-      _id: "507f1f77bcf86cd799439013",
-      userId: "507f1f77bcf86cd799439012",
-      adminType: "admin",
-    }));
-  }
+if (role === "admin") {
+  t.mock.method(Admin, "findOne", async () => ({
+    _id: "507f1f77bcf86cd799439013",
+    userId: "507f1f77bcf86cd799439012",
+    adminType: "admin",
+    department: "category_manager",
+  }));
+}
 
   if (role === "customer") {
     t.mock.method(Customer, "findOne", async () => ({
@@ -291,6 +295,194 @@ test("PUT /api/event-types/:eventTypeId returns 400 for an invalid ID", async (t
     const body = await response.json();
 
     assert.equal(response.status, 400);
+    assert.equal(body.success, false);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+// 7. Admin can delete an unused event type.
+test("DELETE /api/event-types/:eventTypeId deletes an unused event type", async (t) => {
+  mockAuthentication(t);
+
+  t.mock.method(EventType, "findById", async () => ({
+    _id: eventTypeId,
+  }));
+
+  t.mock.method(Enquiry, "exists", async () => null);
+  t.mock.method(Booking, "exists", async () => null);
+  t.mock.method(Vendor, "exists", async () => null);
+
+  let deletedId;
+
+  t.mock.method(EventType, "findByIdAndDelete", async (id) => {
+    deletedId = id;
+    return { _id: id };
+  });
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/event-types/${eventTypeId}`,
+      {
+        method: "DELETE",
+        headers: {
+          Authorization: "Bearer valid-test-token",
+        },
+      }
+    );
+
+    const body = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.equal(body.success, true);
+    assert.equal(deletedId, eventTypeId);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+// 8. Event types referenced by enquiries cannot be deleted.
+test("DELETE /api/event-types/:eventTypeId returns 409 when referenced by an enquiry", async (t) => {
+  mockAuthentication(t);
+
+  t.mock.method(EventType, "findById", async () => ({
+    _id: eventTypeId,
+  }));
+
+  t.mock.method(Enquiry, "exists", async () => ({ _id: "enquiry-id" }));
+  t.mock.method(Booking, "exists", async () => null);
+  t.mock.method(Vendor, "exists", async () => null);
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/event-types/${eventTypeId}`,
+      {
+        method: "DELETE",
+        headers: { Authorization: "Bearer valid-test-token" },
+      }
+    );
+
+    const body = await response.json();
+
+    assert.equal(response.status, 409);
+    assert.equal(body.success, false);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+// 9. Event types referenced by bookings cannot be deleted.
+test("DELETE /api/event-types/:eventTypeId returns 409 when referenced by a booking", async (t) => {
+  mockAuthentication(t);
+
+  t.mock.method(EventType, "findById", async () => ({
+    _id: eventTypeId,
+  }));
+
+  t.mock.method(Enquiry, "exists", async () => null);
+  t.mock.method(Booking, "exists", async () => ({ _id: "booking-id" }));
+  t.mock.method(Vendor, "exists", async () => null);
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/event-types/${eventTypeId}`,
+      {
+        method: "DELETE",
+        headers: { Authorization: "Bearer valid-test-token" },
+      }
+    );
+
+    const body = await response.json();
+
+    assert.equal(response.status, 409);
+    assert.equal(body.success, false);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+// 10. Event types selected by vendors cannot be deleted.
+test("DELETE /api/event-types/:eventTypeId returns 409 when selected by a vendor", async (t) => {
+  mockAuthentication(t);
+
+  t.mock.method(EventType, "findById", async () => ({
+    _id: eventTypeId,
+  }));
+
+  t.mock.method(Enquiry, "exists", async () => null);
+  t.mock.method(Booking, "exists", async () => null);
+  t.mock.method(Vendor, "exists", async () => ({ _id: "vendor-id" }));
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/event-types/${eventTypeId}`,
+      {
+        method: "DELETE",
+        headers: { Authorization: "Bearer valid-test-token" },
+      }
+    );
+
+    const body = await response.json();
+
+    assert.equal(response.status, 409);
+    assert.equal(body.success, false);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+// 11. Invalid event type IDs are rejected.
+test("DELETE /api/event-types/:eventTypeId returns 400 for an invalid ID", async (t) => {
+  mockAuthentication(t);
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/event-types/invalid-id`,
+      {
+        method: "DELETE",
+        headers: { Authorization: "Bearer valid-test-token" },
+      }
+    );
+
+    const body = await response.json();
+
+    assert.equal(response.status, 400);
+    assert.equal(body.success, false);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+// 12. Missing event types return 404.
+test("DELETE /api/event-types/:eventTypeId returns 404 when the event type does not exist", async (t) => {
+  mockAuthentication(t);
+
+  t.mock.method(EventType, "findById", async () => null);
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/event-types/${eventTypeId}`,
+      {
+        method: "DELETE",
+        headers: { Authorization: "Bearer valid-test-token" },
+      }
+    );
+
+    const body = await response.json();
+
+    assert.equal(response.status, 404);
     assert.equal(body.success, false);
   } finally {
     await closeServer(server);

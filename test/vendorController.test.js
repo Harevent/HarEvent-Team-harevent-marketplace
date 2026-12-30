@@ -7,10 +7,17 @@ const Vendor = require("../models/Vendor");
 const Category = require("../models/Category");
 const EventType = require("../models/EventType");
 
+const VendorOnboarding = require("../models/VendorOnboarding");
+const cloudinary = require("../config/cloudinary");
+const {
+  validatePdfSignature,
+} = require("../config/upload");
+
 const {
   registerVendor,
   getMyVendorProfile,
   updateMyVendorProfile,
+  uploadVendorDocument,
 } = require("../controllers/vendorController");
 
 const categoryId = new mongoose.Types.ObjectId().toString();
@@ -87,6 +94,31 @@ async function runController(req, t, options = {}) {
     },
   };
 
+function createUploadRequest(documentType = "pan") {
+  return {
+    params: { documentType },
+    user: {
+      userId: new mongoose.Types.ObjectId(),
+    },
+    file: {
+      buffer: Buffer.from("%PDF-1.7\nTest PDF content"),
+      originalname: "pan-card.pdf",
+      mimetype: "application/pdf",
+    },
+  };
+}
+
+async function runUploadController(req) {
+  const res = createMockResponse();
+  let nextError = null;
+
+  await uploadVendorDocument(req, res, (error) => {
+    nextError = error;
+  });
+
+  return { res, nextError };
+}
+
   t.mock.method(User, "find", (query) => ({
     select: async () =>
       existingUsers.filter((user) =>
@@ -126,6 +158,35 @@ async function runController(req, t, options = {}) {
   t.mock.method(mongoose, "startSession", async () => session);
 
   await registerVendor(req, res, (error) => {
+    nextError = error;
+  });
+
+  return { res, nextError };
+}
+
+// --------------------------------------------------
+// Vendor document upload test helpers
+// --------------------------------------------------
+
+function createUploadRequest(documentType = "pan") {
+  return {
+    params: { documentType },
+    user: {
+      userId: new mongoose.Types.ObjectId(),
+    },
+    file: {
+      buffer: Buffer.from("%PDF-1.7\nTest PDF content"),
+      originalname: "pan-card.pdf",
+      mimetype: "application/pdf",
+    },
+  };
+}
+
+async function runUploadController(req) {
+  const res = createMockResponse();
+  let nextError = null;
+
+  await uploadVendorDocument(req, res, (error) => {
     nextError = error;
   });
 
@@ -863,4 +924,247 @@ test("PUT rejects an inactive event type when event type selection is updated", 
   assert.equal(res.statusCode, 400);
   assert.equal(res.responseBody.success, false);
   assert.match(res.responseBody.message, /event types/i);
+});
+
+// --------------------------------------------------
+// Vendor KYC document upload tests
+// --------------------------------------------------
+
+test("vendor can upload a PAN document to private Cloudinary storage", async (t) => {
+  const req = createUploadRequest("pan");
+
+  const onboarding = {
+    status: "draft",
+    documents: {
+      pan: {
+        publicId: "",
+      },
+    },
+    save: async () => {},
+  };
+
+  let uploadOptions;
+
+  t.mock.method(VendorOnboarding, "findOne", async () => onboarding);
+
+  t.mock.method(cloudinary.uploader, "upload_stream", (options, callback) => {
+    uploadOptions = options;
+
+    return {
+      end: () => {
+        callback(null, {
+          public_id: "harevent/vendors/documents/pan/test-document",
+        });
+      },
+    };
+  });
+
+  const { res, nextError } = await runUploadController(req);
+
+  assert.equal(nextError, null);
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.responseBody.success, true);
+
+  assert.equal(
+    onboarding.documents.pan.publicId,
+    "harevent/vendors/documents/pan/test-document",
+  );
+
+  assert.equal(onboarding.documents.pan.secureUrl, "");
+  assert.equal(onboarding.documents.pan.status, "pending");
+
+  assert.equal(uploadOptions.resource_type, "raw");
+  assert.equal(uploadOptions.type, "authenticated");
+  assert.match(uploadOptions.folder, /pan$/);
+});
+
+test("vendor document upload returns 404 when onboarding is missing", async (t) => {
+  t.mock.method(VendorOnboarding, "findOne", async () => null);
+
+  const { res, nextError } = await runUploadController(
+    createUploadRequest(),
+  );
+
+  assert.equal(nextError, null);
+  assert.equal(res.statusCode, 404);
+  assert.equal(res.responseBody.success, false);
+});
+
+test("vendor cannot upload documents after application submission", async (t) => {
+  const onboarding = {
+    status: "pending",
+    documents: {},
+    save: async () => {},
+  };
+
+  const uploadStream = t.mock.method(
+    cloudinary.uploader,
+    "upload_stream",
+  );
+
+  t.mock.method(VendorOnboarding, "findOne", async () => onboarding);
+
+  const { res, nextError } = await runUploadController(
+    createUploadRequest(),
+  );
+
+  assert.equal(nextError, null);
+  assert.equal(res.statusCode, 409);
+  assert.equal(uploadStream.mock.calls.length, 0);
+});
+
+test("vendor document upload passes Cloudinary errors to next", async (t) => {
+  const cloudinaryError = new Error("Cloudinary upload failed");
+
+  t.mock.method(VendorOnboarding, "findOne", async () => ({
+    status: "draft",
+    documents: {},
+    save: async () => {},
+  }));
+
+  t.mock.method(cloudinary.uploader, "upload_stream", (options, callback) => ({
+    end: () => callback(cloudinaryError, null),
+  }));
+
+  const { res, nextError } = await runUploadController(
+    createUploadRequest(),
+  );
+
+  assert.equal(nextError, cloudinaryError);
+  assert.equal(res.statusCode, null);
+});
+
+test("vendor document upload deletes the new Cloudinary file when database save fails", async (t) => {
+  const databaseError = new Error("Database save failed");
+
+  const onboarding = {
+    status: "draft",
+    documents: {},
+    save: async () => {
+      throw databaseError;
+    },
+  };
+
+  let deletedPublicId;
+
+  t.mock.method(VendorOnboarding, "findOne", async () => onboarding);
+
+  t.mock.method(cloudinary.uploader, "upload_stream", (options, callback) => ({
+    end: () => {
+      callback(null, {
+        public_id: "harevent/vendors/documents/pan/failed-save",
+      });
+    },
+  }));
+
+  t.mock.method(cloudinary.uploader, "destroy", async (publicId, options) => {
+    deletedPublicId = publicId;
+    assert.equal(options.resource_type, "raw");
+    assert.equal(options.type, "authenticated");
+    return { result: "ok" };
+  });
+
+  const { res, nextError } = await runUploadController(
+    createUploadRequest(),
+  );
+
+  assert.equal(nextError, databaseError);
+  assert.equal(res.statusCode, null);
+
+  assert.equal(
+    deletedPublicId,
+    "harevent/vendors/documents/pan/failed-save",
+  );
+});
+
+test("vendor document upload deletes the replaced Cloudinary file after saving the new document", async (t) => {
+  const onboarding = {
+    status: "draft",
+    documents: {
+      pan: {
+        publicId: "old-pan-document",
+      },
+    },
+    save: async () => {},
+  };
+
+  let deletedPublicId;
+
+  t.mock.method(VendorOnboarding, "findOne", async () => onboarding);
+
+  t.mock.method(cloudinary.uploader, "upload_stream", (options, callback) => ({
+    end: () => {
+      callback(null, {
+        public_id: "new-pan-document",
+      });
+    },
+  }));
+
+  t.mock.method(cloudinary.uploader, "destroy", async (publicId) => {
+    deletedPublicId = publicId;
+    return { result: "ok" };
+  });
+
+  const { res, nextError } = await runUploadController(
+    createUploadRequest(),
+  );
+
+  assert.equal(nextError, null);
+  assert.equal(res.statusCode, 200);
+  assert.equal(onboarding.documents.pan.publicId, "new-pan-document");
+  assert.equal(deletedPublicId, "old-pan-document");
+});
+
+// --------------------------------------------------
+// PDF signature validation tests
+// --------------------------------------------------
+
+test("PDF signature validation accepts a valid PDF header", () => {
+  const req = {
+    file: {
+      buffer: Buffer.from("%PDF-1.7\nTest PDF"),
+    },
+  };
+
+  const res = createMockResponse();
+  let nextCalled = false;
+
+  validatePdfSignature(req, res, () => {
+    nextCalled = true;
+  });
+
+  assert.equal(nextCalled, true);
+  assert.equal(res.statusCode, null);
+});
+
+test("PDF signature validation rejects a file with invalid contents", () => {
+  const req = {
+    file: {
+      buffer: Buffer.from("This is not a PDF"),
+    },
+  };
+
+  const res = createMockResponse();
+  let nextCalled = false;
+
+  validatePdfSignature(req, res, () => {
+    nextCalled = true;
+  });
+
+  assert.equal(nextCalled, false);
+  assert.equal(res.statusCode, 400);
+  assert.equal(res.responseBody.success, false);
+});
+
+test("PDF signature validation rejects a missing file", () => {
+  const req = {};
+  const res = createMockResponse();
+  let nextCalled = false;
+
+  validatePdfSignature(req, res, () => {
+    nextCalled = true;
+  });
+
+  assert.equal(nextCalled, false);
+  assert.equal(res.statusCode, 400);
 });

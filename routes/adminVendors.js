@@ -1,4 +1,3 @@
-
 const express = require("express");
 
 const {
@@ -6,13 +5,23 @@ const {
 } = require("../middleware/firebaseAuth");
 
 const { requireAuth } = require("../middleware/requireAuth");
-const { requireRole } = require("../middleware/requireRole");
+const {
+  requireAdminDepartment,
+} = require("../middleware/requireAdminDepartment");
 
 const {
   getVendorApplications,
+  getVendorLocationStats,
   getVendorApplicationById,
   approveVendor,
   rejectVendor,
+  updateVendorActivationStatus,
+  getVendorDashboardStats,
+  exportVendorsCsv,
+  suspendVendor,
+  reactivateVendor,
+  reviewVendorDocument,
+  viewVendorDocument,
 } = require("../controllers/adminVendorController");
 
 const router = express.Router();
@@ -21,19 +30,36 @@ const router = express.Router();
 router.use(
   verifyFirebaseToken,
   requireAuth,
-  requireRole("admin", "super_admin")
+  requireAdminDepartment("vendor_manager")
 );
 
-// GET /api/admin/vendors
-router.get("/", getVendorApplications);
+// Dashboard
+router.get("/dashboard/stats", getVendorDashboardStats);
 
-// GET /api/admin/vendors/:id
+// Vendor listing and reports
+router.get("/", getVendorApplications);
+router.get("/location-stats", getVendorLocationStats);
+router.get("/export", exportVendorsCsv);
+router.patch(
+  "/:id/documents/:documentType/review",
+  reviewVendorDocument,
+);
+
+router.get(
+  "/:id/documents/:documentType/view",
+  viewVendorDocument,
+);
+
+// Vendor details
 router.get("/:id", getVendorApplicationById);
 
-// PATCH /api/admin/vendors/:id/approve
+// Approval and rejection
 router.patch("/:id/approve", approveVendor);
-
-// PATCH /api/admin/vendors/:id/reject
 router.patch("/:id/reject", rejectVendor);
+
+// Activation and suspension
+router.patch("/:id/activation", updateVendorActivationStatus);
+router.patch("/:id/suspend", suspendVendor);
+router.patch("/:id/reactivate", reactivateVendor);
 
 module.exports = router;

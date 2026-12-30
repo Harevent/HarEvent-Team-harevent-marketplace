@@ -1,4 +1,6 @@
-
+const VendorOnboarding = require("../models/VendorOnboarding");
+const cloudinary = require("../config/cloudinary");
+const uploadBuffer = require("../utils/cloudinaryUpload");
 const mongoose = require("mongoose");
 const { randomUUID } = require("crypto");
 
@@ -524,8 +526,110 @@ async function updateMyVendorProfile(req, res, next) {
   }
 }
 
+async function uploadVendorDocument(req, res, next) {
+  let uploadedPublicId;
+  let savedToDatabase = false;
+
+  try {
+    const { documentType } = req.params;
+    const allowedDocuments = ["pan", "gst", "businessLicense"];
+
+    if (!allowedDocuments.includes(documentType)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid document type.",
+      });
+    }
+
+    if (!req.file) {
+      return res.status(400).json({
+        success: false,
+        message: "Please select a PDF document.",
+      });
+    }
+
+    const onboarding = await VendorOnboarding.findOne({
+      userId: req.user.userId,
+    });
+
+    if (!onboarding) {
+      return res.status(404).json({
+        success: false,
+        message: "Vendor onboarding application not found.",
+      });
+    }
+
+    if (!["draft", "rejected"].includes(onboarding.status)) {
+      return res.status(409).json({
+        success: false,
+        message:
+          "Your application is locked because it has already been submitted for review.",
+      });
+    }
+
+    const result = await uploadBuffer(req.file.buffer, {
+      folder: `harevent/vendors/documents/${documentType}`,
+      resource_type: "raw",
+      type: "authenticated",
+      use_filename: true,
+      unique_filename: true,
+    });
+
+    uploadedPublicId = result.public_id;
+
+    const oldPublicId = onboarding.documents?.[documentType]?.publicId;
+
+    onboarding.documents[documentType] = {
+      publicId: result.public_id,
+      secureUrl: "",
+      originalName: req.file.originalname,
+      uploadedAt: new Date(),
+      status: "pending",
+      rejectionReason: "",
+      reviewedAt: null,
+    };
+
+    await onboarding.save();
+    savedToDatabase = true;
+
+    if (oldPublicId && oldPublicId !== result.public_id) {
+      await cloudinary.uploader
+        .destroy(oldPublicId, {
+          resource_type: "raw",
+          type: "authenticated",
+        })
+        .catch((error) => {
+          console.error("Old document cleanup failed:", error.message);
+        });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Onboarding document uploaded successfully.",
+      data: {
+        documentType,
+        originalName: req.file.originalname,
+        uploadedAt: onboarding.documents[documentType].uploadedAt,
+        status: onboarding.documents[documentType].status,
+      },
+    });
+  } catch (error) {
+    if (uploadedPublicId && !savedToDatabase) {
+      await cloudinary.uploader
+        .destroy(uploadedPublicId, {
+          resource_type: "raw",
+          type: "authenticated",
+        })
+        .catch(() => {});
+    }
+
+    return next(error);
+  }
+}
+
 module.exports = {
   registerVendor,
   getMyVendorProfile,
   updateMyVendorProfile,
+  uploadVendorDocument,
 };

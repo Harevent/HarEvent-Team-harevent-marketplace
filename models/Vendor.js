@@ -1,3 +1,4 @@
+
 const mongoose = require("mongoose");
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -74,22 +75,26 @@ const vendorSchema = new mongoose.Schema(
       required: true,
       unique: true,
     },
+
     publicVendorId: {
       type: String,
       required: true,
       unique: true,
       trim: true,
     },
+
     businessName: {
       type: String,
       required: true,
       trim: true,
     },
+
     description: {
       type: String,
       trim: true,
       default: "",
     },
+
     categoryIds: {
       type: [
         {
@@ -109,6 +114,7 @@ const vendorSchema = new mongoose.Schema(
         },
       ],
     },
+
     selectedCategories: {
       type: [selectedCategorySchema],
       default: [],
@@ -143,6 +149,7 @@ const vendorSchema = new mongoose.Schema(
         },
       ],
     },
+
     eventTypeIds: {
       type: [
         {
@@ -162,11 +169,13 @@ const vendorSchema = new mongoose.Schema(
         },
       ],
     },
+
     contactPhone: {
       type: String,
       required: true,
       trim: true,
     },
+
     contactEmail: {
       type: String,
       trim: true,
@@ -180,10 +189,12 @@ const vendorSchema = new mongoose.Schema(
       },
       match: [EMAIL_PATTERN, "Contact email address is invalid"],
     },
+
     location: {
       type: locationSchema,
       required: true,
     },
+
     serviceAreas: {
       type: [
         {
@@ -203,6 +214,7 @@ const vendorSchema = new mongoose.Schema(
         },
       ],
     },
+
     images: {
       type: [
         {
@@ -216,10 +228,12 @@ const vendorSchema = new mongoose.Schema(
         message: "Images must not contain blank values",
       },
     },
+
     startingPrice: {
       type: Number,
       min: [0, "Starting price cannot be negative"],
     },
+
     currency: {
       type: String,
       required: true,
@@ -227,30 +241,72 @@ const vendorSchema = new mongoose.Schema(
       uppercase: true,
       default: "INR",
     },
+
     approvalStatus: {
       type: String,
       required: true,
       enum: ["pending", "approved", "rejected"],
       default: "pending",
     },
+
     rejectionReason: {
       type: String,
       trim: true,
       default: null,
     },
+
     reviewedBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
       default: null,
     },
+
     reviewedAt: {
       type: Date,
       default: null,
     },
+
     isActive: {
       type: Boolean,
       default: false,
     },
+
+    // Vendor suspension is separate from User.accountStatus.
+    // Suspended vendors can still log in but cannot receive enquiries.
+    isSuspended: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
+
+    suspensionReason: {
+      type: String,
+      trim: true,
+      default: null,
+    },
+
+    suspendedAt: {
+      type: Date,
+      default: null,
+    },
+
+    suspendedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
+
+    reactivatedAt: {
+      type: Date,
+      default: null,
+    },
+
+    reactivatedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
+
     deletedAt: {
       type: Date,
       default: null,
@@ -262,6 +318,7 @@ const vendorSchema = new mongoose.Schema(
 vendorSchema.index({
   approvalStatus: 1,
   isActive: 1,
+  isSuspended: 1,
   deletedAt: 1,
   "location.city": 1,
   categoryIds: 1,
@@ -270,6 +327,7 @@ vendorSchema.index({
 vendorSchema.index({
   approvalStatus: 1,
   isActive: 1,
+  isSuspended: 1,
   deletedAt: 1,
   "location.city": 1,
   eventTypeIds: 1,

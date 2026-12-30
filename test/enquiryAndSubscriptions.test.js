@@ -162,6 +162,87 @@ test("enquiries reject duplicate, null, and malformed required service IDs", asy
   );
 });
 
+
+test("new enquiries have no booking status until a booking workflow begins", async () => {
+  const enquiry = new Enquiry(enquiryData());
+
+  assert.equal(await enquiry.validate(), undefined);
+  assert.equal(enquiry.bookingStatus, null);
+  assert.equal(enquiry.bookingNumber, undefined);
+  assert.equal(enquiry.currency, "INR");
+  assert.equal(enquiry.quotedAmount, undefined);
+  assert.equal(enquiry.finalAmount, undefined);
+  assert.equal(enquiry.confirmedAt, null);
+  assert.equal(enquiry.completedAt, null);
+  assert.equal(enquiry.cancelledAt, null);
+});
+
+test("enquiry booking status accepts only supported lifecycle values", async () => {
+  for (const bookingStatus of [
+    null,
+    "awaiting_customer",
+    "confirmed",
+    "completed",
+    "cancelled",
+  ]) {
+    assert.equal(
+      await new Enquiry(enquiryData({ bookingStatus })).validate(),
+      undefined,
+    );
+  }
+
+  await assertInvalid(
+    Enquiry,
+    enquiryData({ bookingStatus: "pending" }),
+    "bookingStatus",
+  );
+  await assertInvalid(
+    Enquiry,
+    enquiryData({ bookingStatus: "rejected" }),
+    "bookingStatus",
+  );
+});
+
+test("enquiry booking amounts and cancellation details are validated", async () => {
+  for (const amount of [-1, Infinity, NaN]) {
+    await assertInvalid(
+      Enquiry,
+      enquiryData({ quotedAmount: amount }),
+      "quotedAmount",
+    );
+    await assertInvalid(
+      Enquiry,
+      enquiryData({ finalAmount: amount }),
+      "finalAmount",
+    );
+  }
+
+  const enquiry = new Enquiry(
+    enquiryData({
+      bookingStatus: "confirmed",
+      bookingNumber: "HE-2026-001",
+      quotedAmount: 15000,
+      finalAmount: 14000,
+      currency: "inr",
+      vendorNotes: "Decoration package included",
+      confirmedAt: new Date("2026-11-01"),
+    }),
+  );
+
+  assert.equal(await enquiry.validate(), undefined);
+  assert.equal(enquiry.currency, "INR");
+  assert.equal(enquiry.bookingNumber, "HE-2026-001");
+  assert.equal(enquiry.quotedAmount, 15000);
+  assert.equal(enquiry.finalAmount, 14000);
+
+  await assertInvalid(
+    Enquiry,
+    enquiryData({ cancelledBy: "unknown" }),
+    "cancelledBy",
+  );
+});
+
+
 test("existing enquiry snapshots remain unchanged while its status can change", async () => {
   const enquiry = Enquiry.hydrate({
     _id: objectId(),

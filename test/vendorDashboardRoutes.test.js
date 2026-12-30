@@ -10,11 +10,13 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 
 const { firebaseAuth } = require("../config/firebase");
+
 const User = require("../models/User");
 const Customer = require("../models/Customer");
 const Vendor = require("../models/Vendor");
 const Enquiry = require("../models/Enquiry");
 const VendorSubscription = require("../models/VendorSubscription");
+const Booking = require("../models/Booking");
 
 const app = require("../app");
 
@@ -56,7 +58,7 @@ function mockVendorAuthentication(t, vendorProfile = {}) {
     accountStatus: "active",
   }));
 
-  const authenticatedVendor = {
+  return {
     _id: VENDOR_ID,
     userId: USER_ID,
     approvalStatus: "pending",
@@ -64,8 +66,6 @@ function mockVendorAuthentication(t, vendorProfile = {}) {
     deletedAt: null,
     ...vendorProfile,
   };
-
-  return authenticatedVendor;
 }
 
 function mockCustomerAuthentication(t) {
@@ -92,8 +92,6 @@ function mockDashboardDatabase(t, vendorDocument, subscription = null) {
   let capturedVendorFilter;
   let capturedSubscriptionFilter;
 
-  // Authentication performs a vendor lookup by userId.
-  // The dashboard controller performs a second lookup by _id and userId.
   t.mock.method(Vendor, "findOne", (filter) => {
     if (filter._id) {
       capturedVendorFilter = filter;
@@ -143,6 +141,17 @@ function mockDashboardDatabase(t, vendorDocument, subscription = null) {
     getVendorFilter: () => capturedVendorFilter,
     getSubscriptionFilter: () => capturedSubscriptionFilter,
   };
+}
+
+// Shared vendor profile mock for booking-history tests.
+function mockBookingHistoryVendor(t) {
+  t.mock.method(Vendor, "findOne", async () => ({
+    _id: VENDOR_ID,
+    userId: USER_ID,
+    approvalStatus: "approved",
+    isActive: true,
+    deletedAt: null,
+  }));
 }
 
 // 1. Unauthenticated request.
@@ -209,7 +218,6 @@ test("GET /api/vendor/dashboard allows a pending vendor to view their dashboard"
 
     assert.equal(response.status, 200);
     assert.equal(body.success, true);
-
     assert.equal(body.data.vendor.businessName, "Example Events");
     assert.equal(body.data.vendor.approvalStatus, "pending");
 
@@ -243,7 +251,6 @@ test("GET /api/vendor/dashboard allows a pending vendor to view their dashboard"
 test("GET /api/vendor/dashboard returns 404 when vendor profile does not exist", async (t) => {
   mockVendorAuthentication(t);
 
-  // requireAuth finds no vendor profile.
   t.mock.method(Vendor, "findOne", async () => null);
 
   const { server, baseUrl } = await startServer();
@@ -352,10 +359,119 @@ test("GET /api/vendor/dashboard returns a safe 500 when enquiry counting fails",
     assert.equal(response.status, 500);
     assert.equal(body.success, false);
     assert.equal(body.message, "Internal server error");
+
     assert.equal(
       JSON.stringify(body).includes("Sensitive database details"),
       false,
     );
+  } finally {
+    await closeServer(server);
+  }
+});
+
+// 7. Vendor can retrieve their actual customer booking history.
+test("GET /api/vendor/dashboard/bookings returns only the authenticated vendor's bookings", async (t) => {
+  mockVendorAuthentication(t);
+  mockBookingHistoryVendor(t);
+
+  const bookings = [
+    {
+      _id: "507f1f77bcf86cd799439051",
+      vendorId: VENDOR_ID,
+      customerName: "Test Customer",
+      customerPhone: "+919876543210",
+      status: "confirmed",
+      eventDate: new Date("2026-12-25T00:00:00.000Z"),
+      eventTypeId: {
+        name: "Wedding",
+        slug: "wedding",
+      },
+    },
+  ];
+
+  let capturedFilter;
+
+  t.mock.method(Booking, "find", (filter) => {
+    capturedFilter = filter;
+
+    return {
+      select() {
+        return this;
+      },
+      populate() {
+        return this;
+      },
+      sort() {
+        return this;
+      },
+      lean: async () => bookings,
+    };
+  });
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/vendor/dashboard/bookings`,
+      {
+        headers: {
+          Authorization: "Bearer valid-test-token",
+        },
+      },
+    );
+
+    const body = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.equal(body.success, true);
+    assert.equal(body.count, 1);
+    assert.equal(body.data[0].customerName, "Test Customer");
+    assert.equal(body.data[0].status, "confirmed");
+
+    assert.deepEqual(capturedFilter, {
+      vendorId: VENDOR_ID,
+    });
+  } finally {
+    await closeServer(server);
+  }
+});
+
+// 8. Vendor receives an empty list when no customer bookings exist.
+test("GET /api/vendor/dashboard/bookings returns an empty list when no bookings exist", async (t) => {
+  mockVendorAuthentication(t);
+  mockBookingHistoryVendor(t);
+
+  t.mock.method(Booking, "find", () => ({
+    select() {
+      return this;
+    },
+    populate() {
+      return this;
+    },
+    sort() {
+      return this;
+    },
+    lean: async () => [],
+  }));
+
+  const { server, baseUrl } = await startServer();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/vendor/dashboard/bookings`,
+      {
+        headers: {
+          Authorization: "Bearer valid-test-token",
+        },
+      },
+    );
+
+    const body = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.equal(body.success, true);
+    assert.equal(body.count, 0);
+    assert.deepEqual(body.data, []);
   } finally {
     await closeServer(server);
   }

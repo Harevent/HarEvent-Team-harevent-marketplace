@@ -1,3 +1,4 @@
+
 const mongoose = require("mongoose");
 
 const E164_PHONE_PATTERN = /^\+[1-9]\d{1,14}$/;
@@ -62,7 +63,8 @@ const enquirySchema = new mongoose.Schema(
       type: [{ type: mongoose.Schema.Types.ObjectId, ref: "Category", required: true }],
       default: [],
       validate: {
-        validator: (values) => Array.isArray(values) &&
+        validator: (values) =>
+          Array.isArray(values) &&
           values.every((value) => value != null) &&
           new Set(values.map(String)).size === values.length,
         message: "Required services must contain unique, non-null Category IDs",
@@ -72,13 +74,18 @@ const enquirySchema = new mongoose.Schema(
       type: Number,
       required: true,
       min: [0, "Budget cannot be negative"],
-      validate: { validator: Number.isFinite, message: "Budget must be a finite number" },
+      validate: {
+        validator: Number.isFinite,
+        message: "Budget must be a finite number",
+      },
     },
     message: {
       type: String,
       trim: true,
       maxlength: 5000,
     },
+
+    // Existing enquiry status
     status: {
       type: String,
       required: true,
@@ -92,6 +99,67 @@ const enquirySchema = new mongoose.Schema(
     vendorResponse: {
       type: String,
       trim: true,
+    },
+
+    // Booking lifecycle fields
+    bookingNumber: {
+      type: String,
+      trim: true,
+      sparse: true,
+      unique: true,
+    },
+    bookingStatus: {
+      type: String,
+      enum: ["awaiting_customer", "confirmed", "completed", "cancelled"],
+      default: null,
+    },
+    quotedAmount: {
+      type: Number,
+      min: [0, "Quoted amount cannot be negative"],
+      validate: {
+        validator: (value) => value == null || Number.isFinite(value),
+        message: "Quoted amount must be a finite number",
+      },
+    },
+    finalAmount: {
+      type: Number,
+      min: [0, "Final amount cannot be negative"],
+      validate: {
+        validator: (value) => value == null || Number.isFinite(value),
+        message: "Final amount must be a finite number",
+      },
+    },
+    currency: {
+      type: String,
+      trim: true,
+      uppercase: true,
+      default: "INR",
+    },
+    vendorNotes: {
+      type: String,
+      trim: true,
+      maxlength: 2000,
+    },
+    cancellationReason: {
+      type: String,
+      trim: true,
+      maxlength: 1000,
+    },
+    cancelledBy: {
+      type: String,
+      enum: ["customer", "vendor", "admin"],
+    },
+    cancelledAt: {
+      type: Date,
+      default: null,
+    },
+    confirmedAt: {
+      type: Date,
+      default: null,
+    },
+    completedAt: {
+      type: Date,
+      default: null,
     },
   },
   { timestamps: true },

@@ -1,4 +1,3 @@
-
 const express = require("express");
 const mongoose = require("mongoose");
 
@@ -10,12 +9,15 @@ const {
 } = require("../middleware/firebaseAuth");
 
 const { requireAuth } = require("../middleware/requireAuth");
-const { requireRole } = require("../middleware/requireRole");
+const {
+  requireAdminDepartment,
+} = require("../middleware/requireAdminDepartment");
 
 const {
   getEventTypes,
   createEventType,
   updateEventType,
+  deleteEventType,
 } = require("../controllers/eventTypeController");
 
 const router = express.Router();
@@ -86,7 +88,7 @@ router.get("/:eventTypeId/vendor-categories", async (req, res, next) => {
 router.use(
   verifyFirebaseToken,
   requireAuth,
-  requireRole("admin")
+requireAdminDepartment("category_manager")
 );
 
 // POST /api/event-types
@@ -96,5 +98,9 @@ router.post("/", createEventType);
 // PUT /api/event-types/:eventTypeId
 // Update or deactivate an existing event type.
 router.put("/:eventTypeId", updateEventType);
+
+// DELETE /api/event-types/:eventTypeId
+// Delete an event type only if no enquiry, booking, or vendor references it.
+router.delete("/:eventTypeId", deleteEventType);
 
 module.exports = router;

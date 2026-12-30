@@ -6,7 +6,9 @@ const Vendor = require("../models/Vendor");
 
 const { verifyFirebaseToken } = require("../middleware/firebaseAuth");
 const { requireAuth } = require("../middleware/requireAuth");
-const { requireRole } = require("../middleware/requireRole");
+const {
+  requireAdminDepartment,
+} = require("../middleware/requireAdminDepartment");
 
 const router = express.Router();
 
@@ -14,7 +16,7 @@ const router = express.Router();
 router.use(
   verifyFirebaseToken,
   requireAuth,
-  requireRole("admin", "super_admin"),
+requireAdminDepartment("category_manager")
 );
 // PUT /api/services/:id
 // Update an existing service.
