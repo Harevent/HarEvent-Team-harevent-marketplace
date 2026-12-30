@@ -24,6 +24,9 @@ import {
   X,
   Eye,
   Download,
+  Heart,
+  Share2,
+  Star,
 } from "lucide-react";
 
 import Navbar from "../components/Navbar";
@@ -1260,6 +1263,15 @@ export default function VendorProfile() {
       <Navbar />
 
       <main className="he-profile-container">
+        <nav className="he-breadcrumb" aria-label="Breadcrumb">
+          <Link to="/">Home</Link>
+          <ChevronRight size={14} />
+          <Link to="/vendor-categories">Vendor Category</Link>
+          <ChevronRight size={14} />
+          <span>{vendor.category || vendor.filterCategory}</span>
+          <ChevronRight size={14} />
+          <strong>{vendor.fullName}</strong>
+        </nav>
         {/* =========================================
             HERO PROFILE SECTION (MEESHO / FLIPKART STYLE)
         ========================================= */}
@@ -1462,6 +1474,20 @@ export default function VendorProfile() {
               </div>
             </div>
 
+            <div className="he-profile-actions">
+              <button type="button" className="he-action-primary" onClick={scrollToQuote}>
+                Request Pricing
+              </button>
+              <button type="button" className="he-action-outline" onClick={handleToggleSaveVendor} aria-pressed={isSaved}>
+                <Heart size={16} fill={isSaved ? "currentColor" : "none"} />
+                {isSaved ? "Saved" : "Add to Wishlist"}
+              </button>
+              <button type="button" className="he-action-outline" onClick={handleShareProfile}>
+                <Share2 size={16} />
+                Share Profile
+              </button>
+            </div>
+
             <div className="he-ecom-section he-ecom-connect">
               <span className="he-hero-label">Quick Contact</span>
               <div className="he-hero-quick">
@@ -1531,6 +1557,18 @@ export default function VendorProfile() {
               </div>
             </div>
           </div>
+        </section>
+
+        <section className="he-stats-strip" aria-label="Vendor highlights">
+          {vendor.rating ? (
+            <div><Star size={18} /><strong>{vendor.rating}</strong><span>Rating</span></div>
+          ) : null}
+          <div><strong>{vendor.reviewCount || 0}</strong><span>Reviews</span></div>
+          {vendor.experienceYears ? (
+            <div><strong>{vendor.experienceYears} yrs</strong><span>Experience</span></div>
+          ) : null}
+          <div><MapPin size={18} /><strong>{vendor.location}</strong><span>Location</span></div>
+          <div><strong><PriceValue price={vendor.startingPrice ?? vendor.priceFrom} /></strong><span>Starting price</span></div>
         </section>
 
         {/* =========================================
@@ -1947,6 +1985,18 @@ export default function VendorProfile() {
                 onSubmit={handleQuoteSubmit}
                 initialDate={selectedDate}
               />
+            </div>
+            <div className="he-location-card">
+              <span className="he-eyebrow">Location</span>
+              <h3>{vendor.location}</h3>
+              <p>Serving {vendor.primaryMarket || vendor.location}</p>
+              <a
+                href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(vendor.location || "")}`}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <MapPin size={15} /> View on Map
+              </a>
             </div>
             {/* NEED HELP */}
             <div className="he-contact-card">

@@ -3575,3 +3575,79 @@
   background: #fff;
   box-shadow: 0 12px 22px rgba(65, 22, 40, 0.16);
 }
+/* =========================================================
+   PREMIUM POLISH — matched to main HarEvent website
+   Poppins, pink #d4145a -> orange #ff7628, cream / pale pink,
+   white cards, soft shadow, no overlap on web + phone
+========================================================= */
+.he-profile-page { --he-cream:#fef0e1; --he-ink:#111827; --he-muted:#595959; --he-line:#e0e1dd; }
+.he-heading-playfair { font-family:"Poppins",sans-serif; letter-spacing:-.01em; }
+.he-breadcrumb{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:4px 2px 14px;font-size:13px;color:#595959}
+.he-breadcrumb a{color:#595959;text-decoration:none;font-weight:500}
+.he-breadcrumb a:hover{color:#d4145a}
+.he-breadcrumb strong{color:#111827;font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.he-profile-actions{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0 4px}
+.he-action-primary,.he-action-outline{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:10px 18px;border-radius:999px;font:600 14px "Poppins",sans-serif;cursor:pointer;transition:transform .2s ease,box-shadow .2s ease}
+.he-action-primary{border:0;color:#fff;background:linear-gradient(90deg,#d4145a,#ff7628);box-shadow:0 10px 24px rgba(212,20,90,.22)}
+.he-action-outline{border:1px solid #f3c6d4;color:#d4145a;background:#fff5f8}
+.he-action-primary:hover,.he-action-outline:hover{transform:translateY(-2px)}
+.he-stats-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin:18px 0 4px}
+.he-stats-strip>div{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:16px 18px;background:#fff;border:1px solid #f6dde4;border-radius:16px;box-shadow:0 10px 28px rgba(65,22,40,.05);min-width:0}
+.he-stats-strip svg{color:#f5a623}
+.he-stats-strip strong{font-size:18px;color:#111827;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.he-stats-strip span{font-size:12px;color:#595959;text-transform:uppercase;letter-spacing:.06em}
+.he-location-card{padding:20px;background:linear-gradient(180deg,#fff,#fff5f8);border:1px solid #f6dde4;border-radius:16px;box-shadow:0 10px 28px rgba(65,22,40,.05);margin-bottom:16px}
+.he-location-card h3{margin:6px 0 4px;font:600 18px "Poppins",sans-serif;color:#111827}
+.he-location-card p{margin:0 0 14px;color:#595959;font-size:14px}
+.he-location-card a{display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border-radius:999px;color:#fff;text-decoration:none;font:600 13px "Poppins",sans-serif;background:linear-gradient(90deg,#d4145a,#ff7628)}
+.he-section-card,.he-ecom-gallery-col,.he-ecom-info-col{border-radius:16px}
+@media (max-width:640px){
+  .he-breadcrumb{font-size:12px}
+  .he-profile-actions>*{flex:1 1 auto;justify-content:center}
+  .he-stats-strip{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+.he-profile-page .he-heading-playfair{font-family:"Poppins",sans-serif}
+
+/* =========================================================
+   EXACT MATCH — main website harevent-marketplace.vercel.app
+   Tokens taken from the site itself (index.css / Navbar /
+   Footer): Poppins body, Playfair Display headings #26233c,
+   text #5c5866, border #F0DDE5, bg #FFF7FA, cream #fef0e1,
+   gradient #D4145A -> #FF7628. Zip design eyebrow style.
+========================================================= */
+.he-profile-page{
+  --he-pink:#D4145A; --he-orange:#FF7628; --he-ink:#26233c;
+  --he-muted:#5c5866; --he-line:#F0DDE5; --he-pink-soft:#fff5f8;
+  --he-cream:#fef0e1;
+  background:linear-gradient(180deg,#FFF7FA 0%,#fffbfc 55%,#FFF9FB 100%);
+  color:#26233c; font-family:"Poppins",sans-serif;
+}
+.he-profile-page .he-heading-playfair,
+.he-profile-page .he-quote-title,
+.he-profile-page .he-location-card h3,
+.he-profile-page .he-ecom-header h1{
+  font-family:"Playfair Display",serif; color:#26233c;
+  background:none; -webkit-text-fill-color:#26233c;
+}
+.he-profile-page .he-eyebrow{
+  display:inline-flex; align-items:center; gap:8px;
+  color:#D4145A; font:600 11px "Poppins",sans-serif;
+  letter-spacing:.14em; text-transform:uppercase;
+}
+.he-profile-page .he-eyebrow::before{
+  content:""; width:22px; height:2px; border-radius:999px;
+  background:linear-gradient(90deg,#D4145A,#FF7628);
+}
+.he-breadcrumb{color:#5c5866}
+.he-breadcrumb a{color:#5c5866}
+.he-breadcrumb a:hover{color:#D4145A}
+.he-breadcrumb strong{color:#26233c}
+.he-action-primary,.he-location-card a,.he-main-gradient-button{
+  background:linear-gradient(90deg,#D4145A,#FF7628); color:#fff;
+}
+.he-action-outline{border:1px solid #F0DDE5;color:#D4145A;background:#fff5f8}
+.he-stats-strip>div{border:1px solid #F0DDE5;border-radius:16px;background:#fff}
+.he-stats-strip strong{color:#26233c;font-family:"Playfair Display",serif}
+.he-stats-strip span{color:#5c5866}
+.he-location-card{border:1px solid #F0DDE5;background:linear-gradient(180deg,#fff,#fef0e1)}
+.he-location-card p{color:#5c5866}
