@@ -15,7 +15,6 @@ export default function BookingsSection() {
   const [recentEventKey, setRecentEventKey] = useState("");
   const {
     BOOKING_HISTORY_BADGE,
-    CalendarIcon,
     activeMonthKey,
     activeMonthMeta,
     blockDateInput,

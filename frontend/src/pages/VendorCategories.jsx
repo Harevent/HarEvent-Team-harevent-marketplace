@@ -5,7 +5,6 @@ import {
   ChevronLeft,
   ChevronRight,
   ListChecks,
-  MapPin,
   Search,
   SlidersHorizontal,
   X,

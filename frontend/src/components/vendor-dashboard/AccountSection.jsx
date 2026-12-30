@@ -35,10 +35,8 @@ export default function AccountSection() {
     availableSubdistricts,
     brochureError,
     brochurePdfInputRef,
-    brochureUploading,
     brochures,
     businessVideo,
-    categoriesLoading,
     cityDraft,
     cityError,
     completionPercent,
@@ -73,7 +71,6 @@ export default function AccountSection() {
     profileChangeStatus,
     publishedPackages,
     resolveIndianSubdistrict,
-    selectedPlanId,
     serviceError,
     services,
     setAccount: setAccountState,
@@ -82,19 +79,16 @@ export default function AccountSection() {
     goToSection,
     setAvailableDistricts,
     setAvailableSubdistricts,
-    setBrochures,
     setBusinessVideo,
     setCityDraft,
     setCityError,
     setCustomServiceName,
     setDocuments,
-    setMediaItems,
     setPackageErrors,
     setPackageForm,
     setServiceError,
     setShowDistrictSuggestions,
     setShowStateSuggestions,
-    setToast,
     setUploadingDocument,
     showDistrictSuggestions,
     showStateSuggestions,
@@ -103,11 +97,7 @@ export default function AccountSection() {
     uploadVendorProfilePhoto,
     deleteVendorProfilePhoto,
     uploadingDocument,
-    vendorCategories,
     visibleCustomerServices,
-    brochureTitle,
-    handleAddBrochure,
-    setBrochureTitle,
     showCitySuggestions,
     setShowCitySuggestions,
     handleSubmitForVerification,
@@ -118,8 +108,6 @@ export default function AccountSection() {
 onboardingStatus,
 isVerificationSubmitted,
 isAccountDetailsSaved,
-requestChangesNote,
-requestedFields,
     
   } = useVendorDashboard();
 
@@ -135,9 +123,6 @@ const isApplicationLocked =
 const [profilePhotoUploading, setProfilePhotoUploading] = useState(false);
 
 const isPermanentlyLocked = isApplicationLocked || isVendorApproved;
-
-const showChangesRequested =
-  isOnboarding && onboardingStatus === "changes_requested";
   return (
     <div className="space-y-5">
       {/* Sub-tab Strip */}

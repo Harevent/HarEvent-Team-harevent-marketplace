@@ -2,7 +2,6 @@ import { useId, useMemo, useState } from "react";
 import { BarChart3, Calendar, Eye, MessageSquare, MousePointer, TrendingUp } from "lucide-react";
 import "./VendorAnalytics.css";
 
-const COLORS = ["#415a77", "#1b263b", "#778da9", "#829389", "#b08a68", "#a7adb7"];
 const count = (rows, field) => {
   const groups = new Map();
   rows.forEach((row) => {
@@ -86,12 +85,6 @@ function Breakdown({ title, subtitle, groups, variant }) {
   const entries = compactGroups(groups);
   const total = entries.reduce((sum, [, n]) => sum + n, 0);
   const colors = PALETTES[variant];
-  let angle = 0;
-  const segments = entries.map(([, n], i) => {
-    const start = angle;
-    angle += n / total * 100;
-    return `${colors[i]} ${start}% ${angle}%`;
-  });
   const legend = <ul className="vd-legend">{entries.map(([label, n], i) => <li key={label}>
     <span className="vd-legend-dot" style={{ background: colors[i] }} />
     <span>{label}</span><strong>{n} <small>({percent(n, total)})</small></strong>

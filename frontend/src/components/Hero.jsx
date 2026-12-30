@@ -181,8 +181,6 @@ function Hero() {
         )
       : availableVendorOptions;
 
-  const trimmedLocation = location.trim().toLowerCase();
-
   useEffect(() => {
     const word = rotatingKeywords[keywordIndex];
     const delay = isDeleting ? 45 : typedText === word ? 1600 : 90;

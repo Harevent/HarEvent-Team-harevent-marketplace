@@ -1,901 +1,858 @@
-import { useState, useEffect } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { motion } from "motion/react";
-import {
-  ArrowRight,
-  CalendarDays,
-  Check,
-  ChevronDown,
-  ChevronRight,
-  FileCheck,
-  MapPin,
-  Send,
-  UserCheck,
-} from "lucide-react";
+import { ChevronLeft, ChevronRight, MapPin, Search, X } from "lucide-react";
+import { searchIndianSubdistricts } from "../data/cities";
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
 import Banner from "../components/Banner";
-import { vendorListings } from "../data/vendorListings";
 
-const validVendorSlugs = new Set(vendorListings.map((vendor) => vendor.slug));
+const PAGE_SIZE = 12;
 
-// ==========================================
-// COMPREHENSIVE EVENT PLANNERS ROSTER (12 PLANNERS)
-// ==========================================
-const allPlanners = [
+const SUBCATEGORIES = [
+  "All",
+  "Wedding",
+  "Destination Wedding",
+  "Birthday",
+  "Naming Ceremony/Baby Shower",
+  "Corporate Events",
+];
+
+const eventPlanners = [
   {
-    id: "complete-wedding-planning",
-    slug: "royal-moments",
-    name: "Aura Weddings & Events",
-    specialty: "Complete Wedding Planning",
-    city: "Mumbai & Pune",
-    occasions: ["Weddings", "Anniversaries & Parties"],
-    servicesIncluded: [
-      "Decor",
-      "Catering",
-      "Photography",
-      "Makeup",
-      "Entertainment",
+    id: "aura-weddings-events",
+    businessName: "Aura Weddings & Events",
+    subcategory: "Wedding",
+    description:
+      "Full wedding planning with decor, catering, photography, makeup and entertainment in one package.",
+    location: "Mumbai & Pune",
+    priceFrom: "₹2.5 Lakh",
+    services: [
+      "Mandap Decorators",
+      "Wedding Caterers",
+      "Wedding Photography",
+      "Wedding Makeup",
+      "DJs",
     ],
-    blurb:
-      "Venue support, mandap, catering, photography, makeup and entertainment in one package.",
-    image: "/Golden Mandap Wedding Ceremony.png",
+    portfolioImage: "/Golden Mandap Wedding Ceremony.png",
+    imageAlt: "Golden mandap wedding ceremony",
   },
   {
-    id: "luxury-destination-events",
-    slug: "mayur-mandap-floral",
-    name: "Regal Canvas Destination Planners",
-    specialty: "Luxury Wedding & Destination Events",
-    city: "Goa, Udaipur & Jaipur",
-    occasions: ["Weddings", "Anniversaries & Parties"],
-    servicesIncluded: [
-      "Decor",
-      "Logistics",
-      "Catering",
-      "Photography",
-      "Entertainment",
+    id: "pune-royal-knots",
+    businessName: "Royal Knots Pune",
+    subcategory: "Wedding",
+    description:
+      "End-to-end Pune wedding management covering venue booking, floral styling, sangeet and makeup.",
+    location: "Pune",
+    priceFrom: "₹1.9 Lakh",
+    services: [
+      "Wedding Hall",
+      "Floral Decorators",
+      "Sangeet Choreographers",
+      "Bridal Makeup Artists",
+      "DJs",
     ],
-    blurb:
-      "End-to-end styling, travel and logistics for destination celebrations.",
-    image: "/Waterfront Romance Under a Floral Canopy.png",
+    portfolioImage: "/Luxurious Ivory Floral Wedding Stage.png",
+    imageAlt: "Ivory floral wedding stage in Pune",
   },
   {
-    id: "birthday-milestone-planning",
-    slug: "silver-spoons-hospitality",
-    name: "Celebrations Unlimited",
-    specialty: "Birthday & Milestone Planning",
-    city: "Bengaluru & Hyderabad",
-    occasions: ["Birthdays", "Anniversaries & Parties"],
-    servicesIncluded: ["Decor", "Catering", "Photography", "Entertainment"],
-    blurb:
-      "Themes, decor, cake, entertainers and photos for birthdays and anniversaries.",
-    image: "/Joyful Birthday Cake Celebration.png",
+    id: "regal-canvas-destination",
+    businessName: "Regal Canvas Destination Planners",
+    subcategory: "Destination Wedding",
+    description:
+      "End-to-end styling, venue selection and logistics for destination weddings and celebrations.",
+    location: "Goa & Udaipur",
+    priceFrom: "₹6 Lakh",
+    services: [
+      "Destination Wedding",
+      "Resorts",
+      "Floral Decorators",
+      "Outdoor Catering",
+      "Drone Photography",
+    ],
+    portfolioImage: "/Waterfront Romance Under a Floral Canopy.png",
+    imageAlt: "Waterfront wedding under a floral canopy",
   },
   {
-    id: "corporate-event-management",
-    slug: "apex-stage-designs",
-    name: "Apex Corporate Conclaves",
-    specialty: "Corporate Event Management",
-    city: "Delhi NCR & Pune",
-    occasions: ["Corporate Events"],
-    servicesIncluded: [
-      "Venue Support",
-      "Stage & AV",
-      "Catering",
-      "Photography",
-      "Hosts",
+    id: "grandeur-palace-heritage",
+    businessName: "Grandeur Palace & Heritage Planners",
+    subcategory: "Destination Wedding",
+    description:
+      "Royal fort and palace weddings with mandap styling, catering and cinematic photography.",
+    location: "Jaipur",
+    priceFrom: "₹8.5 Lakh",
+    services: [
+      "Palace & Heritage Venues",
+      "Mandap Decorators",
+      "Wedding Caterers",
+      "Cinematic Video",
+      "Bridal Mehndi",
     ],
-    blurb:
-      "Venue, stage, AV, catering and hosts for conferences and annual days.",
-    image: "/Corporate Summit Networking Reception.png",
+    portfolioImage: "/Opulent Indian Garden Wedding Mandap.png",
+    imageAlt: "Opulent garden wedding mandap",
   },
   {
-    id: "heritage-rituals-planning",
-    slug: "royal-moments",
-    name: "Sanskriti Ceremonies & Celebrations",
-    specialty: "Traditional & Ritual Coordination",
-    city: "Pune & Mumbai",
-    occasions: ["Weddings"],
-    servicesIncluded: [
-      "Decor",
-      "Mandap Design",
-      "Catering",
-      "Photography",
-      "Rituals",
+    id: "sanskriti-ceremonies",
+    businessName: "Sanskriti Ceremonies & Celebrations",
+    subcategory: "Wedding",
+    description:
+      "Traditional weddings with mandap decor, pandit arrangements and ritual coordination.",
+    location: "Mumbai",
+    priceFrom: "₹1.5 Lakh",
+    services: [
+      "Mandap Decorators",
+      "Wedding Pandits",
+      "Traditional Decorators",
+      "Wedding Caterers",
+      "Dhol Pathak",
     ],
-    blurb:
-      "Complete traditional setups, pandit arrangements, mandap decor, and ritual timing management.",
-    image: "/Lavish Red and Gold Wedding Stage.png",
+    portfolioImage: "/Lavish Red and Gold Wedding Stage.png",
+    imageAlt: "Red and gold traditional wedding stage",
   },
   {
-    id: "social-gatherings-curators",
-    slug: "mayur-mandap-floral",
-    name: "Velvet Harmony Event Curators",
-    specialty: "Bespoke Gatherings & Cocktail Soirées",
-    city: "Delhi NCR & Bengaluru",
-    occasions: ["Anniversaries & Parties", "Birthdays"],
-    servicesIncluded: [
-      "Decor",
-      "Catering",
-      "Music & DJ",
-      "Photography",
-      "Coordination",
+    id: "ocean-breeze-coastal",
+    businessName: "Ocean Breeze Coastal Planners",
+    subcategory: "Destination Wedding",
+    description:
+      "Beachfront weddings and sundowner cocktail nights with floral styling and drone coverage.",
+    location: "Goa",
+    priceFrom: "₹4.2 Lakh",
+    services: [
+      "Destination Wedding",
+      "Resorts",
+      "Outdoor Event Decorators",
+      "Drone Photography",
+      "Club DJs",
     ],
-    blurb:
-      "Intimate dinners, stylish cocktail parties, and milestone anniversaries, handled seamlessly.",
-    image: "/Elegant Banquet Table Inspection.png",
+    portfolioImage: "/Golden-Hour Garden Wedding Ceremony.png",
+    imageAlt: "Golden hour garden wedding ceremony",
   },
   {
-    id: "royal-palace-heritage-weddings",
-    slug: "royal-moments",
-    name: "Grandeur Palace & Heritage Planners",
-    specialty: "Royal Palace & Heritage Weddings",
-    city: "Jaipur, Jodhpur & Udaipur",
-    occasions: ["Weddings", "Anniversaries & Parties"],
-    servicesIncluded: [
-      "Palace Venues",
-      "Mandap Styling",
-      "Royal Catering",
-      "Cinematography",
-      "Hospitality",
+    id: "celebrations-unlimited",
+    businessName: "Celebrations Unlimited",
+    subcategory: "Birthday",
+    description:
+      "Themed birthday parties with balloon decor, custom cake, games, entertainment and photography.",
+    location: "Bengaluru",
+    priceFrom: "₹1.1 Lakh",
+    services: [
+      "Theme Decorators",
+      "Birthday Hall",
+      "Birthday Party Caterers",
+      "Birthday Photography",
+      "Anchors",
     ],
-    blurb:
-      "Specializing in royal forts, majestic palace setups, baraat coordination, and luxury hospitality.",
-    image: "/Opulent Indian Garden Wedding Mandap.png",
+    portfolioImage: "/Joyful Birthday Cake Celebration.png",
+    imageAlt: "Joyful birthday cake celebration",
   },
   {
-    id: "sparkle-confetti-milestones",
-    slug: "silver-spoons-hospitality",
-    name: "Sparkle & Confetti Milestone Curators",
-    specialty: "1st Birthdays & Themed Kids Parties",
-    city: "Mumbai & Thane",
-    occasions: ["Birthdays"],
-    servicesIncluded: [
-      "Theme Decor",
-      "Dessert Tables",
-      "Live Entertainers",
-      "Photography",
-      "Custom Favors",
+    id: "apex-corporate-conclaves",
+    businessName: "Apex Corporate Conclaves",
+    subcategory: "Corporate Events",
+    description:
+      "Annual days, corporate galas and team celebrations with venue, stage, catering and hosting.",
+    location: "Delhi NCR",
+    priceFrom: "₹1.8 Lakh",
+    services: [
+      "Corporate Decorators",
+      "Stage Decorators",
+      "Corporate Caterers",
+      "Anchors",
+      "Corporate Event Photography",
     ],
-    blurb:
-      "Whimsical theme styling, interactive kids entertainment, artisanal cakes, and photo memories.",
-    image: "/Circle of Henna Hands.png",
+    portfolioImage: "/Corporate Summit Networking Reception.png",
+    imageAlt: "Corporate summit networking reception",
   },
   {
     id: "horizon-summits-mice",
-    slug: "apex-stage-designs",
-    name: "Horizon Summits & MICE Managers",
-    specialty: "Tech Summits, Product Launches & Expos",
-    city: "Bengaluru & Hyderabad",
-    occasions: ["Corporate Events"],
-    servicesIncluded: [
-      "LED Stage & AV",
-      "Keynote Setup",
-      "Catering",
-      "Live Streaming",
-      "Delegates RSVP",
+    businessName: "Horizon Summits & MICE Managers",
+    subcategory: "Corporate Events",
+    description:
+      "Conferences, seminars, product launches and tech summits with hall, lighting and live coverage.",
+    location: "Hyderabad",
+    priceFrom: "₹3.5 Lakh",
+    services: [
+      "Conference & Meeting Halls",
+      "Corporate Decorators",
+      "Lighting Decorators",
+      "Cinematic Video",
+      "Anchors",
     ],
-    blurb:
-      "Flawless corporate conferences, annual general meetings, brand launches, and gala dinners.",
-    image: "/conference event planner.jpg",
+    portfolioImage: "/conference event planner.jpg",
+    imageAlt: "Conference event planning stage",
   },
   {
-    id: "vows-varmala-traditional",
-    slug: "royal-moments",
-    name: "Vows & Varmala Wedding Directors",
-    specialty: "Traditional South & North Indian Ceremonies",
-    city: "Hyderabad & Chennai",
-    occasions: ["Weddings", "Anniversaries & Parties"],
-    servicesIncluded: [
-      "Temple Decor",
-      "Authentic Feasts",
-      "Nadaswaram & Music",
-      "Candid Photos",
-      "Ritual Support",
+    id: "mewar-royal-weddings",
+    businessName: "Mewar Royal Weddings",
+    subcategory: "Destination Wedding",
+    description:
+      "Lakefront Udaipur weddings with folk artists, royal processions and luxury decor.",
+    location: "Udaipur",
+    priceFrom: "₹7.2 Lakh",
+    services: [
+      "Palace & Heritage Venues",
+      "Luxury Decorators",
+      "Rajasthani Caterers",
+      "Ghodi & Band Services",
+      "Traditional Video",
     ],
-    blurb:
-      "Deep cultural reverence, traditional floral mandaps, auspicious rituals, and feast coordination.",
-    image: "/Joyful Indian Wedding Procession.png",
+    portfolioImage: "/Joyful Indian Wedding Procession.png",
+    imageAlt: "Royal Indian wedding procession",
   },
   {
-    id: "golden-jubilee-reunions",
-    slug: "mayur-mandap-floral",
-    name: "Timeless Jubilee & Reunion Galas",
-    specialty: "Silver & Golden Jubilees, Family Reunions",
-    city: "Delhi NCR & Kolkata",
-    occasions: ["Anniversaries & Parties"],
-    servicesIncluded: [
-      "Elegant Decor",
-      "Live Acoustics",
-      "Banquet Feasts",
-      "Cinematic Videos",
-      "Memory Walls",
+    id: "blossom-milestones",
+    businessName: "Blossom Milestones & Parties",
+    subcategory: "Naming Ceremony/Baby Shower",
+    description:
+      "Baby showers and naming ceremonies with pastel floral setups, return gifts and candid photography.",
+    location: "Pune",
+    priceFrom: "₹85,000",
+    services: [
+      "Naming Ceremony/Baby Shower",
+      "Floral Decorators",
+      "Return Gift Suppliers",
+      "Candid Photography",
+      "Anchors",
     ],
-    blurb:
-      "Honoring milestone anniversaries, family get-togethers, and farewell celebrations with elegance.",
-    image: "/Farewell and Retirement Celebrations.png",
+    portfolioImage: "/Elegant Pastel Baby Shower Celebration.png",
+    imageAlt: "Pastel baby shower celebration",
   },
   {
-    id: "ocean-breeze-destination",
-    slug: "royal-moments",
-    name: "Ocean Breeze Coastal Planners",
-    specialty: "Beachside Weddings & Cocktail Nights",
-    city: "Goa & Alibaug",
-    occasions: ["Weddings", "Anniversaries & Parties"],
-    servicesIncluded: [
-      "Beachfront Venues",
-      "Boho Floral Decor",
-      "Sundowner Cocktails",
-      "Drone Coverage",
-      "Live DJ",
+    id: "velvet-vows-planners",
+    businessName: "Velvet Vows Wedding Studio",
+    subcategory: "Wedding",
+    description:
+      "Intimate sangeet, engagement and reception planning with lighting, DJ and choreography.",
+    location: "Ahmedabad",
+    priceFrom: "₹2.2 Lakh",
+    services: [
+      "Sangeet Ceremony",
+      "Wedding Choreographers",
+      "Lighting Decorators",
+      "DJs",
+      "Reception",
     ],
-    blurb:
-      "Golden hour ceremonies by the sea, breezy tropical styling, sundowner parties, and guest transit.",
-    image: "/Golden-Hour Garden Wedding Ceremony.png",
+    portfolioImage: "/Glittering Indian Wedding Dance Stage.png",
+    imageAlt: "Glittering Indian wedding dance stage",
+  },
+  {
+    id: "summit-pro-events",
+    businessName: "SummitPro Corporate Events",
+    subcategory: "Corporate Events",
+    description:
+      "Award nights, dealer meets and corporate celebrations managed end to end.",
+    location: "Mumbai",
+    priceFrom: "₹2.4 Lakh",
+    services: [
+      "Award Ceremonies",
+      "Banquet Halls",
+      "Stage Decorators",
+      "Corporate Caterers",
+      "Singers & Dancers",
+    ],
+    portfolioImage: "/corporate event planner.jpg",
+    imageAlt: "Corporate event setup",
+  },
+  {
+    id: "marigold-festivities",
+    businessName: "Marigold Festivities",
+    subcategory: "Wedding",
+    description:
+      "Weddings, anniversaries and family milestone dinners with traditional decor, catering and photography.",
+    location: "Chennai",
+    priceFrom: "₹95,000",
+    services: [
+      "Anniversary",
+      "Traditional Decorators",
+      "South Indian Caterers",
+      "Traditional Photography",
+      "Live Instrumental Groups",
+    ],
+    portfolioImage: "/Joyful Indian Family Celebration.png",
+    imageAlt: "Indian family celebration",
+  },
+  {
+    id: "saffron-knot-co",
+    businessName: "Saffron Knot & Co.",
+    subcategory: "Wedding",
+    description:
+      "Complete wedding execution from mehndi and haldi to grand reception under one roof.",
+    location: "Jaipur & Udaipur",
+    priceFrom: "₹3.8 Lakh",
+    services: [
+      "Wedding Decorators",
+      "Bridal Mehndi",
+      "Mandap Decorators",
+      "Wedding Caterers",
+      "Reception",
+    ],
+    portfolioImage: "/Lavish Nighttime Wedding Canopy.png",
+    imageAlt: "Nighttime wedding canopy",
+  },
+  {
+    id: "sparkle-bash-planners",
+    businessName: "Sparkle Bash Planners",
+    subcategory: "Wedding",
+    description:
+      "Wedding receptions, anniversary dinners and couple celebrations with floral decor, catering and live music.",
+    location: "Delhi NCR & Gurugram",
+    priceFrom: "₹1.2 Lakh",
+    services: [
+      "Anniversary",
+      "Floral Decorators",
+      "Outdoor Catering",
+      "Candid Photography",
+      "DJs",
+    ],
+    portfolioImage: "/Romantic Anniversary Cake Cutting Celebration.png",
+    imageAlt: "Anniversary cake cutting celebration",
+  },
+  {
+    id: "confetti-crew-birthdays",
+    businessName: "Confetti Crew Birthdays",
+    subcategory: "Birthday",
+    description:
+      "Kids and milestone birthday parties with balloon decor, party hall, catering and magic shows.",
+    location: "Mumbai",
+    priceFrom: "₹65,000",
+    services: [
+      "Balloon Decorators",
+      "Birthday Hall",
+      "Birthday Party Caterers",
+      "Birthday Photography",
+      "DJs",
+    ],
+    portfolioImage: "/birthday.jpg",
+    imageAlt: "Birthday party celebration",
+  },
+  {
+    id: "happy-candles-events",
+    businessName: "Happy Candles Birthday Co.",
+    subcategory: "Birthday",
+    description:
+      "Custom theme birthday celebrations with photo booths, party games, anchors and dessert counters.",
+    location: "Pune",
+    priceFrom: "₹75,000",
+    services: [
+      "Theme Decorators",
+      "Photo Booth & Backdrop Decorators",
+      "Birthday Party Caterers",
+      "Anchors",
+      "Return Gift Suppliers",
+    ],
+    portfolioImage: "/birthday decorators.jpg",
+    imageAlt: "Themed birthday decoration",
+  },
+  {
+    id: "little-steps-naming",
+    businessName: "Little Steps Baby & Naming",
+    subcategory: "Naming Ceremony/Baby Shower",
+    description:
+      "Naming ceremony and baby shower planners with floral cradle decor, pandits and family catering.",
+    location: "Bengaluru",
+    priceFrom: "₹70,000",
+    services: [
+      "Naming Ceremony/Baby Shower",
+      "Floral Decorators",
+      "Ganesh Puja Pandits",
+      "Naming Ceremony/Baby Shower Photography",
+      "Return Gift Suppliers",
+    ],
+    portfolioImage: "/Elegant Indian Naming Ceremony Celebration.png",
+    imageAlt: "Indian naming ceremony celebration",
+  },
+  {
+    id: "angel-bloom-baby-shower",
+    businessName: "Angel Bloom Baby Showers",
+    subcategory: "Naming Ceremony/Baby Shower",
+    description:
+      "Complete godh bharai and baby shower planning with balloon backdrops, makeup and mehndi.",
+    location: "Hyderabad",
+    priceFrom: "₹60,000",
+    services: [
+      "Balloon Decorators",
+      "Naming Ceremony/Baby Shower Makeup Artists",
+      "Naming Ceremony/Baby Shower Mehndi",
+      "Candid Photography",
+      "Anchors",
+    ],
+    portfolioImage: "/babyshower.jpg",
+    imageAlt: "Baby shower celebration",
   },
 ];
 
-// ==========================================
-// PACKAGE TYPES DATA
-// ==========================================
-const packageTypes = [
-  {
-    title: "Full-service package",
-    tagline: "Total Peace of Mind",
-    description: "The planner manages everything for your event.",
-    details: [
-      "Concept, theme & spatial layout",
-      "Venue, decor & catering management",
-      "Photography, makeup & entertainment",
-      "End-to-end on-day execution",
-    ],
-    badge: "Most Popular",
-  },
-  {
-    title: "Customised package",
-    tagline: "Pick & Choose Your Services",
-    description:
-      "You pick the services you need, such as decor, catering and photography, and the planner manages those.",
-    details: [
-      "Tailor-made to your exact budget",
-      "Retain control over select elements",
-      "Bundle major services together",
-      "Clear transparent invoicing",
-    ],
-    badge: "Flexible",
-  },
-  {
-    title: "Day-of coordination",
-    tagline: "Flawless Execution",
-    description:
-      "The planner runs the event on the day, while you have arranged the rest.",
-    details: [
-      "Timeline & master schedule creation",
-      "Vendor point-of-contact handover",
-      "Guest flow & stage coordination",
-      "Instant on-site crisis resolution",
-    ],
-    badge: "On-Site Focus",
-  },
-  {
-    title: "Destination package",
-    tagline: "Away From Home",
-    description: "Venue, travel, stay and logistics for events away from home.",
-    details: [
-      "Hotels, stay & room block bookings",
-      "Airport welcomes & ground transit",
-      "Multi-day celebrations setup",
-      "Local permissions & vendor liaisons",
-    ],
-    badge: "Complete Travel",
-  },
-];
+function PlannerCard({ planner, index }) {
+  return (
+    <motion.article
+      initial={{ opacity: 0, y: 20 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, margin: "-40px" }}
+      transition={{
+        duration: 0.4,
+        delay: (index % PAGE_SIZE) * 0.03,
+        ease: [0.22, 1, 0.36, 1],
+      }}
+      className="group relative flex h-full flex-col overflow-hidden rounded-[16px] border border-[#F1DDE5] bg-white shadow-[0_3px_14px_rgba(71,34,52,0.05)] transition-all duration-300 hover:-translate-y-0.5 hover:border-[#E69CB8] hover:shadow-[0_14px_30px_rgba(212,20,90,0.12)] sm:h-[214px] sm:flex-row"
+    >
+      <span className="pointer-events-none absolute left-0 top-0 z-30 h-[3px] w-0 bg-gradient-to-r from-[#D4145A] to-[#FF7628] transition-[width] duration-500 group-hover:w-full" />
 
-// ==========================================
-// STREAMLINED FAQS DATA (TOP 7 CORE QUESTIONS)
-// ==========================================
-const faqsList = [
-  {
-    q: "What is an event planner on HarEvent?",
-    a: "An event planner is a company that manages your whole event under one package, such as decor, food, photography, makeup and entertainment, with one team and one point of contact.",
-  },
-  {
-    q: "What is the difference between an event planner and a vendor?",
-    a: "A vendor provides one service, such as photography or catering. An event planner manages many services together and coordinates them for you.",
-  },
-  {
-    q: "What does a full package include?",
-    a: "It depends on the planner. Many cover venue support, decor, catering, photography, makeup, entertainment and on-day coordination. Check each profile or ask in your enquiry.",
-  },
-  {
-    q: "Can I customise a package?",
-    a: "Many planners let you choose the services you need. Ask the planner what can be changed when you send your enquiry.",
-  },
-  {
-    q: "How much does a planner cost?",
-    a: "It depends on your event, date, guest count and the services in your package. Planners share a transparent price in a quote after you send an enquiry.",
-  },
-  {
-    q: "How early should I book a planner?",
-    a: "A good guide is at least 2 to 6 months ahead. For weddings and peak seasons, booking earlier is recommended.",
-  },
-  {
-    q: "How do I get a quote?",
-    a: "Open a planner's card, click Send Inquiry, and share your date, guest count, and requirements.",
-  },
-];
+      {/* Left Image */}
+      <div className="relative h-[165px] w-full shrink-0 overflow-hidden bg-[#FFF4F8] sm:h-full sm:w-[210px] xl:w-[225px]">
+        <img
+          src={planner.portfolioImage}
+          alt={planner.imageAlt}
+          loading="lazy"
+          className="h-full w-full object-cover transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.06]"
+        />
+      </div>
+
+      {/* Right Content */}
+      <div className="flex min-w-0 flex-1 flex-col justify-between p-3.5">
+        <div>
+          <div className="flex items-start justify-between gap-2.5">
+            <h3 className="min-w-0 truncate font-poppins text-[16.5px] font-bold leading-[1.25] text-[#261A22] transition-colors duration-300 group-hover:text-[#B41049]">
+              {planner.businessName}
+            </h3>
+            <span className="shrink-0 rounded-full bg-[#FFF3F7] px-2.5 py-0.5 text-[12.5px] font-bold text-[#B41049]">
+              {planner.priceFrom}
+            </span>
+          </div>
+
+          <p className="mt-0.5 flex items-center gap-1 truncate text-[11.5px] font-medium text-[#7D6772]">
+            <MapPin size={12} className="shrink-0 text-[#D4145A]" />
+            <span className="truncate">{planner.location}</span>
+          </p>
+
+          <p className="mt-1.5 line-clamp-2 min-h-[34px] text-[12px] leading-[1.42] text-[#6F5E67]">
+            {planner.description}
+          </p>
+
+          <div className="mt-2 flex h-[48px] flex-wrap content-start gap-1.5 overflow-hidden">
+            {planner.services.slice(0, 5).map((service) => (
+              <span
+                key={service}
+                className="inline-flex h-[21px] items-center rounded-full border border-[#F2DFE6] bg-[#FFF9FB] px-2 text-[10.5px] font-medium whitespace-nowrap text-[#5A3948]"
+              >
+                {service}
+              </span>
+            ))}
+          </div>
+        </div>
+
+        <div className="mt-2.5 flex gap-2 border-t border-[#F5EAEF] pt-2.5">
+          <Link
+            to={`/enquiry?vendor=${encodeURIComponent(planner.businessName)}&category=Event+Planner`}
+            state={{ returnTo: "/event-planners" }}
+            className="inline-flex h-8 min-w-0 flex-1 items-center justify-center rounded-full bg-gradient-to-r from-[#D4145A] to-[#FF7628] px-3 text-[12px] font-semibold text-white transition hover:-translate-y-0.5 hover:brightness-105 active:scale-[0.97]"
+          >
+            Send Inquiry
+          </Link>
+
+          <Link
+            to={`/vendors/${planner.id}`}
+            state={{
+              vendor: {
+                ...planner,
+                category: "Event Planner",
+                serviceType: planner.subcategory,
+                subcategories: [planner.subcategory],
+              },
+              returnTo: "/event-planners",
+            }}
+            className="inline-flex h-8 min-w-0 flex-1 items-center justify-center rounded-full border border-[#EED8C0] bg-[#FFF7EC] px-3 text-[12px] font-semibold text-[#3A2B33] transition hover:border-[#D4145A]/40 hover:bg-[#FFF0F5] hover:text-[#B41049] active:scale-[0.97]"
+          >
+            View Profile
+          </Link>
+        </div>
+      </div>
+    </motion.article>
+  );
+}
 
 export default function EventPlanners() {
-  // SEO
+  const [searchQuery, setSearchQuery] = useState("");
+  const [cityQuery, setCityQuery] = useState("");
+  const [selectedCity, setSelectedCity] = useState(null);
+  const [citySuggestions, setCitySuggestions] = useState([]);
+  const [cityLoading, setCityLoading] = useState(false);
+  const [cityDropdownOpen, setCityDropdownOpen] = useState(false);
+  const cityRef = useRef(null);
+  const [selectedSubcategory, setSelectedSubcategory] = useState("All");
+  const [currentPage, setCurrentPage] = useState(1);
+
   useEffect(() => {
-    document.title = "Event Planners | All-in-One Event Packages | HarEvent";
-    const descMeta = document.querySelector('meta[name="description"]');
-    if (descMeta) {
-      descMeta.setAttribute(
-        "content",
-        "Find event planners who manage your whole wedding, birthday or corporate event in one package: decor, catering, photography, makeup and more.",
-      );
-    }
+    const handleOutsideClick = (event) => {
+      if (cityRef.current && !cityRef.current.contains(event.target)) {
+        setCityDropdownOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleOutsideClick);
+    return () => document.removeEventListener("mousedown", handleOutsideClick);
   }, []);
 
-  // FAQ accordion state
-  const [openFaqIndex, setOpenFaqIndex] = useState(null);
+  useEffect(() => {
+    const trimmed = cityQuery.trim();
 
-  const scrollToDirectory = () => {
-    const el = document.getElementById("featured-planners-directory");
-    if (el) {
-      el.scrollIntoView({ behavior: "smooth" });
+    if (trimmed.length < 2) {
+      setCitySuggestions([]);
+      setCityDropdownOpen(false);
+      return;
     }
+
+    if (
+      selectedCity &&
+      (selectedCity.name === trimmed || selectedCity.city === trimmed)
+    ) {
+      setCitySuggestions([]);
+      setCityDropdownOpen(false);
+      return;
+    }
+
+    let isActive = true;
+
+    const timer = setTimeout(async () => {
+      try {
+        setCityLoading(true);
+        const results = await searchIndianSubdistricts(trimmed, { limit: 8 });
+        if (isActive) {
+          setCitySuggestions(Array.isArray(results) ? results : []);
+          setCityDropdownOpen(true);
+        }
+      } catch (error) {
+        console.error("City search error:", error);
+        if (isActive) {
+          setCitySuggestions([]);
+        }
+      } finally {
+        if (isActive) {
+          setCityLoading(false);
+        }
+      }
+    }, 350);
+
+    return () => {
+      isActive = false;
+      clearTimeout(timer);
+    };
+  }, [cityQuery, selectedCity]);
+
+  const filteredPlanners = useMemo(() => {
+    const tokens = searchQuery
+      .trim()
+      .toLowerCase()
+      .split(/\s+/)
+      .filter(Boolean);
+
+    const activeCity = (
+      selectedCity?.city ||
+      selectedCity?.name ||
+      cityQuery.trim()
+    )
+      .trim()
+      .toLowerCase();
+
+    const cityAliases =
+      activeCity === "bangalore"
+        ? ["bangalore", "bengaluru"]
+        : activeCity === "gurgaon"
+          ? ["gurgaon", "gurugram"]
+          : activeCity === "new delhi"
+            ? ["new delhi", "delhi"]
+            : activeCity
+              ? [activeCity]
+              : [];
+
+    return eventPlanners.filter((planner) => {
+      if (
+        selectedSubcategory !== "All" &&
+        planner.subcategory !== selectedSubcategory
+      ) {
+        return false;
+      }
+
+      if (cityAliases.length > 0) {
+        const loc = planner.location.toLowerCase();
+        const matchesCity = cityAliases.some((alias) => loc.includes(alias));
+        if (!matchesCity) return false;
+      }
+
+      if (tokens.length === 0) return true;
+
+      const searchableText = [
+        planner.businessName,
+        planner.description,
+        planner.subcategory,
+        planner.location,
+        ...(planner.services || []),
+      ]
+        .join(" ")
+        .toLowerCase();
+
+      return tokens.every((token) => searchableText.includes(token));
+    });
+  }, [searchQuery, selectedSubcategory, cityQuery, selectedCity]);
+
+  const totalPages = Math.max(
+    1,
+    Math.ceil(filteredPlanners.length / PAGE_SIZE),
+  );
+  const safePage = Math.min(currentPage, totalPages);
+  const startIndex = (safePage - 1) * PAGE_SIZE;
+  const paginatedPlanners = filteredPlanners.slice(
+    startIndex,
+    startIndex + PAGE_SIZE,
+  );
+
+  const handleSearchChange = (value) => {
+    setSearchQuery(value);
+    setCurrentPage(1);
   };
 
-  const toggleFaq = (index) => {
-    setOpenFaqIndex((prev) => (prev === index ? null : index));
+  const handleSubcategoryChange = (subcategory) => {
+    setSelectedSubcategory(subcategory);
+    setCurrentPage(1);
+  };
+
+  const handlePageChange = (page) => {
+    setCurrentPage(page);
+    window.scrollTo({ top: 260, behavior: "smooth" });
   };
 
   return (
     <>
       <Navbar />
 
-      <main className="min-h-screen bg-[#FFFDFE] font-poppins text-[#30232B] antialiased">
+      <main className="min-h-screen bg-gradient-to-b from-[#FFFDFD] via-[#FFF9FB] to-white font-poppins text-[#30232B]">
         <Banner title="India's Most Trusted Online Event Planner Marketplace" />
 
-        {/* ============================================================ */}
-        {/* 1. TOP EVENT PLANNERS (CARDS FIRST)                          */}
-        {/* ============================================================ */}
-        <section
-          id="featured-planners-directory"
-          className="mx-auto max-w-[1440px] px-5 pb-16 pt-12 sm:px-8 sm:pb-20 sm:pt-14 lg:px-12"
-        >
-          <h1 className="font-poppins text-[24px] font-semibold text-[#30232B] sm:text-[28px]">
-            Top Event Planners
-          </h1>
-          <p className="mt-2 font-poppins text-[16px] leading-relaxed text-[#78646E]">
-            Browse planners, see the services included in their packages, and
-            send an enquiry to the ones you like.
-          </p>
+        <section className="mx-auto max-w-[1440px] px-5 pb-14 pt-8 sm:px-8 sm:pb-16 sm:pt-9 lg:px-12">
+          {/* Header & Search */}
+          <div className="flex flex-col gap-4 border-b border-[#F3E4EA] pb-5 lg:flex-row lg:items-end lg:justify-between">
+            <div>
+              <h1 className="font-poppins text-[26px] font-bold text-[#261A22] sm:text-[30px]">
+                Top Event Planners
+              </h1>
+              <p className="mt-1 text-[14.5px] text-[#756871]">
+                Browse planners who manage your whole event in one package and
+                send an enquiry to the ones you like.
+              </p>
+            </div>
 
-          {/* Planners Cards Grid */}
-          <div className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {allPlanners.map((planner, index) => {
-              const hasProfile = validVendorSlugs.has(planner.slug);
+            <div className="flex w-full flex-col gap-2.5 sm:flex-row lg:w-auto">
+              <div className="relative w-full sm:w-[270px]">
+                <Search
+                  size={15}
+                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#9A8590]"
+                />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => handleSearchChange(e.target.value)}
+                  placeholder="Search name, service, subcategory..."
+                  className="h-10 w-full rounded-full border border-[#EAD4DD] bg-white pl-9 pr-8 text-[13px] text-[#30232B] placeholder-[#9E8B94] outline-none transition focus:border-[#D4145A] focus:ring-2 focus:ring-[#D4145A]/15"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => handleSearchChange("")}
+                    aria-label="Clear search"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#9A8590] hover:text-[#D4145A]"
+                  >
+                    <X size={14} />
+                  </button>
+                )}
+              </div>
 
-              return (
-                <motion.article
-                  key={planner.id}
-                  initial={{ opacity: 0, y: 24 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true, margin: "-60px" }}
-                  transition={{
-                    duration: 0.5,
-                    delay: Math.min(index, 6) * 0.05,
+              <div ref={cityRef} className="relative w-full sm:w-[220px]">
+                <MapPin
+                  size={15}
+                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#D4145A]"
+                />
+                <input
+                  type="text"
+                  value={cityQuery}
+                  onChange={(e) => {
+                    setCityQuery(e.target.value);
+                    setSelectedCity(null);
+                    setCityDropdownOpen(true);
+                    setCurrentPage(1);
                   }}
-                  className="group relative flex h-full flex-col overflow-hidden rounded-[22px] border border-[#F1DDE5] bg-white shadow-[0_5px_18px_rgba(0,0,0,0.06)] ring-1 ring-black/5 transition-[border-color,box-shadow,transform] duration-300 hover:-translate-y-1 hover:border-[#E9A0BA] hover:shadow-[0_14px_30px_rgba(48,35,43,0.16)]"
-                >
-                  <span className="pointer-events-none absolute left-0 top-0 z-30 h-[3px] w-0 bg-gradient-to-r from-[#D4145A] to-[#FF7628] transition-[width] duration-500 group-hover:w-full" />
+                  onFocus={() => {
+                    if (cityQuery.trim().length >= 2) {
+                      setCityDropdownOpen(true);
+                    }
+                  }}
+                  placeholder="Filter by city..."
+                  className="h-10 w-full rounded-full border border-[#EAD4DD] bg-white pl-9 pr-8 text-[13px] text-[#30232B] placeholder-[#9E8B94] outline-none transition focus:border-[#D4145A] focus:ring-2 focus:ring-[#D4145A]/15"
+                />
+                {cityQuery && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCityQuery("");
+                      setSelectedCity(null);
+                      setCitySuggestions([]);
+                      setCityDropdownOpen(false);
+                      setCurrentPage(1);
+                    }}
+                    aria-label="Clear city filter"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#9A8590] hover:text-[#D4145A]"
+                  >
+                    <X size={14} />
+                  </button>
+                )}
 
-                  <div className="relative h-[200px] w-full overflow-hidden bg-[#FAF0F4]">
-                    <img
-                      src={planner.image}
-                      alt={planner.name}
-                      loading="lazy"
-                      className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
-
-                    <span className="absolute bottom-3 left-3.5 z-10 inline-flex items-center gap-1 font-poppins text-[13px] font-semibold text-white drop-shadow">
-                      <MapPin size={14} className="text-[#FF7628]" />
-                      {planner.city}
-                    </span>
-                  </div>
-
-                  <div className="flex flex-1 flex-col p-5">
-                    <h3 className="font-poppins text-[17px] font-bold leading-tight text-[#21151d] transition-colors group-hover:text-[#D4145A]">
-                      {planner.name}
-                    </h3>
-                    <p className="mt-1 font-poppins text-[13px] font-semibold text-[#D4145A]">
-                      {planner.specialty}
-                    </p>
-
-                    <p className="mt-2.5 font-poppins text-[13px] leading-relaxed text-[#6E5964]">
-                      {planner.blurb}
-                    </p>
-
-                    <div className="mt-3.5 pb-4">
-                      <p className="font-poppins text-[13px] font-bold uppercase tracking-wide text-[#A896A0]">
-                        Services in Package:
+                {cityDropdownOpen && cityQuery.trim().length >= 2 && (
+                  <div className="absolute left-0 right-0 top-full z-30 mt-1.5 max-h-56 overflow-y-auto rounded-2xl border border-[#EAD4DD] bg-white py-1.5 shadow-[0_14px_32px_rgba(48,35,43,0.12)]">
+                    {cityLoading ? (
+                      <p className="px-3.5 py-2 text-[12px] text-[#8A7580]">
+                        Searching cities...
                       </p>
-                      <div className="mt-1.5 flex flex-wrap gap-1.5">
-                        {planner.servicesIncluded.map((service, sIdx) => (
-                          <span
-                            key={sIdx}
-                            className="rounded-md border border-[#F1DDE5] bg-[#FFF8FA] px-2 py-0.5 font-poppins text-[13px] font-medium text-[#51434B]"
+                    ) : citySuggestions.length > 0 ? (
+                      citySuggestions.map((item) => {
+                        const cityName = item.city || item.name;
+                        return (
+                          <button
+                            key={item.code || `${cityName}-${item.state}`}
+                            type="button"
+                            onClick={() => {
+                              setSelectedCity(item);
+                              setCityQuery(cityName);
+                              setCityDropdownOpen(false);
+                              setCitySuggestions([]);
+                              setCurrentPage(1);
+                            }}
+                            className="flex w-full items-center justify-between gap-2 px-3.5 py-2 text-left text-[12.5px] text-[#30232B] transition hover:bg-[#FFF5F8] hover:text-[#B41049]"
                           >
-                            {service}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div
-                      className={`mt-auto grid gap-2 border-t border-[#F7E7ED] pt-3.5 ${
-                        hasProfile ? "grid-cols-2" : "grid-cols-1"
-                      }`}
-                    >
-                      <Link
-                        to={`/enquiry?vendor=${encodeURIComponent(
-                          planner.name,
-                        )}&category=Event+Planner`}
-                        state={{ returnTo: "/event-planners" }}
-                        className="flex items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-[#D4145A] to-[#FF7628] py-2.5 font-poppins text-[13px] font-semibold text-white shadow-[0_2px_6px_rgba(212,20,90,0.18)] transition hover:brightness-105"
-                      >
-                        <Send size={13} />
-                        <span>Send Inquiry</span>
-                      </Link>
-
-                      {hasProfile && (
-                        <Link
-                          to={`/vendors/${planner.slug}`}
-                          className="flex items-center justify-center gap-1 rounded-full border border-[#EED5DF] bg-white py-2.5 font-poppins text-[13px] font-semibold text-[#493640] transition hover:border-[#D4145A] hover:text-[#D4145A]"
-                        >
-                          <span>View Profile</span>
-                          <ChevronRight size={13} />
-                        </Link>
-                      )}
-                    </div>
+                            <span className="truncate font-medium">{cityName}</span>
+                            {item.state && (
+                              <span className="shrink-0 text-[11px] text-[#8A7580]">
+                                {item.state}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })
+                    ) : (
+                      <p className="px-3.5 py-2 text-[12px] text-[#8A7580]">
+                        No matching cities found
+                      </p>
+                    )}
                   </div>
-                </motion.article>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Subcategory Filter Pills */}
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            {SUBCATEGORIES.map((sub) => {
+              const active = selectedSubcategory === sub;
+              return (
+                <button
+                  key={sub}
+                  type="button"
+                  onClick={() => handleSubcategoryChange(sub)}
+                  className={`rounded-full px-3.5 py-1.5 text-[12.5px] font-semibold transition ${
+                    active
+                      ? "bg-gradient-to-r from-[#D4145A] to-[#FF7628] text-white shadow-[0_4px_12px_rgba(212,20,90,0.22)]"
+                      : "border border-[#EEDCE3] bg-white text-[#5B4752] hover:border-[#D4145A]/45 hover:bg-[#FFF5F8] hover:text-[#B41049]"
+                  }`}
+                >
+                  {sub}
+                </button>
               );
             })}
           </div>
-        </section>
 
-        {/* ============================================================ */}
-        {/* 2. WHAT AN EVENT PLANNER DOES (3 CORE VALUE PILLARS)         */}
-        {/* ============================================================ */}
-        <section className="border-t border-[#F7E7ED] bg-white px-4 py-14 sm:px-6 sm:py-18 lg:px-8">
-          <div className="mx-auto max-w-[1240px]">
-            <div className="mx-auto mb-12 max-w-3xl text-center">
-              <span className="text-[13px] font-bold tracking-[2px] uppercase text-[#D4145A]">
-                SIMPLIFIED CELEBRATIONS
-              </span>
-              <h2 className="mt-1 font-poppins text-[28px] font-bold tracking-tight text-[#21151d] sm:text-[34px]">
-                Everything for Your Event, Under One Roof
-              </h2>
-              <p className="mt-2.5 text-[16px] leading-relaxed text-[#78646E]">
-                An event planner is a company that takes care of your whole
-                event for you. Instead of booking each vendor yourself, you
-                choose one planner and one package, and they manage the rest.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-              <div className="group relative rounded-2xl border border-[#F1DDE5] bg-[#FFFDFC] p-7 shadow-[0_2px_12px_rgba(71,34,52,0.02)] transition-all duration-300 hover:-translate-y-1 hover:border-[#E9A0BA] hover:shadow-[0_12px_26px_rgba(71,34,52,0.07)]">
-                <span className="pointer-events-none absolute left-0 top-0 h-[3px] w-0 rounded-t-2xl bg-gradient-to-r from-[#D4145A] to-[#FF7628] transition-[width] duration-500 group-hover:w-full" />
-                <div className="mb-4.5 flex h-13 w-13 items-center justify-center rounded-2xl bg-[#FFF0F5] text-[#D4145A] shadow-[0_3px_10px_rgba(212,20,90,0.12)]">
-                  <UserCheck size={24} strokeWidth={2.2} />
-                </div>
-                <h3 className="font-poppins text-[19px] font-bold text-[#21151d]">
-                  One point of contact
-                </h3>
-                <p className="mt-2 text-[16px] leading-relaxed text-[#6E5964]">
-                  One team to talk to, from the first idea to the last guest
-                  leaving.
-                </p>
+          {/* Cards Grid */}
+          {paginatedPlanners.length > 0 ? (
+            <>
+              <div className="mt-5 grid gap-5 lg:grid-cols-2">
+                {paginatedPlanners.map((planner, index) => (
+                  <PlannerCard key={planner.id} planner={planner} index={index} />
+                ))}
               </div>
 
-              <div className="group relative rounded-2xl border border-[#F1DDE5] bg-[#FFFDFC] p-7 shadow-[0_2px_12px_rgba(71,34,52,0.02)] transition-all duration-300 hover:-translate-y-1 hover:border-[#E9A0BA] hover:shadow-[0_12px_26px_rgba(71,34,52,0.07)]">
-                <span className="pointer-events-none absolute left-0 top-0 h-[3px] w-0 rounded-t-2xl bg-gradient-to-r from-[#D4145A] to-[#FF7628] transition-[width] duration-500 group-hover:w-full" />
-                <div className="mb-4.5 flex h-13 w-13 items-center justify-center rounded-2xl bg-[#FFF2E8] text-[#FF7628] shadow-[0_3px_10px_rgba(255,118,40,0.14)]">
-                  <FileCheck size={24} strokeWidth={2.2} />
-                </div>
-                <h3 className="font-poppins text-[19px] font-bold text-[#21151d]">
-                  One package, one quote
-                </h3>
-                <p className="mt-2 text-[16px] leading-relaxed text-[#6E5964]">
-                  Share your requirements once and get a single quote for the
-                  whole event.
-                </p>
-              </div>
+              {/* Pagination Bar (12 per page) */}
+              <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-[#F3E4EA] pt-5">
+                <span className="text-[13px] font-medium text-[#7A636E]">
+                  Showing {startIndex + 1}–{startIndex + paginatedPlanners.length} of{" "}
+                  {filteredPlanners.length} planners
+                </span>
 
-              <div className="group relative rounded-2xl border border-[#F1DDE5] bg-[#FFFDFC] p-7 shadow-[0_2px_12px_rgba(71,34,52,0.02)] transition-all duration-300 hover:-translate-y-1 hover:border-[#E9A0BA] hover:shadow-[0_12px_26px_rgba(71,34,52,0.07)]">
-                <span className="pointer-events-none absolute left-0 top-0 h-[3px] w-0 rounded-t-2xl bg-gradient-to-r from-[#D4145A] to-[#FF7628] transition-[width] duration-500 group-hover:w-full" />
-                <div className="mb-4.5 flex h-13 w-13 items-center justify-center rounded-2xl bg-[#FFF0F5] text-[#D4145A] shadow-[0_3px_10px_rgba(212,20,90,0.12)]">
-                  <CalendarDays size={24} strokeWidth={2.2} />
-                </div>
-                <h3 className="font-poppins text-[19px] font-bold text-[#21151d]">
-                  One plan
-                </h3>
-                <p className="mt-2 text-[16px] leading-relaxed text-[#6E5964]">
-                  Decor, food, photography, makeup and entertainment fit
-                  together on one timeline.
-                </p>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* ============================================================ */}
-        {/* 3. COMPARISON MATRIX (PLANNER VS DIY SEPARATE VENDORS)       */}
-        {/* ============================================================ */}
-        <section className="bg-[#FAF5F7] px-4 py-14 sm:px-6 sm:py-18 lg:px-8">
-          <div className="mx-auto max-w-[1140px]">
-            <div className="mx-auto mb-10 max-w-3xl text-center">
-              <span className="text-[13px] font-bold tracking-[2px] uppercase text-[#D4145A]">
-                DECISION GUIDE
-              </span>
-              <h2 className="mt-1 font-poppins text-[28px] font-bold tracking-tight text-[#21151d] sm:text-[34px]">
-                One Planner or Separate Vendors?
-              </h2>
-              <p className="mt-2 text-[16px] leading-relaxed text-[#78646E]">
-                Compare the two approaches to see which model best matches your
-                celebration style.
-              </p>
-            </div>
-
-            <div className="overflow-hidden rounded-2xl border border-[#F1DDE5] bg-white shadow-[0_4px_20px_rgba(71,34,52,0.04)]">
-              <div className="grid grid-cols-1 divide-y divide-[#F1DDE5] lg:grid-cols-3 lg:divide-x lg:divide-y-0">
-                <div className="hidden bg-[#FAF5F7] p-5.5 font-semibold text-[#493640] lg:block">
-                  <h3 className="font-poppins text-[19px] text-[#21151d]">
-                    Key Considerations
-                  </h3>
-                  <p className="mt-1 text-[13px] text-[#8A7580]">
-                    Comparing coordination, quotes &amp; effort
-                  </p>
-                </div>
-
-                <div className="relative bg-gradient-to-b from-[#FFF5F8] to-white p-5.5">
-                  <div className="mb-2 inline-block rounded-full bg-[#D4145A] px-2.5 py-0.5 text-[13px] font-bold uppercase tracking-wider text-white">
-                    RECOMMENDED
-                  </div>
-                  <h3 className="font-poppins text-[20px] font-bold text-[#D4145A]">
-                    With an event planner
-                  </h3>
-                  <p className="text-[13px] text-[#78646E]">
-                    A single unified package &amp; master coordination
-                  </p>
-                </div>
-
-                <div className="bg-[#FAF5F7] p-5.5">
-                  <div className="mb-2 inline-block rounded-full bg-[#78646E] px-2.5 py-0.5 text-[13px] font-bold uppercase tracking-wider text-white">
-                    DIY APPROACH
-                  </div>
-                  <h3 className="font-poppins text-[20px] font-bold text-[#30232B]">
-                    Booking vendors one by one
-                  </h3>
-                  <p className="text-[13px] text-[#78646E]">
-                    Hands-on control over every single vendor
-                  </p>
-                </div>
-              </div>
-
-              {[
-                {
-                  label: "Who coordinates",
-                  planner: "The planner",
-                  individual: "You",
-                },
-                {
-                  label: "Who you talk to",
-                  planner: "One point of contact",
-                  individual: "Each vendor separately",
-                },
-                {
-                  label: "Quote",
-                  planner: "One package quote",
-                  individual: "A separate quote from each vendor",
-                },
-                {
-                  label: "Your time",
-                  planner: "Less, because the planner manages the vendors",
-                  individual: "More, because you manage them",
-                },
-                {
-                  label: "Choice and control",
-                  planner:
-                    "You choose a package and adjust it with the planner",
-                  individual: "You choose every vendor yourself",
-                },
-                {
-                  label: "Best for",
-                  planner:
-                    "Larger or multi-function events, or when you are short on time",
-                  individual:
-                    "Smaller events, or when you want full control of each choice",
-                },
-              ].map((row, idx) => (
-                <div
-                  key={idx}
-                  className="grid grid-cols-1 border-t border-[#F1DDE5] transition-colors hover:bg-[#FFFDFE] lg:grid-cols-3"
-                >
-                  <div className="bg-[#FAF5F7]/60 px-5.5 py-3.5 font-semibold text-[#493640] max-lg:pt-4">
-                    <span className="text-[13px] uppercase tracking-wide text-[#78646E] lg:hidden">
-                      Parameter:{" "}
-                    </span>
-                    <span className="text-[16px] font-semibold text-[#21151d]">
-                      {row.label}
-                    </span>
-                  </div>
-
-                  <div className="bg-[#FFF5F8]/30 px-5.5 py-3.5 text-[16px] font-medium text-[#21151d]">
-                    <span className="text-[13px] font-semibold text-[#D4145A] lg:hidden">
-                      With Planner:{" "}
-                    </span>
-                    {row.planner}
-                  </div>
-
-                  <div className="px-5.5 py-3.5 text-[16px] text-[#6E5964]">
-                    <span className="text-[13px] font-semibold text-[#78646E] lg:hidden">
-                      One by One:{" "}
-                    </span>
-                    {row.individual}
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            <div className="mt-7 flex flex-col items-center justify-between gap-4 rounded-2xl border border-[#F8D7E2] bg-gradient-to-r from-[#FFF5F8] via-white to-[#FFF5F8] p-5 text-center sm:flex-row sm:text-left">
-              <div>
-                <p className="font-semibold text-[#30232B] text-[16px]">
-                  Both ways work. On HarEvent you can find a planner here, or
-                  browse vendors by category.
-                </p>
-                <p className="mt-0.5 text-[13px] text-[#78646E]">
-                  Explore photographers, caterers, decorators, and venues across
-                  India.
-                </p>
-              </div>
-              <Link
-                to="/vendor-categories"
-                className="inline-flex shrink-0 items-center gap-2 rounded-full border border-[#F1DDE5] bg-white px-5 py-2 text-[16px] font-semibold text-[#D4145A] shadow-xs transition hover:border-[#D4145A]"
-              >
-                <span>Browse Vendor Categories</span>
-                <ArrowRight size={14} />
-              </Link>
-            </div>
-          </div>
-        </section>
-
-        {/* ============================================================ */}
-        {/* 4. TYPES OF PACKAGES (4 SERVICE TIERS)                       */}
-        {/* ============================================================ */}
-        <section className="bg-[#FAF5F7] px-4 py-14 sm:px-6 sm:py-18 lg:px-8">
-          <div className="mx-auto max-w-[1240px]">
-            <div className="mx-auto mb-12 max-w-3xl text-center">
-              <span className="text-[13px] font-bold tracking-[2px] uppercase text-[#D4145A]">
-                SERVICE TIERS
-              </span>
-              <h2 className="mt-1 font-poppins text-[28px] font-bold tracking-tight text-[#21151d] sm:text-[34px]">
-                Choose the Package That Fits
-              </h2>
-              <p className="mt-2 text-[16px] leading-relaxed text-[#78646E]">
-                Planners usually offer different levels of service. Ask what
-                each one includes. Names and options vary by planner.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-              {packageTypes.map((pkg, idx) => (
-                <div
-                  key={idx}
-                  className="flex flex-col justify-between rounded-2xl border border-[#F1DDE5] bg-white p-6 shadow-[0_2px_12px_rgba(71,34,52,0.02)] transition duration-300 hover:-translate-y-1 hover:border-[#E9A0BA] hover:shadow-[0_10px_24px_rgba(71,34,52,0.07)]"
-                >
-                  <div>
-                    <span className="inline-block rounded-full bg-[#FFF0F5] px-2.5 py-0.5 text-[13px] font-semibold text-[#D4145A]">
-                      {pkg.badge}
-                    </span>
-                    <h3 className="mt-2.5 font-poppins text-[18px] font-bold text-[#21151d]">
-                      {pkg.title}
-                    </h3>
-                    <p className="mt-0.5 text-[13px] font-semibold text-[#FF7628]">
-                      {pkg.tagline}
-                    </p>
-                    <p className="mt-2 text-[16px] leading-relaxed text-[#6E5964]">
-                      {pkg.description}
-                    </p>
-                    <ul className="mt-3.5 space-y-1.5 border-t border-[#F7E7ED] pt-3.5">
-                      {pkg.details.map((point, pIdx) => (
-                        <li
-                          key={pIdx}
-                          className="flex items-start gap-1.5 text-[13px] text-[#51434B]"
-                        >
-                          <Check
-                            size={13}
-                            className="mt-0.5 shrink-0 text-[#D4145A]"
-                          />
-                          <span>{point}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-
-                  <Link
-                    to={`/enquiry?category=Event+Planner&package=${encodeURIComponent(
-                      pkg.title,
-                    )}`}
-                    state={{ returnTo: "/event-planners" }}
-                    className="mt-5 flex w-full items-center justify-center gap-1 rounded-full border border-[#EED5DF] bg-[#FFF8FA] py-1.5 text-[13px] font-semibold text-[#D4145A] transition hover:bg-[#D4145A] hover:text-white"
-                  >
-                    <span>Ask in Enquiry</span>
-                    <ArrowRight size={12} />
-                  </Link>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* ============================================================ */}
-        {/* 5. HOW IT WORKS                                              */}
-        {/* ============================================================ */}
-        <section className="bg-white px-4 py-14 sm:px-6 sm:py-18 lg:px-8">
-          <div className="mx-auto max-w-[1140px]">
-            <div className="mx-auto mb-12 max-w-3xl text-center">
-              <span className="text-[13px] font-bold tracking-[2px] uppercase text-[#D4145A]">
-                FOUR SIMPLE STEPS
-              </span>
-              <h2 className="mt-1 font-poppins text-[28px] font-bold tracking-tight text-[#21151d] sm:text-[34px]">
-                How It Works
-              </h2>
-              <p className="mt-2 text-[16px] leading-relaxed text-[#78646E]">
-                From your initial idea to celebration day in four seamless
-                steps.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-              {[
-                {
-                  step: "01",
-                  title: "Choose your event and city",
-                  desc: "Select the occasion you are celebrating and the city where it will take place.",
-                },
-                {
-                  step: "02",
-                  title: "Compare planners",
-                  desc: "Browse profiles, compare services included in their packages, and review past portfolios.",
-                },
-                {
-                  step: "03",
-                  title: "Send one enquiry",
-                  desc: "Share your date, expected guest count and specific requirements with a single form.",
-                },
-                {
-                  step: "04",
-                  title: "Get quotes & chat",
-                  desc: "Receive customized quotes, chat directly with planners, and choose the one that fits.",
-                },
-              ].map((item, idx) => (
-                <div
-                  key={idx}
-                  className="relative rounded-2xl border border-[#F1DDE5] bg-[#FFFDFC] p-5 shadow-[0_2px_8px_rgba(71,34,52,0.02)]"
-                >
-                  <span className="font-poppins text-[32px] font-bold text-[#F1DDE5]">
-                    {item.step}
-                  </span>
-                  <h3 className="mt-1.5 font-poppins text-[16px] font-bold text-[#21151d]">
-                    {item.title}
-                  </h3>
-                  <p className="mt-1.5 text-[16px] leading-relaxed text-[#6E5964]">
-                    {item.desc}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* ============================================================ */}
-        {/* 6. CONVERSION BANNER (NOT SURE WHERE TO START?)              */}
-        {/* ============================================================ */}
-        <section className="bg-white px-4 pb-14 sm:px-6 sm:pb-18 lg:px-8">
-          <div className="mx-auto max-w-[1200px]">
-            <div className="relative isolate overflow-hidden rounded-[24px] bg-gradient-to-r from-[#D4145A] to-[#FF7628] px-6 py-10 text-center shadow-lg sm:px-10 sm:py-14">
-              <div
-                aria-hidden="true"
-                className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_top,rgba(255,255,255,0.25),transparent_70%)]"
-              />
-
-              <h2 className="font-poppins text-[26px] font-bold text-white sm:text-[34px]">
-                Not Sure Where to Start?
-              </h2>
-              <p className="mx-auto mt-2.5 max-w-2xl text-[16px] leading-relaxed text-white/85">
-                Tell us about your event, guest count and budget range, and send
-                one enquiry to the planners you like.
-              </p>
-
-              <div className="mt-7 flex flex-wrap items-center justify-center gap-3.5">
-                <Link
-                  to="/enquiry?category=Event+Planner"
-                  state={{ returnTo: "/event-planners" }}
-                  className="inline-flex items-center gap-2 rounded-full bg-white px-7 py-3 text-[16px] font-semibold text-[#D4145A] shadow-md transition hover:bg-white/90"
-                >
-                  <Send size={14} />
-                  <span>Send an Inquiry</span>
-                </Link>
-
-                <button
-                  type="button"
-                  onClick={scrollToDirectory}
-                  className="inline-flex items-center gap-2 rounded-full border border-white/30 bg-white/10 px-5.5 py-3 text-[16px] font-semibold text-white backdrop-blur-sm transition hover:bg-white/20"
-                >
-                  <span>Or explore all planners on your own</span>
-                  <ArrowRight size={14} />
-                </button>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* ============================================================ */}
-        {/* 7. TOP FAQS ACCORDION                                        */}
-        {/* ============================================================ */}
-        <section className="border-t border-[#F7E7ED] bg-[#FAF5F7] px-4 py-14 sm:px-6 sm:py-18 lg:px-8">
-          <div className="mx-auto max-w-[840px]">
-            <div className="mb-10 text-center">
-              <span className="text-[13px] font-bold tracking-[2px] uppercase text-[#D4145A]">
-                COMMON QUESTIONS
-              </span>
-              <h2 className="mt-1 font-poppins text-[28px] font-bold tracking-tight text-[#21151d] sm:text-[34px]">
-                Frequently Asked Questions
-              </h2>
-              <p className="mt-1.5 text-[16px] text-[#78646E]">
-                Everything you need to know about booking an event planner on
-                HarEvent.
-              </p>
-            </div>
-
-            <div className="space-y-2.5">
-              {faqsList.map((faq, index) => {
-                const isOpen = openFaqIndex === index;
-                return (
-                  <div
-                    key={index}
-                    className="overflow-hidden rounded-2xl border border-[#F1DDE5] bg-white transition-[border-color,box-shadow] hover:border-[#E9A0BA]"
+                {totalPages > 1 && (
+                  <nav
+                    aria-label="Event planners pagination"
+                    className="flex items-center gap-1.5"
                   >
                     <button
                       type="button"
-                      onClick={() => toggleFaq(index)}
-                      className="flex w-full items-center justify-between gap-4 px-5.5 py-4 text-left text-[16px] font-semibold text-[#21151d]"
-                      aria-expanded={isOpen}
+                      onClick={() => handlePageChange(safePage - 1)}
+                      disabled={safePage === 1}
+                      aria-label="Previous page"
+                      className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#EADCE2] bg-white text-[#5B4752] transition hover:border-[#D4145A]/45 hover:text-[#D4145A] disabled:cursor-not-allowed disabled:opacity-40"
                     >
-                      <span>{faq.q}</span>
-                      <ChevronDown
-                        size={17}
-                        className={`shrink-0 text-[#D4145A] transition-transform duration-200 ${
-                          isOpen ? "rotate-180" : ""
-                        }`}
-                      />
+                      <ChevronLeft size={16} />
                     </button>
-                    {isOpen && (
-                      <div className="border-t border-[#F8EAF0] px-5.5 pb-4 pt-2.5 text-[16px] leading-relaxed text-[#6E5964]">
-                        {faq.a}
-                      </div>
+
+                    {Array.from({ length: totalPages }, (_, i) => i + 1).map(
+                      (page) => (
+                        <button
+                          key={page}
+                          type="button"
+                          onClick={() => handlePageChange(page)}
+                          aria-current={page === safePage ? "page" : undefined}
+                          className={`inline-flex h-9 w-9 items-center justify-center rounded-lg text-[13px] font-semibold transition ${
+                            page === safePage
+                              ? "bg-gradient-to-r from-[#D4145A] to-[#FF7628] text-white shadow-[0_6px_14px_rgba(212,20,90,0.28)]"
+                              : "border border-[#EADCE2] bg-white text-[#3A2B33] hover:border-[#D4145A]/45 hover:text-[#D4145A]"
+                          }`}
+                        >
+                          {page}
+                        </button>
+                      ),
                     )}
-                  </div>
-                );
-              })}
+
+                    <button
+                      type="button"
+                      onClick={() => handlePageChange(safePage + 1)}
+                      disabled={safePage === totalPages}
+                      aria-label="Next page"
+                      className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#EADCE2] bg-white text-[#5B4752] transition hover:border-[#D4145A]/45 hover:text-[#D4145A] disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      <ChevronRight size={16} />
+                    </button>
+                  </nav>
+                )}
+              </div>
+            </>
+          ) : (
+            <div className="mt-8 rounded-2xl border border-[#F1DDE5] bg-white p-8 text-center">
+              <p className="font-poppins text-[19px] font-bold text-[#2E2230]">
+                No matching event planners found
+              </p>
+              <p className="mt-1 text-[13px] text-[#7A6872]">
+                Try another keyword or clear your subcategory filter.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery("");
+                  setCityQuery("");
+                  setSelectedCity(null);
+                  setCitySuggestions([]);
+                  setCityDropdownOpen(false);
+                  setSelectedSubcategory("All");
+                  setCurrentPage(1);
+                }}
+                className="mt-4 inline-flex h-9 items-center justify-center rounded-full bg-gradient-to-r from-[#D4145A] to-[#FF7628] px-5 text-[12.5px] font-semibold text-white transition hover:brightness-105"
+              >
+                Reset Filters
+              </button>
             </div>
-          </div>
+          )}
         </section>
       </main>
 

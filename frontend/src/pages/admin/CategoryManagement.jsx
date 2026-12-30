@@ -47,7 +47,6 @@ function emptySub() {
 }
 
 export default function CategoryManagement({
-  activeSub,
   eventCategories,
   setEventCategories,
   vendorCategories,

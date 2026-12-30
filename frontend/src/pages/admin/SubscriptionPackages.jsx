@@ -53,7 +53,9 @@ export default function SubscriptionPackages({ vendors, categories }) {
       const name = draft.name.trim();
       const features = draft.featuresText.split("\n").map((f) => f.trim()).filter(Boolean);
       if (!name || !features.length || catalog.some((p) => p.id !== draft.id && p.name.toLowerCase() === name.toLowerCase())) { setNotice("Use a unique plan name and add at least one feature."); return; }
-      const { kind, featuresText, ...rest } = draft;
+      const rest = { ...draft };
+      delete rest.kind;
+      delete rest.featuresText;
       const plan = { ...rest, name, features, price: Number(rest.price) };
       const next = catalog.some((p) => p.id === plan.id) ? catalog.map((p) => p.id === plan.id ? plan : p) : [...catalog, plan];
       setCatalog(next); writeDemoSetting("plan_catalog", next); setNotice("Plan saved.");

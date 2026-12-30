@@ -5,7 +5,6 @@ import {
   Phone,
   Mail,
   MapPin,
-  Calendar,
   Building2,
   ShieldCheck,
   Heart,
@@ -25,7 +24,6 @@ export default function MyProfile() {
   const [user, setUser] = useState(null);
   const [isEditing, setIsEditing] = useState(false);
   const [saveNotice, setSaveNotice] = useState("");
-  const [activeTab, setActiveTab] = useState("profile");
 
   const [formData, setFormData] = useState({
     fullName: "",

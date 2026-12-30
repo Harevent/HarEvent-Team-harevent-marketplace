@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 
 import {
   ArrowRight,
   BadgeCheck,
-  Bookmark,
   BookOpen,
   Building2,
   CalendarDays,
@@ -18,13 +17,9 @@ import {
   FileText,
   Images,
   MapPin,
-  MessageCircle,
   Phone,
-  Share2,
   Send,
   ShieldCheck,
-  Sparkles,
-  Star,
   Video,
   X,
   Eye,
@@ -33,7 +28,6 @@ import {
 
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
-import SearchableSelect from "../components/SearchableSelect";
 import CitySearchSelect from "../components/CitySearchSelect";
 import VendorBadges from "../components/VendorBadges";
 import { getVendorById } from "../data/vendors";
@@ -61,7 +55,6 @@ function toVendorProfile(listing) {
     fullName: listing.fullName || listing.businessName,
     startingPrice:
       listing.startingPrice || listing.priceValue || listing.priceFrom || "",
-    rating: listing.rating ?? "New",
     reviewCount: listing.reviewCount ?? 0,
     primaryMarket:
       listing.primaryMarket || listing.cities?.join(", ") || listing.location,
@@ -83,7 +76,7 @@ const tabs = [
 
 const verificationItems = ["Business", "Contact", "Photos", "Pricing"];
 
-function QuoteForm({ vendor, onSubmit, onSuccess, initialDate }) {
+function QuoteForm({ vendor, onSubmit, initialDate }) {
   const [customerDetails, setCustomerDetails] = useState({
     fullName: "",
     email: "",
@@ -614,6 +607,8 @@ function AvailabilityCalendar({
 
 export default function VendorProfile() {
   const { vendorId } = useParams();
+  const location = useLocation();
+  const stateVendor = location.state?.vendor || null;
   const navigate = useNavigate();
   const [backendVendor, setBackendVendor] = useState(null);
   const [vendorLoading, setVendorLoading] = useState(true);
@@ -669,7 +664,9 @@ export default function VendorProfile() {
         const vendors = response.data?.vendors || response.data || [];
 
         const localVendor =
-          getVendorById(vendorId) || getVendorListingBySlug(vendorId);
+          getVendorById(vendorId) ||
+          getVendorListingBySlug(vendorId) ||
+          stateVendor;
 
         const matchedVendor = vendors.find(
           (item) =>
@@ -706,7 +703,11 @@ export default function VendorProfile() {
     // Frontend-only demo listings have no backend record to sync with.
     const isLocalOnlyListing =
       !resolvedId &&
-      Boolean(getVendorById(vendorId) || getVendorListingBySlug(vendorId));
+      Boolean(
+        getVendorById(vendorId) ||
+          getVendorListingBySlug(vendorId) ||
+          stateVendor,
+      );
 
     if (isLocalOnlyListing) return;
 
@@ -775,9 +776,8 @@ export default function VendorProfile() {
 
   const listing = getVendorListingBySlug(vendorId);
   const profileVendor = getVendorById(vendorId);
-  const [selectedBrochure, setSelectedBrochure] = useState(null);
   const vendor = useMemo(() => {
-    const baseVendor = profileVendor || listing || {};
+    const baseVendor = profileVendor || listing || stateVendor || {};
 
     if (!backendVendor) {
       return toVendorProfile(baseVendor);
@@ -1038,28 +1038,6 @@ export default function VendorProfile() {
     return [];
   }, [mediaFilter, allMedia]);
 
-  const similarVendors = useMemo(() => {
-    if (!vendor) return [];
-
-    return vendorListings
-      .filter(
-        (item) =>
-          item.id !== vendor.id &&
-          (getVendorById(item.id)?.filterCategory ||
-            item.filterCategory ||
-            item.serviceType ||
-            item.category) === vendor.filterCategory,
-      )
-      .slice(0, 3)
-      .map((item) => {
-        const profile = getVendorById(item.id);
-
-        return toVendorProfile(
-          profile ? { ...item, ...profile, slug: item.slug } : item,
-        );
-      });
-  }, [vendor]);
-
   const recommendedVendors = useMemo(() => {
     if (!vendor) return [];
 
@@ -1283,158 +1261,180 @@ export default function VendorProfile() {
 
       <main className="he-profile-container">
         {/* =========================================
-            HERO PROFILE SECTION
+            HERO PROFILE SECTION (MEESHO / FLIPKART STYLE)
         ========================================= */}
-        <section className="he-profile-hero">
-          {/* LEFT - IMAGE GALLERY */}
-          <div className="he-gallery-area">
-            <div className="he-main-gallery">
-              {gallery[activeImage]?.type === "video" ? (
-                <video
-                  src={gallery[activeImage].url}
-                  controls
-                  playsInline
-                  className="he-main-gallery-video"
-                />
-              ) : (
-                <img
-                  src={gallery[activeImage]?.url || "/preview.png"}
-                  alt={vendor.imageAlt}
-                  onError={(e) => {
-                    e.currentTarget.src = "/preview.png";
-                  }}
-                />
-              )}
-              <VendorBadges vendor={vendor} size="lg" className="left-4" />
-              <div className="he-verified-badge">
-                <BadgeCheck size={17} />
-                HarEvent Verified
+        <section className="he-hero">
+          {/* LEFT: Vertical Thumbs + Main Image + Action Buttons */}
+          <div className="he-ecom-gallery-col">
+            <div className="he-ecom-gallery-row">
+              <div className="he-hero-thumbs">
+                {gallery.slice(0, 4).map((media, index) => (
+                  <button
+                    key={`${media.type}-${media.url}`}
+                    type="button"
+                    className={`he-hero-thumb ${
+                      activeImage === index ? "active" : ""
+                    }`}
+                    onClick={() => setActiveImage(index)}
+                  >
+                    {media.type === "video" ? (
+                      <video
+                        src={media.url}
+                        preload="metadata"
+                        muted
+                        playsInline
+                      />
+                    ) : (
+                      <img
+                        src={media.url}
+                        alt={`${vendor.fullName} ${index + 1}`}
+                        onError={(e) => {
+                          e.currentTarget.src = "/preview.png";
+                        }}
+                      />
+                    )}
+                  </button>
+                ))}
+
+                <button
+                  type="button"
+                  className="he-hero-thumb he-hero-thumb-all"
+                  onClick={() => openTab("Gallery")}
+                  aria-label="View all photos"
+                >
+                  <Camera size={17} />
+                  <span>View all</span>
+                </button>
               </div>
 
-              {gallery.length > 1 && (
-                <>
-                  <button
-                    className="he-gallery-arrow he-gallery-left"
-                    onClick={() =>
-                      setActiveImage(
-                        (activeImage - 1 + gallery.length) % gallery.length,
-                      )
-                    }
-                    aria-label="Previous image"
-                  >
-                    <ChevronLeft />
-                  </button>
+              <div className="he-hero-stage">
+                {gallery[activeImage]?.type === "video" ? (
+                  <video
+                    src={gallery[activeImage].url}
+                    controls
+                    playsInline
+                    className="he-hero-media"
+                  />
+                ) : (
+                  <img
+                    src={gallery[activeImage]?.url || "/preview.png"}
+                    alt={vendor.imageAlt}
+                    className="he-hero-media"
+                    onError={(e) => {
+                      e.currentTarget.src = "/preview.png";
+                    }}
+                  />
+                )}
 
-                  <button
-                    className="he-gallery-arrow he-gallery-right"
-                    onClick={() =>
-                      setActiveImage((activeImage + 1) % gallery.length)
-                    }
-                    aria-label="Next image"
-                  >
-                    <ChevronRight />
-                  </button>
-                </>
-              )}
+                <VendorBadges vendor={vendor} size="lg" className="left-4" />
+
+                {gallery.length > 0 && (
+                  <span className="he-ecom-counter">
+                    {activeImage + 1} / {gallery.length}
+                  </span>
+                )}
+
+                {gallery.length > 1 && (
+                  <>
+                    <button
+                      className="he-gallery-arrow he-gallery-left"
+                      onClick={() =>
+                        setActiveImage(
+                          (activeImage - 1 + gallery.length) % gallery.length,
+                        )
+                      }
+                      aria-label="Previous image"
+                    >
+                      <ChevronLeft />
+                    </button>
+
+                    <button
+                      className="he-gallery-arrow he-gallery-right"
+                      onClick={() =>
+                        setActiveImage((activeImage + 1) % gallery.length)
+                      }
+                      aria-label="Next image"
+                    >
+                      <ChevronRight />
+                    </button>
+                  </>
+                )}
+              </div>
             </div>
 
-            <div className="he-thumbnail-row">
-              {gallery.slice(0, 4).map((media, index) => (
-                <button
-                  key={`${media.type}-${media.url}`}
-                  className={`he-thumbnail ${
-                    activeImage === index ? "active" : ""
-                  }`}
-                  onClick={() => setActiveImage(index)}
-                >
-                  {media.type === "video" ? (
-                    <video
-                      src={media.url}
-                      preload="metadata"
-                      muted
-                      playsInline
-                    />
-                  ) : (
-                    <img
-                      src={media.url}
-                      alt={`${vendor.fullName} ${index + 1}`}
-                      onError={(e) => {
-                        e.currentTarget.src = "/preview.png";
-                      }}
-                    />
-                  )}
-                </button>
-              ))}
+            <div className="he-hero-actions">
+              <button
+                type="button"
+                className="he-primary-action"
+                onClick={() => {
+                  setCalendarOpen(true);
+                  setSelectedDate("");
+                }}
+              >
+                <CalendarDays size={17} />
+                Check availability
+              </button>
 
               <button
-                className="he-view-all-photos"
-                onClick={() => openTab("Gallery")}
+                type="button"
+                className="he-secondary-action"
+                onClick={() => {
+                  scrollToQuote();
+                  showNotice(
+                    "Fill the enquiry form to send this vendor a hiring enquiry.",
+                  );
+                }}
               >
-                <Camera size={18} />
-                <span>View All</span>
+                <Send size={15} />
+                Send Enquiry
               </button>
             </div>
           </div>
 
-          {/* RIGHT - VENDOR SUMMARY */}
-          <div className="he-summary-column">
-            <div className="he-vendor-summary">
-              <div className="he-summary-title">
-                <h1 title={vendor.fullName}>{vendor.fullName}</h1>
-                <div className="he-summary-address">
-                  <div className="he-summary-meta">
-                    <div className="he-summary-meta-tags">
-                      <span className="he-summary-location">
-                        <MapPin size={14} />
-                        {vendor.location}
-                      </span>
+          {/* RIGHT: Clean E-Commerce Details Card */}
+          <div className="he-ecom-info-col">
+            <div className="he-ecom-header">
+              <span className="he-hero-verified">
+                <BadgeCheck size={14} />
+                Verified by HarEvent
+              </span>
 
-                      {vendor.experienceYears ? (
-                        <span className="he-summary-experience">
-                          <Clock3 size={14} />
-                          {`${vendor.experienceYears} Years Experience`}
-                        </span>
-                      ) : null}
-                    </div>
+              <h1 title={vendor.fullName}>{vendor.fullName}</h1>
 
-                    {vendor.rating !== "New" && vendor.reviewCount > 0 && (
-                      <span className="he-summary-rating">
-                        <Star size={14} fill="currentColor" />
-                        {vendor.rating}
-                        <span>({vendor.reviewCount} reviews)</span>
-                      </span>
-                    )}
-                  </div>
+              <div className="he-hero-meta">
+                <span className="he-hero-location">
+                  <MapPin size={14} />
+                  {vendor.location}
+                </span>
 
-                  {vendor.fullAddress && (
-                    <span className="he-summary-full-address">
-                      {vendor.fullAddress}
-                    </span>
-                  )}
-                </div>
+                {vendor.experienceYears ? (
+                  <span className="he-hero-exp">
+                    <Clock3 size={14} />
+                    {`${vendor.experienceYears} yrs experience`}
+                  </span>
+                ) : null}
               </div>
+            </div>
 
-              <div className="he-summary-price">
-                <div className="he-summary-price-copy">
-                  <span className="he-summary-price-label">Starting price</span>
-
-                  <div className="he-summary-price-value">
-                    <strong>
-                      <PriceValue
-                        price={vendor.startingPrice ?? vendor.priceFrom}
-                      />
-                    </strong>
-                  </div>
-
-                  <small>Serving {vendor.primaryMarket}</small>
-                </div>
+            <div className="he-hero-price-box">
+              <span className="he-hero-label">Starting price</span>
+              <div className="he-hero-price">
+                <strong>
+                  <PriceValue price={vendor.startingPrice ?? vendor.priceFrom} />
+                </strong>
+                <span className="he-ecom-serving">Serving {vendor.primaryMarket}</span>
               </div>
+            </div>
 
-              <div className="he-summary-services">
-                <span className="he-summary-label">Specialises in</span>
-
-                <div className="he-summary-chips">
-                  {vendor.services.slice(0, 3).map((service, index) => {
+            <div className="he-ecom-section">
+              <span className="he-hero-label">Subcategory &amp; Services</span>
+              <div className="he-hero-chips">
+                {(vendor.subcategories?.length
+                  ? vendor.subcategories
+                  : vendor.services
+                )
+                  .slice(0, 5)
+                  .map((service, index) => {
                     const serviceName =
                       typeof service === "string"
                         ? service
@@ -1444,37 +1444,27 @@ export default function VendorProfile() {
                       <span key={`${serviceName}-${index}`}>{serviceName}</span>
                     );
                   })}
-                </div>
               </div>
+            </div>
 
-              <div className="he-summary-actions">
-                <button
-                  type="button"
-                  className="he-primary-action"
-                  onClick={() => {
-                    setCalendarOpen(true);
-                    setSelectedDate("");
-                  }}
-                >
-                  <CalendarDays size={17} />
-                  Check availability
-                </button>
-
-                <button
-                  type="button"
-                  className="he-secondary-action"
-                  onClick={() => {
-                    scrollToQuote();
-                    showNotice(
-                      "Fill the enquiry form to send this vendor a hiring enquiry.",
-                    );
-                  }}
-                >
-                  Send Enquiry
-                </button>
+            <div className="he-ecom-trust-row">
+              <div className="he-ecom-trust-item">
+                <ShieldCheck size={16} />
+                <span>Verified Profile</span>
               </div>
+              <div className="he-ecom-trust-item">
+                <Phone size={16} />
+                <span>Direct Contact</span>
+              </div>
+              <div className="he-ecom-trust-item">
+                <CheckCircle2 size={16} />
+                <span>Zero Middleman</span>
+              </div>
+            </div>
 
-              <div className="he-summary-quick">
+            <div className="he-ecom-section he-ecom-connect">
+              <span className="he-hero-label">Quick Contact</span>
+              <div className="he-hero-quick">
                 <button
                   type="button"
                   className="he-quick-icon he-quick-call"
@@ -1712,82 +1702,6 @@ export default function VendorProfile() {
                       ))}
                     </div>
                   </article>
-                </div>
-                <div className="he-business-details">
-                  <div className="he-details-head">
-                    <span className="he-eyebrow">Business details</span>
-                    <h3>Vendor information</h3>
-                  </div>
-
-                  <dl className="he-details-grid">
-                    <div className="he-detail">
-                      <dt>Business Name</dt>
-                      <dd>{vendor.businessName || vendor.fullName || "—"}</dd>
-                    </div>
-
-                    <div className="he-detail">
-                      <dt>Owner Name</dt>
-                      <dd>{vendor.ownerName || "—"}</dd>
-                    </div>
-
-                    <div className="he-detail">
-                      <dt>Years of Experience</dt>
-                      <dd>{vendor.experienceYears || "—"}</dd>
-                    </div>
-
-                    <div className="he-detail">
-                      <dt>Typical Response Time</dt>
-                      <dd>{vendor.typicalResponseTime || "—"}</dd>
-                    </div>
-
-                    <div className="he-detail">
-                      <dt>Starting Price</dt>
-                      <dd>
-                        {formatVendorPrice(
-                          vendor.startingPrice ?? vendor.priceFrom,
-                        )}
-                      </dd>
-                    </div>
-
-                    <div className="he-detail">
-                      <dt>Primary Vendor Category</dt>
-                      <dd>{vendor.category || "—"}</dd>
-                    </div>
-                  </dl>
-
-                  {vendor.subcategories?.length > 0 && (
-                    <div className="he-details-block">
-                      <span className="he-details-label">Subcategories</span>
-                      <div className="he-details-chips">
-                        {vendor.subcategories.map((item, index) => (
-                          <span key={`${item}-${index}`}>{item}</span>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  <div className="he-details-block">
-                    <span className="he-details-label">Business Address</span>
-                    <p className="he-details-address">
-                      {vendor.fullAddress || "—"}
-                    </p>
-                  </div>
-
-                  {vendor.cities?.length > 0 && (
-                    <div className="he-details-block">
-                      <span className="he-details-label">Service Cities</span>
-                      <div className="he-details-chips">
-                        {vendor.cities.map((item, index) => (
-                          <span key={`${item}-${index}`}>{item}</span>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  <div className="he-details-block">
-                    <span className="he-details-label">About Our Business</span>
-                    <p className="he-details-about">{vendor.about || "—"}</p>
-                  </div>
                 </div>
               </section>
             )}

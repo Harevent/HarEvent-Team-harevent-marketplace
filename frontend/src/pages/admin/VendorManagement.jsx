@@ -2,8 +2,6 @@ import AdminDateFilter, { useAdminDateRange } from "./AdminDateFilter";
 import AdminPagination from "./AdminPagination";
 import {
   getCatalog,
-  loadSubscriptions,
-  subscriptionStatus,
 } from "../../services/subscriptionWorkspace";
 import { packagesForVendor } from "../../services/marketplaceDemoStore";
 import { useEffect, useMemo, useState } from "react";
@@ -42,7 +40,6 @@ import {
   getVendorManagementActionQueue,
   getVendorCategorySummary,
   getVendorLocationStats,
-  getAllRegisteredVendors, // New import
 } from "../../services/adminVendorService";
 
 import { adminApiRequestBlob } from "../../services/api";
@@ -442,10 +439,6 @@ useEffect(() => {
           selectedApplication.description || selectedApplication.about || "",
         experienceYears: selectedApplication.experienceYears ?? "",
         startingPrice: selectedApplication.startingPrice ?? "",
-        description:
-          selectedApplication.description || selectedApplication.about || "",
-        experienceYears: selectedApplication.experienceYears ?? "",
-        startingPrice: selectedApplication.startingPrice ?? "",
         packagesCount: Number(selectedApplication.packagesCount || 0),
         addressLine: selectedApplication.addressLine || "",
         city: selectedApplication.city || "",
@@ -456,10 +449,6 @@ useEffect(() => {
         whatsapp: selectedApplication.whatsapp || "",
         services: selectedApplication.services || [],
         packages: selectedApplication.packages || [],
-        brochures: (selectedApplication.brochures || []).map((item) => ({
-          ...item,
-          _id: String(item._id || item.id || ""),
-        })),
         workflowStage: selectedApplication.status,
         status: selectedApplication.status,
 
