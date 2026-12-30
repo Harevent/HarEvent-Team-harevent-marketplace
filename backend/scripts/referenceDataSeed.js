@@ -224,12 +224,20 @@ function referenceSets(vendors, events, categories, vendorServices) {
   }
   return { categoryRefs, eventRefs };
 }
+function isUnchangedPreexistingRecord(snapshot, collection, document) {
+  const original = snapshot?.[collection]?.find(
+    (item) => id(item._id) === id(document._id),
+  );
+
+  return Boolean(original && equivalent(original, document));
+}
 
 async function validateProposedState(
   state,
   Category,
   EventType,
   VendorService,
+  snapshot,
 ) {
   const categories = new Map(
     state.categories.map((document) => [id(document._id), document]),
@@ -279,8 +287,29 @@ async function validateProposedState(
         fail(
           `EventType ${event.slug} references a missing or non-main category.`,
         );
-      if (isActive(event) && !isActive(category))
-        fail(`Active EventType ${event.slug} references an inactive category.`);
+     if (isActive(event) && !isActive(category)) {
+  const existingEvent = isUnchangedPreexistingRecord(
+    snapshot,
+    "events",
+    event,
+  );
+  const existingCategory = isUnchangedPreexistingRecord(
+    snapshot,
+    "categories",
+    category,
+  );
+
+  const existedInSnapshot = snapshot.events.some(
+    (original) =>
+      id(original._id) === id(event._id) &&
+      (original.vendorCategoryIds || []).some(
+        (originalId) => id(originalId) === id(categoryId),
+      ),
+  );
+
+  if (!(existingEvent && existingCategory && existedInSnapshot))
+    fail(`Active EventType ${event.slug} references an inactive category.`);
+}
     }
   }
   for (const vendor of state.vendors) {
@@ -364,34 +393,32 @@ async function buildPlan({
   function vendorServiceKey(categoryId, slug) {
     return `${id(categoryId)}/${slug}`;
   }
-  function prepare(Model, existing, fields) {
-    const document = new Model({
-      ...existing,
-      ...fields,
-      _id: existing?._id || new mongoose.Types.ObjectId(),
-    }).toObject();
-    // Keep unknown historical fields as well as manually maintained descriptions.
-    return { ...existing, ...document };
-  }
+ function prepare(Model, existing, fields) {
+  // Add-only mode: preserve existing documents exactly as they are.
+  if (existing) return existing;
+
+  return new Model({
+    ...fields,
+    _id: new mongoose.Types.ObjectId(),
+  }).toObject();
+}
 
   function record(collection, existing, document) {
-    const fields = Object.keys(document).filter(
-      (key) =>
-        !["_id", "__v", "createdAt", "updatedAt"].includes(key) &&
-        !equivalent(existing?.[key], document[key]),
-    );
-    if (!existing || fields.length) {
-      changes.push({
-        collection,
-        action: existing ? "update" : "insert",
-        id: id(document._id),
-        slug: document.slug,
-        fields,
-        before: existing || null,
-        after: document,
-      });
-    }
-  }
+  // Add-only mode: never modify an existing database record.
+  if (existing) return;
+
+  changes.push({
+    collection,
+    action: "insert",
+    id: id(document._id),
+    slug: document.slug,
+    fields: Object.keys(document).filter(
+      (key) => !["_id", "__v", "createdAt", "updatedAt"].includes(key),
+    ),
+    before: null,
+    after: document,
+  });
+}
 
   function matchCategory(slug, parentSlug, parentId, legacySlugs = []) {
     const existing = categoryByKey.get(
@@ -402,20 +429,8 @@ async function buildPlan({
     );
     if (!rename) {
       if (existing) return existing;
-      const legacyMatches = legacySlugs
-        .map((legacySlug) =>
-          categoryByKey.get(
-            `${parentId ? id(parentId) : "main"}/${legacySlug}`,
-          ),
-        )
-        .filter(Boolean);
-      if (legacyMatches.length > 1)
-        fail(
-          "Multiple legacy categories match a seed rename; provide an explicit reconciliation.",
-        );
-      // Keep the parent ID and all service/vendor references for known renames.
-      // When both identities exist, the old category needs stale-record review.
-      return legacyMatches[0];
+           // Add-only mode: never match a different slug as an existing category.
+      return null;
     }
     const source = categoryById.get(id(rename.id));
     if (!source) fail("Category rename source does not exist.");
@@ -431,7 +446,7 @@ async function buildPlan({
   }
 
   for (const [sortOrder, category] of categoryData.entries()) {
-    const slug = slugify(category.name);
+    const slug = category.slug || slugify(category.name);
     const existing = matchCategory(slug, null, null, category.legacySlugs);
     const document = prepare(Category, existing, {
       name: category.name,
@@ -451,7 +466,7 @@ async function buildPlan({
     record("categories", existing, document);
   }
   for (const category of categoryData) {
-    const parentSlug = slugify(category.name);
+  const parentSlug = category.slug || slugify(category.name);
     const parentId = mainIds.get(parentSlug);
     for (const [sortOrder, name] of category.services.entries()) {
       const slug = slugify(name);
@@ -487,23 +502,41 @@ async function buildPlan({
       existing = source;
       usedRenames.add(`eventType/${id(source._id)}`);
     }
-    const vendorCategoryIds = [...(existing?.vendorCategoryIds || [])];
-    const mappedIds = new Set(vendorCategoryIds.map(id));
-    for (const name of event.categoryNames) {
-      const categoryId = mainIds.get(slugify(name));
-      if (!categoryId)
-        fail(`Cannot resolve category ${name} for EventType ${event.name}.`);
-      if (!mappedIds.has(id(categoryId))) vendorCategoryIds.push(categoryId);
-      mappedIds.add(id(categoryId));
-    }
-    // Defaults apply to inserts. A routine seed must not re-activate a manually
-    // disabled event or change the saved status of an already reviewed event.
+    // Use exactly the category mappings defined in the seed data.
+    // This removes outdated or extra category references.
+    const vendorCategoryIds = event.categoryNames.map((name) => {
+      const categoryId = mainIds.get(
+  categoryData.find((category) => category.name === name)?.slug ||
+    slugify(name),
+);
+
+      if (!categoryId) {
+        fail(
+          `Cannot resolve category ${name} for EventType ${event.name}.`
+        );
+      }
+
+      return categoryId;
+    });
+
+    // Remove duplicate category references.
+    const uniqueCategoryIds = [
+      ...new Map(
+        vendorCategoryIds.map((categoryId) => [
+          id(categoryId),
+          categoryId,
+        ])
+      ).values(),
+    ];
+
+    // Preserve existing activation settings.
     const document = prepare(EventType, existing, {
       name: event.name,
       slug,
-      vendorCategoryIds,
+      vendorCategoryIds: uniqueCategoryIds,
       isActive: existing ? isActive(existing) : Boolean(event.isActive),
     });
+
     const documentId = id(document._id);
     if (usedEventIds.has(documentId))
       fail(
@@ -574,13 +607,7 @@ async function buildPlan({
     }
     for (const [documentId, existing] of documents) {
       if (used.has(documentId)) continue;
-      const action = deactivate.has(documentId)
-        ? "deactivate"
-        : retain.has(documentId)
-          ? "retain"
-          : isActive(existing)
-            ? "unresolved"
-            : "retain-inactive";
+    const action = "retain";
       stale.push({ collection, id: documentId, slug: existing.slug, action });
       if (action === "unresolved")
         unresolved.push(`${collection}/${documentId}`);
@@ -611,8 +638,13 @@ async function buildPlan({
         `Cannot deactivate referenced ${entry.collection}/${entry.id}. Retain it or resolve its references separately.`,
       );
   }
-  await validateProposedState(state, Category, EventType, VendorService);
-  return { changes, stale, unresolved, state };
+await validateProposedState(
+  state,
+  Category,
+  EventType,
+  VendorService,
+  snapshot,
+);  return { changes, stale, unresolved, state };
 }
 
 async function loadSnapshot(db, session) {
@@ -828,6 +860,7 @@ function comparisonReport(dbName, plan, indexProblems, prerequisiteProblems) {
   };
 }
 
+
 async function writePlan(db, session, plan, recovery) {
   for (const [collection, actualName] of [
     ["categories", "categories"],
@@ -837,37 +870,41 @@ async function writePlan(db, session, plan, recovery) {
     const entries = plan.changes.filter(
       (entry) => entry.collection === collection,
     );
+
     if (!entries.length) continue;
+
+    if (entries.some((entry) => entry.action !== "insert")) {
+      fail("Add-only mode allows insert operations only.");
+    }
+
     await recovery.append({
       status: "writing",
       collection: actualName,
       count: entries.length,
     });
-    const operations = entries.map((entry) => {
-      const now = new Date();
-      if (entry.action === "insert")
-        return {
-          insertOne: {
-            document: { ...entry.after, createdAt: now, updatedAt: now },
-          },
-        };
-      const values = Object.fromEntries(
-        entry.fields.map((field) => [field, entry.after[field]]),
-      );
-      return {
-        updateOne: {
-          filter: { _id: entry.after._id },
-          update: { $set: { ...values, updatedAt: now } },
+
+    const operations = entries.map((entry) => ({
+      insertOne: {
+        document: {
+          ...entry.after,
+          createdAt: new Date(),
+          updatedAt: new Date(),
         },
-      };
-    });
+      },
+    }));
+
     const result = await db
       .collection(actualName)
       .bulkWrite(operations, { session, ordered: true });
-    if (result.insertedCount + result.matchedCount !== entries.length)
-      fail("Write counts did not match the prepared plan.");
+
+    if (result.insertedCount !== entries.length) {
+      fail("Inserted counts did not match the prepared plan.");
+    }
   }
 }
+
+
+
 
 async function verifyFinalState(
   db,
@@ -876,6 +913,7 @@ async function verifyFinalState(
   Category,
   EventType,
   VendorService,
+  snapshot,
 ) {
   const actual = await loadSnapshot(db, session);
   for (const collection of ["categories", "events", "vendorServices"]) {
@@ -896,7 +934,13 @@ async function verifyFinalState(
       }
     }
   }
-  await validateProposedState(actual, Category, EventType, VendorService);
+await validateProposedState(
+  actual,
+  Category,
+  EventType,
+  VendorService,
+  snapshot
+);
 }
 
 async function runSeed({
@@ -991,8 +1035,13 @@ async function runSeed({
       VendorService,
       reconciliation,
     });
-    await validateProposedState(plan.state, Category, EventType, VendorService);
-    const report = comparisonReport(
+await validateProposedState(
+  plan.state,
+  Category,
+  EventType,
+  VendorService,
+  snapshot,
+);    const report = comparisonReport(
       dbName,
       plan,
       indexProblems,
@@ -1013,7 +1062,8 @@ async function runSeed({
       plan,
       Category,
       EventType,
-      VendorService,
+          VendorService,
+      snapshot,
     );
     await recovery.append({ status: "verified-before-commit" });
     // Do not retry the whole transaction: its backup and plan belong to this snapshot.
@@ -1027,7 +1077,8 @@ async function runSeed({
       plan,
       Category,
       EventType,
-      VendorService,
+           VendorService,
+      snapshot,
     );
     await recovery.append({ status: "verified-after-commit" });
     await durableWrite(

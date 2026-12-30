@@ -39,10 +39,7 @@ async function registerVendor(req, res, next) {
     serviceAreas = [],
     startingPrice,
   } = validation.data;
-  console.log(
-  "VENDOR REGISTRATION SELECTED CATEGORIES:",
-  JSON.stringify(selectedCategories, null, 2)
-);
+
 
   // 2. Use identity verified by Firebase middleware.
   const { firebaseUid, phoneNumber } = req.firebaseUser;

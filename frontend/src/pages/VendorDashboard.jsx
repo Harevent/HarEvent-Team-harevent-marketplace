@@ -73,6 +73,9 @@ import {
   createMyVendorBlockedDate,
   deleteMyVendorBlockedDate,
   updateVendorResponseTime,
+  
+  getMyVendorSubscriptionPricing,
+  getMyVendorSubscription,
 } from "../services/api";
 import {
   getAllIndianStates,
@@ -269,8 +272,36 @@ export default function VendorDashboard() {
   const [notifPopoverOpen, setNotifPopoverOpen] = useState(false);
   const notifMenuRef = useRef(null);
   const [previewModalOpen, setPreviewModalOpen] = useState(false);
-  const [toast, setToast] = useState("");
+  const [toast, setToast] = useState(() => {
+  const savedMessage = sessionStorage.getItem(
+    "membershipPaymentSuccess",
+  );
 
+  if (savedMessage) {
+    sessionStorage.removeItem("membershipPaymentSuccess");
+    return savedMessage;
+  }
+
+  return "";
+});
+
+const toastShownRef = useRef(false);
+
+useEffect(() => {
+  if (!toast || toastShownRef.current) return;
+
+  toastShownRef.current = true;
+  hotToast.success(toast);
+  setToast("");
+}, [toast]);
+
+  // Vendor-specific membership pricing from MongoDB.
+const [subscriptionPricing, setSubscriptionPricing] = useState(null);
+const [pricingLoading, setPricingLoading] = useState(true);
+const [pricingError, setPricingError] = useState("");
+const [currentSubscription, setCurrentSubscription] = useState(null);
+const [subscriptionLoading, setSubscriptionLoading] = useState(true);
+const [subscriptionError, setSubscriptionError] = useState("");
   // Dashboard Reminders
   const [reminders, setReminders] = useState([]);
   const [reminderDraft, setReminderDraft] = useState(INITIAL_REMINDER_DRAFT);
@@ -298,7 +329,6 @@ export default function VendorDashboard() {
   const [requestChangesNote, setRequestChangesNote] = useState("");
 const [requestedFields, setRequestedFields] = useState([]);
 
-  // Load vendor profile from backend
   // Load vendor profile from backend
   useEffect(() => {
     let isMounted = true;
@@ -622,6 +652,83 @@ const [requestedFields, setRequestedFields] = useState([]);
       isMounted = false;
     };
   }, []);
+
+  // Load membership prices for the logged-in vendor's registered category.
+useEffect(() => {
+  let cancelled = false;
+
+  async function loadSubscriptionPricing() {
+    try {
+      setPricingLoading(true);
+      setPricingError("");
+
+      const response = await getMyVendorSubscriptionPricing();
+
+      if (!response?.success || !response?.data) {
+        throw new Error("Unable to load membership pricing.");
+      }
+
+      if (!cancelled) {
+        setSubscriptionPricing(response.data);
+      }
+    } catch (error) {
+      if (!cancelled) {
+        setPricingError(
+          error?.message || "Unable to load membership pricing.",
+        );
+      }
+    } finally {
+      if (!cancelled) {
+        setPricingLoading(false);
+      }
+    }
+  }
+
+  loadSubscriptionPricing();
+
+  return () => {
+    cancelled = true;
+  };
+}, []);
+
+// Load the vendor's actual active subscription.
+useEffect(() => {
+  let cancelled = false;
+
+  async function loadCurrentSubscription() {
+    try {
+      setSubscriptionLoading(true);
+      setSubscriptionError("");
+
+      const response = await getMyVendorSubscription();
+
+      if (!response?.success) {
+        throw new Error("Unable to load current subscription.");
+      }
+
+      if (!cancelled) {
+        setCurrentSubscription(response.data || null);
+      }
+    } catch (error) {
+      if (!cancelled) {
+        setSubscriptionError(
+          error?.message || "Unable to load current subscription.",
+        );
+      }
+    } finally {
+      if (!cancelled) {
+        setSubscriptionLoading(false);
+      }
+    }
+  }
+
+  loadCurrentSubscription();
+
+  return () => {
+    cancelled = true;
+  };
+}, []);
+
 
   // Load real enquiries for the authenticated vendor
   useEffect(() => {
@@ -1375,12 +1482,16 @@ const [requestedFields, setRequestedFields] = useState([]);
     [packages],
   );
 
-  const activePlan = useMemo(
-    () =>
-      MEMBERSHIP_PLANS.find((p) => p.id === selectedPlanId) ||
-      MEMBERSHIP_PLANS[0],
-    [selectedPlanId],
+const activePlan = useMemo(() => {
+  const currentPlanName = currentSubscription?.planId?.name;
+
+  return (
+    MEMBERSHIP_PLANS.find(
+      (plan) =>
+        plan.id?.toUpperCase() === currentPlanName?.toUpperCase(),
+    ) || null
   );
+}, [currentSubscription, MEMBERSHIP_PLANS]);
 
   const filteredEnquiries = useMemo(() => {
     return enquiries.filter((item) => {
@@ -2829,7 +2940,9 @@ async function handleSelectLead(item) {
 
     activeMonthMeta,
     activeMonthKey,
-
+currentSubscription,
+subscriptionLoading,
+subscriptionError,
     calendarLoading,
     activePlan,
     adErrors,
@@ -2915,7 +3028,9 @@ async function handleSelectLead(item) {
     passwordForm,
     pendingEnquiryCount,
     privacy,
-
+subscriptionPricing,
+pricingLoading,
+pricingError,
     profileChangeStatus,
     getVendorProfileChangeStatus,
     publishedPackages,

@@ -130,10 +130,10 @@ async function updateSubscriptionStatus(req, res, next) {
           expiresAt: new Date(expiresAt),
         },
       },
-      {
-        new: true,
-        runValidators: true,
-      },
+     {
+  returnDocument: "after",
+  runValidators: true,
+},
     );
 
     if (!subscription) {

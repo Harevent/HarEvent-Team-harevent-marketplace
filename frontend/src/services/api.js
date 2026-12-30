@@ -555,6 +555,40 @@ export const getVendorDashboard = async () => {
 };
 
 /**
+ * Get subscription prices for the authenticated vendor's registered category.
+ *
+ * GET /api/vendor-subscriptions/my-pricing
+ */
+export const getMyVendorSubscriptionPricing = async () => {
+  return apiRequest("/vendor/subscriptions/my-pricing", {
+    method: "GET",
+  });
+};
+
+// POST: Create a Razorpay subscription payment order.
+export const createMyVendorSubscriptionOrder = async (payload) => {
+  return apiRequest("/vendor/subscriptions/create-order", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+};
+
+// POST: Verify Razorpay checkout payment.
+export const verifyMyVendorSubscriptionPayment = async (payload) => {
+  return apiRequest("/vendor/subscriptions/verify-payment", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+};
+
+// GET: Fetch the logged-in vendor's actual active subscription.
+export const getMyVendorSubscription = async () => {
+  return apiRequest("/vendor/subscriptions/me", {
+    method: "GET",
+  });
+};
+
+/**
  * Save vendor onboarding details without submitting for verification.
  *
  * PUT /api/vendors/me/onboarding/draft

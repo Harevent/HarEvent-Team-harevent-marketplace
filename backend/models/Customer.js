@@ -62,11 +62,14 @@ const customerSchema = new mongoose.Schema(
 customerSchema.pre("validate", async function () {
   if (!this.isNew || this.publicCustomerId) return;
 
-  const counter = await Counter.findOneAndUpdate(
-    { _id: "customer" },
-    { $inc: { sequence: 1 } },
-    { new: true, upsert: true },
-  );
+ const counter = await Counter.findOneAndUpdate(
+  { _id: "customer" },
+  { $inc: { sequence: 1 } },
+  {
+    returnDocument: "after",
+    upsert: true,
+  },
+);
 
   this.publicCustomerId = `HEC${String(counter.sequence).padStart(2, "0")}`;
 });

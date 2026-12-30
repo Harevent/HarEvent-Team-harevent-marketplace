@@ -15,7 +15,7 @@ const CATEGORY_DATA = [
   {
     name: "Venues",
     services: list(
-      "Banquet Halls|Birthday Hall|Community Halls|Conference & Meeting Halls|Destination Wedding|Farmhouses & Villas|Function & Party Halls|Hotels|Kalyan Mandaps|Palace & Heritage Venues|Resorts|Restraurant & Cafe|Rooftop Venues|Wedding Hall",
+      "Banquet Halls|Birthday Hall|Community Halls|Conference & Meeting Halls|Destination Wedding|Farmhouses & Villas|Function & Party Halls|Hotels|Kalyan Mandaps|Palace & Heritage Venues|Resorts|Restaurant & Cafe|Rooftop Venues|Wedding Hall",
     ),
   },
   {
@@ -27,7 +27,7 @@ const CATEGORY_DATA = [
   {
     name: "Caterers",
     services: list(
-      "Bengali Caterers|Birthday Party Caterers|Chaat & Food Stalls|Continental(Thai & Italian & Chinese)|Corporate Caterers|Gujarati Caterers|Indoor Catering|Italian Food Caterers|Jain Food Caterers|Maharashtrian Caterers|Non-Vegetarian Caterers|North Indian & Mughlai|Outdoor Catering|Punjabi Caterers|Rajasthani Caterers|South Indian|Vegetarian Caterers|Wedding Cateres",
+      "Bengali Caterers|Birthday Party Caterers|Chaat & Food Stalls|Continental, Thai, Italian & Chinese|Corporate Caterers|Gujarati Caterers|Indoor Catering|Italian Food Caterers|Jain Food Caterers|Maharashtrian Caterers|Non-Vegetarian Caterers|North Indian & Mughlai|Outdoor Catering|Punjabi Caterers|Rajasthani Caterers|South Indian|Vegetarian Caterers|Wedding Caterers",
     ),
   },
   {
@@ -45,7 +45,7 @@ const CATEGORY_DATA = [
   {
     name: "Mehndi Artists",
     services: list(
-      "Arabic|Baby Shower Mehndi|Back Hands Mehndi|Bridal Mehndi|Dulha-Dulhan Mehndi|Engagement Mehndi|Festival Mehndi|Full Hands Mehndi|Groom Mehndi|Marwari Mehndi|Maternity Mehndi|Portrait Mehndi|Rajasthani Mehndi|Sider mehndi|Traditional Mehndi",
+      "Arabic|Baby Shower Mehndi|Back Hands Mehndi|Bridal Mehndi|Dulha-Dulhan Mehndi|Engagement Mehndi|Festival Mehndi|Full Hands Mehndi|Groom Mehndi|Marwari Mehndi|Maternity Mehndi|Portrait Mehndi|Rajasthani Mehndi|Side Mehndi|Traditional Mehndi",
     ),
   },
   {
@@ -96,36 +96,41 @@ const CATEGORY_DATA = [
       "Reception Gifts|Wedding Gifts|Anniversary Gifts|Bridal Gifts|Birthday Gifts|Groom Gifts|Flower & Bouquet Gifts|Couple Gifts|Return Gift Suppliers|Personalized Gifts|Wellness & Spa Hampers|Customized Gifts|Luxury Gifts|Engagement Gifts|Premium Gift Hampers|Corporate Gifts|Wedding Return Gifts|Family Gifts|Guest Welcome Hampers|Chocolates & Sweet Boxes|Bridesmaid Gifts|Groomsmen Gifts|Newborn Baby Gifts|Festival Gifts|Handmade Gifts|Photo Frames & Albums",
     ),
   },
-  {
-    name: "Entertainment",
-    services: list(
-      "Anchor|SingersDancers|Artist|Garba & Dandiya Groups|Special Shows & Attractions|Bhajan & Kirtan Groups",
-    ),
-  },
+  
+{
+  name: "Entertainment",
+  services: list(
+    "Anchors & Emcees|Professional Singers|Live Bands|Dancers & Dance Troupes|Celebrity Artists|Stand-up Comedians|Magicians|Mimicry Artists|Live Music Performers|Folk & Cultural Artists|Fire & Special Effects Shows|Puppet Shows|Celebrity Appearances",
+  ),
+},
+
   {
     name: "Pandits",
     services: list(
       "Ganesh Puja Pandits|Griha Pravesh Pandits|Lakshmi Puja Pandits|Wedding Pandits|Navgraha Puja Pandits|Vastu Shanti Pandits|Havan & Yagya Specialists|Office Opening Puja Pandits|Pitra Dosh Puja Specialists",
     ),
   },
-  {
-    name: "Rangoli Artists",
-    services: list(
-      "Wedding Rangoli|Traditional Rangoli|Floral Rangoli|Festival Rangoli|Decorative Rangoli",
-    ),
-    isActive: false,
-  },
+ 
+{
+  name: "Rangoli Artists",
+  services: list(
+    "Traditional Rangoli|Wedding Rangoli|Floral Rangoli|3D Rangoli|Sanskar Bharti Rangoli|Freehand Rangoli|Mandala Rangoli|Theme-Based Rangoli|Festival Rangoli|Customized Rangoli",
+  ),
+  isActive: true,
+},
+
 
   {
     name: "Event Planners",
     services: list("Corporate Event Planners|Conference Event Planners"),
     isActive: false,
   },
-  {
-    name: "Production & Technical Setup",
-    services: list("Stage Setup|Sound & Lighting|LED Wall & Screen Rentals"),
-    isActive: false,
-  },
+{
+  name: "Production & Technical Setup",
+  slug: "production-technical-setup",
+  services: list("Stage Setup|Sound & Lighting|LED Wall & Screen Rentals"),
+  isActive: false,
+},
 ];
 const VENDOR_SERVICE_DATA = [
   {
@@ -212,12 +217,21 @@ const VENDOR_SERVICE_DATA = [
       "Reception Gifts|Wedding Gifts|Anniversary Gifts|Bridal Gifts|Birthday Gifts|Groom Gifts|Flower & Bouquet Gifts|Couple Gifts|Return Gift Suppliers|Personalized Gifts|Wellness & Spa Hampers|Customized Gifts|Luxury Gifts|Engagement Gifts",
     ),
   },
-  {
-    categoryName: "Entertainment",
-    services: list(
-      "Anchor|Singers & Dancers|Artist|Garba & Dandiya Groups|Special Shows & Attractions|Bhajan & Kirtan Groups",
-    ),
-  },
+
+{
+  categoryName: "Rangoli Artists",
+  services: list(
+    "Traditional Floor Rangoli|Wedding Entrance Rangoli|Fresh Flower Rangoli|3D Floor Designs|Sanskar Bharti Designs|Freehand Floor Designs|Mandala Floor Designs|Customized Theme Designs|Diwali & Festival Designs|Personalized Rangoli Designs",
+  ),
+},
+
+
+{
+  categoryName: "Entertainment",
+  services: list(
+    "Wedding, Corporate, Party|Solo, Duet, Group|Bollywood, Rock, Acoustic|Solo, Group, Couple|Celebrity Performances|Stage, Close-up Magic|Celebrity Mimicry|Classical, Instrumental|Fire, LED Shows",
+  ),
+},
   {
     categoryName: "Pandits",
     services: list(

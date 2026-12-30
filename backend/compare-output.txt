@@ -1,0 +1,1813 @@
+Reference-data validation passed.
+Prepared 19 main categories, 289 services, and 29 Event Types.
+10 Event Types are active; 19 have proposed mappings and default to inactive pending review (saved activation settings are preserved).
+{
+  "database": "harevent_dev",
+  "readyToApply": true,
+  "indexProblems": [],
+  "prerequisiteProblems": [],
+  "counts": {
+    "inserts": 41,
+    "updates": 0,
+    "unchanged": 456
+  },
+  "changes": [
+    {
+      "collection": "categories",
+      "action": "insert",
+      "id": "6b3389a1a616f4ade8ccbb08",
+      "slug": "continental-thai-italian-and-chinese",
+      "fields": [
+        {
+          "field": "name",
+          "before": null,
+          "after": "Continental, Thai, Italian & Chinese"
+        },
+        {
+          "field": "slug",
+          "before": null,
+          "after": "continental-thai-italian-and-chinese"
+        },
+        {
+          "field": "parentId",
+          "before": null,
+          "after": "6af81107853bb4f9f14911f8"
+        },
+        {
+          "field": "description",
+          "before": null,
+          "after": ""
+        },
+        {
+          "field": "imageUrl",
+          "before": null,
+          "after": ""
+        },
+        {
+          "field": "isActive",
+          "before": null,
+          "after": true
+        },
+        {
+          "field": "sortOrder",
+          "before": null,
+          "after": 3
+        }
+      ]
+    },
+    {
+      "collection": "categories",
+      "action": "insert",
+      "id": "6b3389a1a616f4ade8ccbb0a",
+      "slug": "north-indian-and-mughlai",
+      "fields": [
+        {
+          "field": "name",
+          "before": null,
+          "after": "North Indian & Mughlai"
+        },
+        {
+          "field": "slug",
+          "before": null,
+          "after": "north-indian-and-mughlai"
+        },
+        {
+          "field": "parentId",
+          "before": null,
+          "after": "6af81107853bb4f9f14911f8"
+        },
+        {
+          "field": "description",
+          "before": null,
+          "after": ""
+        },
+        {
+          "field": "imageUrl",
+          "before": null,
+          "after": ""
+        },
+        {
+          "field": "isActive",
+          "before": null,
+          "after": true
+        },
+        {
+          "field": "sortOrder",
+          "before": null,
+          "after": 11
+        }
+      ]
+    },
+    {
+      "collection": "categories",
+      "action": "insert",
+      "id": "6b3389a1a616f4ade8ccbb0c",
+      "slug": "arabic",
+      "fields": [
+        {
+          "field": "name",
+          "before": null,
+          "after": "Arabic"
+        },
+        {
+          "field": "slug",
+          "before": null,
+          "after": "arabic"
+        },
+        {
+          "field": "parentId",
+          "before": null,
+          "after": "6af81107853bb4f9f14911fe"
+        },
+        {
+          "field": "description",
+          "before": null,
+          "after": ""
+        },
+        {
+          "field": "imageUrl",
+          "before": null,
+          "after": ""
+        },
+        {
+          "field": "isActive",
+          "before": null,
+          "after": true
+        },
+        {
+          "field": "sortOrder",
+          "before": null,
+          "after": 0
+        }
+      ]
+    },
+    {
+      "collection": "categories",
+      "action": "insert",
+      "id": "6b3389a1a616f4ade8ccbb0e",
+      "slug": "anchors-and-emcees",
+      "fields": [
+        {
+          "field": "name",
+          "before": null,
+          "after": "Anchors & Emcees"
+        },
+        {
+          "field": "slug",
+          "before": null,
+          "after": "anchors-and-emcees"
+        },
+        {
+          "field": "parentId",
+          "before": null,
+          "after": "6af81107853bb4f9f1491210"
+        },
+        {
+          "field": "description",
+          "before": null,
+          "after": ""
+        },
+        {
+          "field": "imageUrl",
+          "before": null,
+          "after": ""
+        },
+        {
+          "field": "isActive",
+          "before": null,
+          "after": true
+        },
+        {
+          "field": "sortOrder",
+          "before": null,
+          "after": 0
+        }
+      ]
+    },
+    {
+      "collection": "categories",
+      "action": "insert",
+      "id": "6b3389a1a616f4ade8ccbb10",
+      "slug": "professional-singers",
+      "fields": [
+        {
+          "field": "name",
+          "before": null,
+          "after": "Professional Singers"
+        },
+        {
+          "field": "slug",
+          "before": null,
+          "after": "professional-singers"
+        },
+        {
+          "field": "parentId",
+          "before": null,
+          "after": "6af81107853bb4f9f1491210"
+        },
+        {
+          "field": "description",
+          "before": null,
+          "after": ""
+        },
+        {
+          "field": "imageUrl",
+          "before": null,
+          "after": ""
+        },
+        {
+          "field": "isActive",
+          "before": null,
+          "after": true
+        },
+        {
+          "field": "sortOrder",
+          "before": null,
+          "after": 1
+        }
+      ]
+    },
+    {
+      "collection": "categories",
+      "action": "insert",
+      "id": "6b3389a1a616f4ade8ccbb12",
+      "slug": "live-bands",
+      "fields": [
+        {
+          "field": "name",
+          "before": null,
+          "after": "Live Bands"
+        },
+        {
+          "field": "slug",
+          "before": null,
+          "after": "live-bands"
+        },
+        {
+          "field": "parentId",
+          "before": null,
+          "after": "6af81107853bb4f9f1491210"
+        },
+        {
+          "field": "description",
+          "before": null,
+          "after": ""
+        },
+        {
+          "field": "imageUrl",
+          "before": null,
+          "after": ""
+        },
+        {
+          "field": "isActive",
+          "before": null,
+          "after": true
+        },
+        {
+          "field": "sortOrder",
+          "before": null,
+          "after": 2
+        }
+      ]
+    },
+    {
+      "collection": "categories",
+      "action": "insert",
+      "id": "6b3389a1a616f4ade8ccbb14",
+      "slug": "dancers-and-dance-troupes",
+      "fields": [
+        {
+          "field": "name",
+          "before": null,
+          "after": "Dancers & Dance Troupes"
+        },
+        {
+          "field": "slug",
+          "before": null,
+          "after": "dancers-and-dance-troupes"
+        },
+        {
+          "field": "parentId",
+          "before": null,
+          "after": "6af81107853bb4f9f1491210"
+        },
+        {
+          "field": "description",
+          "before": null,
+          "after": ""
+        },
+        {
+          "field": "imageUrl",
+          "before": null,
+          "after": ""
+        },
+        {
+          "field": "isActive",
+          "before": null,
+          "after": true
+        },
+        {
+          "field": "sortOrder",
+          "before": null,
+          "after": 3
+        }
+      ]
+    },
+    {
+      "collection": "categories",
+      "action": "insert",
+      "id": "6b3389a1a616f4ade8ccbb16",
+      "slug": "celebrity-artists",
+      "fields": [
+        {
+          "field": "name",
+          "before": null,
+          "after": "Celebrity Artists"
+        },
+        {
+          "field": "slug",
+          "before": null,
+          "after": "celebrity-artists"
+        },
+        {
+          "field": "parentId",
+          "before": null,
+          "after": "6af81107853bb4f9f1491210"
+        },
+        {
+          "field": "description",
+          "before": null,
+          "after": ""
+        },
+        {
+          "field": "imageUrl",
+          "before": null,
+          "after": ""
+        },
+        {
+          "field": "isActive",
+          "before": null,
+          "after": true
+        },
+        {
+          "field": "sortOrder",
+          "before": null,
+          "after": 4
+        }
+      ]
+    },
+    {
+      "collection": "categories",
+      "action": "insert",
+      "id": "6b3389a1a616f4ade8ccbb18",
+      "slug": "stand-up-comedians",
+      "fields": [
+        {
+          "field": "name",
+          "before": null,
+          "after": "Stand-up Comedians"
+        },
+        {
+          "field": "slug",
+          "before": null,
+          "after": "stand-up-comedians"
+        },
+        {
+          "field": "parentId",
+          "before": null,
+          "after": "6af81107853bb4f9f1491210"
+        },
+        {
+          "field": "description",
+          "before": null,
+          "after": ""
+        },
+        {
+          "field": "imageUrl",
+          "before": null,
+          "after": ""
+        },
+        {
+          "field": "isActive",
+          "before": null,
+          "after": true
+        },
+        {
+          "field": "sortOrder",
+          "before": null,
+          "after": 5
+        }
+      ]
+    },
+    {
+      "collection": "categories",
+      "action": "insert",
+      "id": "6b3389a1a616f4ade8ccbb1a",
+      "slug": "magicians",
+      "fields": [
+        {
+          "field": "name",
+          "before": null,
+          "after": "Magicians"
+        },
+        {
+          "field": "slug",
+          "before": null,
+          "after": "magicians"
+        },
+        {
+          "field": "parentId",
+          "before": null,
+          "after": "6af81107853bb4f9f1491210"
+        },
+        {
+          "field": "description",
+          "before": null,
+          "after": ""
+        },
+        {
+          "field": "imageUrl",
+          "before": null,
+          "after": ""
+        },
+        {
+          "field": "isActive",
+          "before": null,
+          "after": true
+        },
+        {
+          "field": "sortOrder",
+          "before": null,
+          "after": 6
+        }
+      ]
+    },
+    {
+      "collection": "categories",
+      "action": "insert",
+      "id": "6b3389a1a616f4ade8ccbb1c",
+      "slug": "mimicry-artists",
+      "fields": [
+        {
+          "field": "name",
+          "before": null,
+          "after": "Mimicry Artists"
+        },
+        {
+          "field": "slug",
+          "before": null,
+          "after": "mimicry-artists"
+        },
+        {
+          "field": "parentId",
+          "before": null,
+          "after": "6af81107853bb4f9f1491210"
+        },
+        {
+          "field": "description",
+          "before": null,
+          "after": ""
+        },
+        {
+          "field": "imageUrl",
+          "before": null,
+          "after": ""
+        },
+        {
+          "field": "isActive",
+          "before": null,
+          "after": true
+        },
+        {
+          "field": "sortOrder",
+          "before": null,
+          "after": 7
+        }
+      ]
+    },
+    {
+      "collection": "categories",
+      "action": "insert",
+      "id": "6b3389a1a616f4ade8ccbb1e",
+      "slug": "live-music-performers",
+      "fields": [
+        {
+          "field": "name",
+          "before": null,
+          "after": "Live Music Performers"
+        },
+        {
+          "field": "slug",
+          "before": null,
+          "after": "live-music-performers"
+        },
+        {
+          "field": "parentId",
+          "before": null,
+          "after": "6af81107853bb4f9f1491210"
+        },
+        {
+          "field": "description",
+          "before": null,
+          "after": ""
+        },
+        {
+          "field": "imageUrl",
+          "before": null,
+          "after": ""
+        },
+        {
+          "field": "isActive",
+          "before": null,
+          "after": true
+        },
+        {
+          "field": "sortOrder",
+          "before": null,
+          "after": 8
+        }
+      ]
+    },
+    {
+      "collection": "categories",
+      "action": "insert",
+      "id": "6b3389a1a616f4ade8ccbb20",
+      "slug": "folk-and-cultural-artists",
+      "fields": [
+        {
+          "field": "name",
+          "before": null,
+          "after": "Folk & Cultural Artists"
+        },
+        {
+          "field": "slug",
+          "before": null,
+          "after": "folk-and-cultural-artists"
+        },
+        {
+          "field": "parentId",
+          "before": null,
+          "after": "6af81107853bb4f9f1491210"
+        },
+        {
+          "field": "description",
+          "before": null,
+          "after": ""
+        },
+        {
+          "field": "imageUrl",
+          "before": null,
+          "after": ""
+        },
+        {
+          "field": "isActive",
+          "before": null,
+          "after": true
+        },
+        {
+          "field": "sortOrder",
+          "before": null,
+          "after": 9
+        }
+      ]
+    },
+    {
+      "collection": "categories",
+      "action": "insert",
+      "id": "6b3389a1a616f4ade8ccbb22",
+      "slug": "fire-and-special-effects-shows",
+      "fields": [
+        {
+          "field": "name",
+          "before": null,
+          "after": "Fire & Special Effects Shows"
+        },
+        {
+          "field": "slug",
+          "before": null,
+          "after": "fire-and-special-effects-shows"
+        },
+        {
+          "field": "parentId",
+          "before": null,
+          "after": "6af81107853bb4f9f1491210"
+        },
+        {
+          "field": "description",
+          "before": null,
+          "after": ""
+        },
+        {
+          "field": "imageUrl",
+          "before": null,
+          "after": ""
+        },
+        {
+          "field": "isActive",
+          "before": null,
+          "after": true
+        },
+        {
+          "field": "sortOrder",
+          "before": null,
+          "after": 10
+        }
+      ]
+    },
+    {
+      "collection": "categories",
+      "action": "insert",
+      "id": "6b3389a1a616f4ade8ccbb24",
+      "slug": "puppet-shows",
+      "fields": [
+        {
+          "field": "name",
+          "before": null,
+          "after": "Puppet Shows"
+        },
+        {
+          "field": "slug",
+          "before": null,
+          "after": "puppet-shows"
+        },
+        {
+          "field": "parentId",
+          "before": null,
+          "after": "6af81107853bb4f9f1491210"
+        },
+        {
+          "field": "description",
+          "before": null,
+          "after": ""
+        },
+        {
+          "field": "imageUrl",
+          "before": null,
+          "after": ""
+        },
+        {
+          "field": "isActive",
+          "before": null,
+          "after": true
+        },
+        {
+          "field": "sortOrder",
+          "before": null,
+          "after": 11
+        }
+      ]
+    },
+    {
+      "collection": "categories",
+      "action": "insert",
+      "id": "6b3389a1a616f4ade8ccbb26",
+      "slug": "celebrity-appearances",
+      "fields": [
+        {
+          "field": "name",
+          "before": null,
+          "after": "Celebrity Appearances"
+        },
+        {
+          "field": "slug",
+          "before": null,
+          "after": "celebrity-appearances"
+        },
+        {
+          "field": "parentId",
+          "before": null,
+          "after": "6af81107853bb4f9f1491210"
+        },
+        {
+          "field": "description",
+          "before": null,
+          "after": ""
+        },
+        {
+          "field": "imageUrl",
+          "before": null,
+          "after": ""
+        },
+        {
+          "field": "isActive",
+          "before": null,
+          "after": true
+        },
+        {
+          "field": "sortOrder",
+          "before": null,
+          "after": 12
+        }
+      ]
+    },
+    {
+      "collection": "categories",
+      "action": "insert",
+      "id": "6b3389a1a616f4ade8ccbb28",
+      "slug": "3d-rangoli",
+      "fields": [
+        {
+          "field": "name",
+          "before": null,
+          "after": "3D Rangoli"
+        },
+        {
+          "field": "slug",
+          "before": null,
+          "after": "3d-rangoli"
+        },
+        {
+          "field": "parentId",
+          "before": null,
+          "after": "6af81107853bb4f9f1491214"
+        },
+        {
+          "field": "description",
+          "before": null,
+          "after": ""
+        },
+        {
+          "field": "imageUrl",
+          "before": null,
+          "after": ""
+        },
+        {
+          "field": "isActive",
+          "before": null,
+          "after": true
+        },
+        {
+          "field": "sortOrder",
+          "before": null,
+          "after": 3
+        }
+      ]
+    },
+    {
+      "collection": "categories",
+      "action": "insert",
+      "id": "6b3389a1a616f4ade8ccbb2a",
+      "slug": "sanskar-bharti-rangoli",
+      "fields": [
+        {
+          "field": "name",
+          "before": null,
+          "after": "Sanskar Bharti Rangoli"
+        },
+        {
+          "field": "slug",
+          "before": null,
+          "after": "sanskar-bharti-rangoli"
+        },
+        {
+          "field": "parentId",
+          "before": null,
+          "after": "6af81107853bb4f9f1491214"
+        },
+        {
+          "field": "description",
+          "before": null,
+          "after": ""
+        },
+        {
+          "field": "imageUrl",
+          "before": null,
+          "after": ""
+        },
+        {
+          "field": "isActive",
+          "before": null,
+          "after": true
+        },
+        {
+          "field": "sortOrder",
+          "before": null,
+          "after": 4
+        }
+      ]
+    },
+    {
+      "collection": "categories",
+      "action": "insert",
+      "id": "6b3389a1a616f4ade8ccbb2c",
+      "slug": "freehand-rangoli",
+      "fields": [
+        {
+          "field": "name",
+          "before": null,
+          "after": "Freehand Rangoli"
+        },
+        {
+          "field": "slug",
+          "before": null,
+          "after": "freehand-rangoli"
+        },
+        {
+          "field": "parentId",
+          "before": null,
+          "after": "6af81107853bb4f9f1491214"
+        },
+        {
+          "field": "description",
+          "before": null,
+          "after": ""
+        },
+        {
+          "field": "imageUrl",
+          "before": null,
+          "after": ""
+        },
+        {
+          "field": "isActive",
+          "before": null,
+          "after": true
+        },
+        {
+          "field": "sortOrder",
+          "before": null,
+          "after": 5
+        }
+      ]
+    },
+    {
+      "collection": "categories",
+      "action": "insert",
+      "id": "6b3389a1a616f4ade8ccbb2e",
+      "slug": "mandala-rangoli",
+      "fields": [
+        {
+          "field": "name",
+          "before": null,
+          "after": "Mandala Rangoli"
+        },
+        {
+          "field": "slug",
+          "before": null,
+          "after": "mandala-rangoli"
+        },
+        {
+          "field": "parentId",
+          "before": null,
+          "after": "6af81107853bb4f9f1491214"
+        },
+        {
+          "field": "description",
+          "before": null,
+          "after": ""
+        },
+        {
+          "field": "imageUrl",
+          "before": null,
+          "after": ""
+        },
+        {
+          "field": "isActive",
+          "before": null,
+          "after": true
+        },
+        {
+          "field": "sortOrder",
+          "before": null,
+          "after": 6
+        }
+      ]
+    },
+    {
+      "collection": "categories",
+      "action": "insert",
+      "id": "6b3389a1a616f4ade8ccbb30",
+      "slug": "theme-based-rangoli",
+      "fields": [
+        {
+          "field": "name",
+          "before": null,
+          "after": "Theme-Based Rangoli"
+        },
+        {
+          "field": "slug",
+          "before": null,
+          "after": "theme-based-rangoli"
+        },
+        {
+          "field": "parentId",
+          "before": null,
+          "after": "6af81107853bb4f9f1491214"
+        },
+        {
+          "field": "description",
+          "before": null,
+          "after": ""
+        },
+        {
+          "field": "imageUrl",
+          "before": null,
+          "after": ""
+        },
+        {
+          "field": "isActive",
+          "before": null,
+          "after": true
+        },
+        {
+          "field": "sortOrder",
+          "before": null,
+          "after": 7
+        }
+      ]
+    },
+    {
+      "collection": "categories",
+      "action": "insert",
+      "id": "6b3389a1a616f4ade8ccbb32",
+      "slug": "customized-rangoli",
+      "fields": [
+        {
+          "field": "name",
+          "before": null,
+          "after": "Customized Rangoli"
+        },
+        {
+          "field": "slug",
+          "before": null,
+          "after": "customized-rangoli"
+        },
+        {
+          "field": "parentId",
+          "before": null,
+          "after": "6af81107853bb4f9f1491214"
+        },
+        {
+          "field": "description",
+          "before": null,
+          "after": ""
+        },
+        {
+          "field": "imageUrl",
+          "before": null,
+          "after": ""
+        },
+        {
+          "field": "isActive",
+          "before": null,
+          "after": true
+        },
+        {
+          "field": "sortOrder",
+          "before": null,
+          "after": 9
+        }
+      ]
+    },
+    {
+      "collection": "vendorServices",
+      "action": "insert",
+      "id": "6b3389a1a616f4ade8ccbb34",
+      "slug": "traditional-floor-rangoli",
+      "fields": [
+        {
+          "field": "name",
+          "before": null,
+          "after": "Traditional Floor Rangoli"
+        },
+        {
+          "field": "slug",
+          "before": null,
+          "after": "traditional-floor-rangoli"
+        },
+        {
+          "field": "categoryId",
+          "before": null,
+          "after": "6af81107853bb4f9f1491214"
+        },
+        {
+          "field": "description",
+          "before": null,
+          "after": ""
+        },
+        {
+          "field": "isActive",
+          "before": null,
+          "after": true
+        },
+        {
+          "field": "sortOrder",
+          "before": null,
+          "after": 0
+        }
+      ]
+    },
+    {
+      "collection": "vendorServices",
+      "action": "insert",
+      "id": "6b3389a1a616f4ade8ccbb36",
+      "slug": "wedding-entrance-rangoli",
+      "fields": [
+        {
+          "field": "name",
+          "before": null,
+          "after": "Wedding Entrance Rangoli"
+        },
+        {
+          "field": "slug",
+          "before": null,
+          "after": "wedding-entrance-rangoli"
+        },
+        {
+          "field": "categoryId",
+          "before": null,
+          "after": "6af81107853bb4f9f1491214"
+        },
+        {
+          "field": "description",
+          "before": null,
+          "after": ""
+        },
+        {
+          "field": "isActive",
+          "before": null,
+          "after": true
+        },
+        {
+          "field": "sortOrder",
+          "before": null,
+          "after": 1
+        }
+      ]
+    },
+    {
+      "collection": "vendorServices",
+      "action": "insert",
+      "id": "6b3389a1a616f4ade8ccbb38",
+      "slug": "fresh-flower-rangoli",
+      "fields": [
+        {
+          "field": "name",
+          "before": null,
+          "after": "Fresh Flower Rangoli"
+        },
+        {
+          "field": "slug",
+          "before": null,
+          "after": "fresh-flower-rangoli"
+        },
+        {
+          "field": "categoryId",
+          "before": null,
+          "after": "6af81107853bb4f9f1491214"
+        },
+        {
+          "field": "description",
+          "before": null,
+          "after": ""
+        },
+        {
+          "field": "isActive",
+          "before": null,
+          "after": true
+        },
+        {
+          "field": "sortOrder",
+          "before": null,
+          "after": 2
+        }
+      ]
+    },
+    {
+      "collection": "vendorServices",
+      "action": "insert",
+      "id": "6b3389a1a616f4ade8ccbb3a",
+      "slug": "3d-floor-designs",
+      "fields": [
+        {
+          "field": "name",
+          "before": null,
+          "after": "3D Floor Designs"
+        },
+        {
+          "field": "slug",
+          "before": null,
+          "after": "3d-floor-designs"
+        },
+        {
+          "field": "categoryId",
+          "before": null,
+          "after": "6af81107853bb4f9f1491214"
+        },
+        {
+          "field": "description",
+          "before": null,
+          "after": ""
+        },
+        {
+          "field": "isActive",
+          "before": null,
+          "after": true
+        },
+        {
+          "field": "sortOrder",
+          "before": null,
+          "after": 3
+        }
+      ]
+    },
+    {
+      "collection": "vendorServices",
+      "action": "insert",
+      "id": "6b3389a1a616f4ade8ccbb3c",
+      "slug": "sanskar-bharti-designs",
+      "fields": [
+        {
+          "field": "name",
+          "before": null,
+          "after": "Sanskar Bharti Designs"
+        },
+        {
+          "field": "slug",
+          "before": null,
+          "after": "sanskar-bharti-designs"
+        },
+        {
+          "field": "categoryId",
+          "before": null,
+          "after": "6af81107853bb4f9f1491214"
+        },
+        {
+          "field": "description",
+          "before": null,
+          "after": ""
+        },
+        {
+          "field": "isActive",
+          "before": null,
+          "after": true
+        },
+        {
+          "field": "sortOrder",
+          "before": null,
+          "after": 4
+        }
+      ]
+    },
+    {
+      "collection": "vendorServices",
+      "action": "insert",
+      "id": "6b3389a1a616f4ade8ccbb3e",
+      "slug": "freehand-floor-designs",
+      "fields": [
+        {
+          "field": "name",
+          "before": null,
+          "after": "Freehand Floor Designs"
+        },
+        {
+          "field": "slug",
+          "before": null,
+          "after": "freehand-floor-designs"
+        },
+        {
+          "field": "categoryId",
+          "before": null,
+          "after": "6af81107853bb4f9f1491214"
+        },
+        {
+          "field": "description",
+          "before": null,
+          "after": ""
+        },
+        {
+          "field": "isActive",
+          "before": null,
+          "after": true
+        },
+        {
+          "field": "sortOrder",
+          "before": null,
+          "after": 5
+        }
+      ]
+    },
+    {
+      "collection": "vendorServices",
+      "action": "insert",
+      "id": "6b3389a1a616f4ade8ccbb40",
+      "slug": "mandala-floor-designs",
+      "fields": [
+        {
+          "field": "name",
+          "before": null,
+          "after": "Mandala Floor Designs"
+        },
+        {
+          "field": "slug",
+          "before": null,
+          "after": "mandala-floor-designs"
+        },
+        {
+          "field": "categoryId",
+          "before": null,
+          "after": "6af81107853bb4f9f1491214"
+        },
+        {
+          "field": "description",
+          "before": null,
+          "after": ""
+        },
+        {
+          "field": "isActive",
+          "before": null,
+          "after": true
+        },
+        {
+          "field": "sortOrder",
+          "before": null,
+          "after": 6
+        }
+      ]
+    },
+    {
+      "collection": "vendorServices",
+      "action": "insert",
+      "id": "6b3389a1a616f4ade8ccbb42",
+      "slug": "customized-theme-designs",
+      "fields": [
+        {
+          "field": "name",
+          "before": null,
+          "after": "Customized Theme Designs"
+        },
+        {
+          "field": "slug",
+          "before": null,
+          "after": "customized-theme-designs"
+        },
+        {
+          "field": "categoryId",
+          "before": null,
+          "after": "6af81107853bb4f9f1491214"
+        },
+        {
+          "field": "description",
+          "before": null,
+          "after": ""
+        },
+        {
+          "field": "isActive",
+          "before": null,
+          "after": true
+        },
+        {
+          "field": "sortOrder",
+          "before": null,
+          "after": 7
+        }
+      ]
+    },
+    {
+      "collection": "vendorServices",
+      "action": "insert",
+      "id": "6b3389a1a616f4ade8ccbb44",
+      "slug": "diwali-and-festival-designs",
+      "fields": [
+        {
+          "field": "name",
+          "before": null,
+          "after": "Diwali & Festival Designs"
+        },
+        {
+          "field": "slug",
+          "before": null,
+          "after": "diwali-and-festival-designs"
+        },
+        {
+          "field": "categoryId",
+          "before": null,
+          "after": "6af81107853bb4f9f1491214"
+        },
+        {
+          "field": "description",
+          "before": null,
+          "after": ""
+        },
+        {
+          "field": "isActive",
+          "before": null,
+          "after": true
+        },
+        {
+          "field": "sortOrder",
+          "before": null,
+          "after": 8
+        }
+      ]
+    },
+    {
+      "collection": "vendorServices",
+      "action": "insert",
+      "id": "6b3389a1a616f4ade8ccbb46",
+      "slug": "personalized-rangoli-designs",
+      "fields": [
+        {
+          "field": "name",
+          "before": null,
+          "after": "Personalized Rangoli Designs"
+        },
+        {
+          "field": "slug",
+          "before": null,
+          "after": "personalized-rangoli-designs"
+        },
+        {
+          "field": "categoryId",
+          "before": null,
+          "after": "6af81107853bb4f9f1491214"
+        },
+        {
+          "field": "description",
+          "before": null,
+          "after": ""
+        },
+        {
+          "field": "isActive",
+          "before": null,
+          "after": true
+        },
+        {
+          "field": "sortOrder",
+          "before": null,
+          "after": 9
+        }
+      ]
+    },
+    {
+      "collection": "vendorServices",
+      "action": "insert",
+      "id": "6b3389a1a616f4ade8ccbb48",
+      "slug": "wedding-corporate-party",
+      "fields": [
+        {
+          "field": "name",
+          "before": null,
+          "after": "Wedding, Corporate, Party"
+        },
+        {
+          "field": "slug",
+          "before": null,
+          "after": "wedding-corporate-party"
+        },
+        {
+          "field": "categoryId",
+          "before": null,
+          "after": "6af81107853bb4f9f1491210"
+        },
+        {
+          "field": "description",
+          "before": null,
+          "after": ""
+        },
+        {
+          "field": "isActive",
+          "before": null,
+          "after": true
+        },
+        {
+          "field": "sortOrder",
+          "before": null,
+          "after": 0
+        }
+      ]
+    },
+    {
+      "collection": "vendorServices",
+      "action": "insert",
+      "id": "6b3389a1a616f4ade8ccbb4a",
+      "slug": "solo-duet-group",
+      "fields": [
+        {
+          "field": "name",
+          "before": null,
+          "after": "Solo, Duet, Group"
+        },
+        {
+          "field": "slug",
+          "before": null,
+          "after": "solo-duet-group"
+        },
+        {
+          "field": "categoryId",
+          "before": null,
+          "after": "6af81107853bb4f9f1491210"
+        },
+        {
+          "field": "description",
+          "before": null,
+          "after": ""
+        },
+        {
+          "field": "isActive",
+          "before": null,
+          "after": true
+        },
+        {
+          "field": "sortOrder",
+          "before": null,
+          "after": 1
+        }
+      ]
+    },
+    {
+      "collection": "vendorServices",
+      "action": "insert",
+      "id": "6b3389a1a616f4ade8ccbb4c",
+      "slug": "bollywood-rock-acoustic",
+      "fields": [
+        {
+          "field": "name",
+          "before": null,
+          "after": "Bollywood, Rock, Acoustic"
+        },
+        {
+          "field": "slug",
+          "before": null,
+          "after": "bollywood-rock-acoustic"
+        },
+        {
+          "field": "categoryId",
+          "before": null,
+          "after": "6af81107853bb4f9f1491210"
+        },
+        {
+          "field": "description",
+          "before": null,
+          "after": ""
+        },
+        {
+          "field": "isActive",
+          "before": null,
+          "after": true
+        },
+        {
+          "field": "sortOrder",
+          "before": null,
+          "after": 2
+        }
+      ]
+    },
+    {
+      "collection": "vendorServices",
+      "action": "insert",
+      "id": "6b3389a1a616f4ade8ccbb4e",
+      "slug": "solo-group-couple",
+      "fields": [
+        {
+          "field": "name",
+          "before": null,
+          "after": "Solo, Group, Couple"
+        },
+        {
+          "field": "slug",
+          "before": null,
+          "after": "solo-group-couple"
+        },
+        {
+          "field": "categoryId",
+          "before": null,
+          "after": "6af81107853bb4f9f1491210"
+        },
+        {
+          "field": "description",
+          "before": null,
+          "after": ""
+        },
+        {
+          "field": "isActive",
+          "before": null,
+          "after": true
+        },
+        {
+          "field": "sortOrder",
+          "before": null,
+          "after": 3
+        }
+      ]
+    },
+    {
+      "collection": "vendorServices",
+      "action": "insert",
+      "id": "6b3389a1a616f4ade8ccbb50",
+      "slug": "celebrity-performances",
+      "fields": [
+        {
+          "field": "name",
+          "before": null,
+          "after": "Celebrity Performances"
+        },
+        {
+          "field": "slug",
+          "before": null,
+          "after": "celebrity-performances"
+        },
+        {
+          "field": "categoryId",
+          "before": null,
+          "after": "6af81107853bb4f9f1491210"
+        },
+        {
+          "field": "description",
+          "before": null,
+          "after": ""
+        },
+        {
+          "field": "isActive",
+          "before": null,
+          "after": true
+        },
+        {
+          "field": "sortOrder",
+          "before": null,
+          "after": 4
+        }
+      ]
+    },
+    {
+      "collection": "vendorServices",
+      "action": "insert",
+      "id": "6b3389a1a616f4ade8ccbb52",
+      "slug": "stage-close-up-magic",
+      "fields": [
+        {
+          "field": "name",
+          "before": null,
+          "after": "Stage, Close-up Magic"
+        },
+        {
+          "field": "slug",
+          "before": null,
+          "after": "stage-close-up-magic"
+        },
+        {
+          "field": "categoryId",
+          "before": null,
+          "after": "6af81107853bb4f9f1491210"
+        },
+        {
+          "field": "description",
+          "before": null,
+          "after": ""
+        },
+        {
+          "field": "isActive",
+          "before": null,
+          "after": true
+        },
+        {
+          "field": "sortOrder",
+          "before": null,
+          "after": 5
+        }
+      ]
+    },
+    {
+      "collection": "vendorServices",
+      "action": "insert",
+      "id": "6b3389a1a616f4ade8ccbb54",
+      "slug": "celebrity-mimicry",
+      "fields": [
+        {
+          "field": "name",
+          "before": null,
+          "after": "Celebrity Mimicry"
+        },
+        {
+          "field": "slug",
+          "before": null,
+          "after": "celebrity-mimicry"
+        },
+        {
+          "field": "categoryId",
+          "before": null,
+          "after": "6af81107853bb4f9f1491210"
+        },
+        {
+          "field": "description",
+          "before": null,
+          "after": ""
+        },
+        {
+          "field": "isActive",
+          "before": null,
+          "after": true
+        },
+        {
+          "field": "sortOrder",
+          "before": null,
+          "after": 6
+        }
+      ]
+    },
+    {
+      "collection": "vendorServices",
+      "action": "insert",
+      "id": "6b3389a1a616f4ade8ccbb56",
+      "slug": "classical-instrumental",
+      "fields": [
+        {
+          "field": "name",
+          "before": null,
+          "after": "Classical, Instrumental"
+        },
+        {
+          "field": "slug",
+          "before": null,
+          "after": "classical-instrumental"
+        },
+        {
+          "field": "categoryId",
+          "before": null,
+          "after": "6af81107853bb4f9f1491210"
+        },
+        {
+          "field": "description",
+          "before": null,
+          "after": ""
+        },
+        {
+          "field": "isActive",
+          "before": null,
+          "after": true
+        },
+        {
+          "field": "sortOrder",
+          "before": null,
+          "after": 7
+        }
+      ]
+    },
+    {
+      "collection": "vendorServices",
+      "action": "insert",
+      "id": "6b3389a1a616f4ade8ccbb58",
+      "slug": "fire-led-shows",
+      "fields": [
+        {
+          "field": "name",
+          "before": null,
+          "after": "Fire, LED Shows"
+        },
+        {
+          "field": "slug",
+          "before": null,
+          "after": "fire-led-shows"
+        },
+        {
+          "field": "categoryId",
+          "before": null,
+          "after": "6af81107853bb4f9f1491210"
+        },
+        {
+          "field": "description",
+          "before": null,
+          "after": ""
+        },
+        {
+          "field": "isActive",
+          "before": null,
+          "after": true
+        },
+        {
+          "field": "sortOrder",
+          "before": null,
+          "after": 8
+        }
+      ]
+    }
+  ],
+  "stale": [
+    {
+      "collection": "categories",
+      "id": "6af81107853bb4f9f1491284",
+      "slug": "continental-thai-italian-chinese",
+      "action": "retain"
+    },
+    {
+      "collection": "categories",
+      "id": "6af81107853bb4f9f1491418",
+      "slug": "anchor",
+      "action": "retain"
+    },
+    {
+      "collection": "categories",
+      "id": "6af81107853bb4f9f1491420",
+      "slug": "special-shows-and-attractions",
+      "action": "retain"
+    },
+    {
+      "collection": "categories",
+      "id": "6af81107853bb4f9f149144c",
+      "slug": "party-planners",
+      "action": "retain"
+    },
+    {
+      "collection": "categories",
+      "id": "6af81107853bb4f9f1491422",
+      "slug": "bhajan-and-kirtan-groups",
+      "action": "retain"
+    },
+    {
+      "collection": "categories",
+      "id": "6af81107853bb4f9f1491452",
+      "slug": "sports-event-planners",
+      "action": "retain"
+    },
+    {
+      "collection": "categories",
+      "id": "6af81107853bb4f9f149141a",
+      "slug": "singers-and-dancers",
+      "action": "retain"
+    },
+    {
+      "collection": "categories",
+      "id": "6af81107853bb4f9f149141c",
+      "slug": "artist",
+      "action": "retain"
+    },
+    {
+      "collection": "categories",
+      "id": "6af81107853bb4f9f149141e",
+      "slug": "garba-and-dandiya-groups",
+      "action": "retain"
+    },
+    {
+      "collection": "categories",
+      "id": "6af81107853bb4f9f1491444",
+      "slug": "corporate-rangoli",
+      "action": "retain"
+    },
+    {
+      "collection": "categories",
+      "id": "6af81107853bb4f9f149144a",
+      "slug": "wedding-planners",
+      "action": "retain"
+    },
+    {
+      "collection": "categories",
+      "id": "6af81107853bb4f9f149127e",
+      "slug": "north-indian-mughlai",
+      "action": "retain"
+    },
+    {
+      "collection": "categories",
+      "id": "6af81107853bb4f9f14912dc",
+      "slug": "arabic-mehndi",
+      "action": "retain"
+    },
+    {
+      "collection": "categories",
+      "id": "6af81107853bb4f9f149144e",
+      "slug": "festival-and-cultural-event-planners",
+      "action": "retain"
+    },
+    {
+      "collection": "categories",
+      "id": "6af81107853bb4f9f1491450",
+      "slug": "concert-and-show-planners",
+      "action": "retain"
+    },
+    {
+      "collection": "vendorServices",
+      "id": "6b1b2f46592d00ef188ef41a",
+      "slug": "anchor",
+      "action": "retain"
+    },
+    {
+      "collection": "vendorServices",
+      "id": "6b1b2f46592d00ef188ef41b",
+      "slug": "singers-and-dancers",
+      "action": "retain"
+    },
+    {
+      "collection": "vendorServices",
+      "id": "6b1b2f46592d00ef188ef41c",
+      "slug": "artist",
+      "action": "retain"
+    },
+    {
+      "collection": "vendorServices",
+      "id": "6b1b2f46592d00ef188ef41d",
+      "slug": "garba-and-dandiya-groups",
+      "action": "retain"
+    },
+    {
+      "collection": "vendorServices",
+      "id": "6b1b2f46592d00ef188ef41e",
+      "slug": "special-shows-and-attractions",
+      "action": "retain"
+    },
+    {
+      "collection": "vendorServices",
+      "id": "6b1b2f46592d00ef188ef41f",
+      "slug": "bhajan-and-kirtan-groups",
+      "action": "retain"
+    }
+  ],
+  "unresolved": []
+}

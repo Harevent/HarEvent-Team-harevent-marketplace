@@ -23,6 +23,9 @@ const envSchema = z
     EMAIL_FROM: z.string().trim().optional(),
 
     FRONTEND_URL: z.string().trim().url().optional(),
+    RAZORPAY_KEY_ID: z.string().trim().optional(),
+RAZORPAY_KEY_SECRET: z.string().trim().optional(),
+RAZORPAY_WEBHOOK_SECRET: z.string().trim().optional(),
   })
   .superRefine((data, ctx) => {
     if (data.NODE_ENV === "production" && !data.CLIENT_URL) {

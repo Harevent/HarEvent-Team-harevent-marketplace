@@ -721,10 +721,6 @@ async function approveVendor(req, res, next) {
       }
 
     // Debug: Check services saved in vendor onboarding.
-console.log(
-  "APPROVAL ONBOARDING SERVICES:",
-  JSON.stringify(onboarding.services, null, 2)
-);
 
 // Validate selected vendor services.
 const selectedServiceIds = [
@@ -741,7 +737,7 @@ const selectedServiceIds = [
   ),
 ];
 
-console.log("EXTRACTED SELECTED SERVICE IDS:", selectedServiceIds);
+
 
       if (
         selectedServiceIds.some(
@@ -1134,10 +1130,10 @@ async function updateVendorActivationStatus(req, res, next) {
           isActive: body.isActive,
         },
       },
-      {
-        new: true,
-        runValidators: true,
-      },
+     {
+  returnDocument: "after",
+  runValidators: true,
+},
     );
 
     if (!vendor) {
@@ -1212,8 +1208,8 @@ async function suspendVendor(req, res, next) {
         },
       },
       {
-        new: true,
-        runValidators: true,
+         returnDocument: "after",
+  runValidators: true,
       },
     );
 
@@ -1276,7 +1272,7 @@ async function reactivateVendor(req, res, next) {
         },
       },
       {
-        new: true,
+        returnDocument: "after",
         runValidators: true,
       },
     );

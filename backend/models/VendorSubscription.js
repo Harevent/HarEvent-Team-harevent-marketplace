@@ -1,3 +1,4 @@
+
 const mongoose = require("mongoose");
 
 const priceBreakdownSchema = new mongoose.Schema(
@@ -39,12 +40,14 @@ const vendorSubscriptionSchema = new mongoose.Schema(
       required: true,
       immutable: true,
     },
+
     planId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "SubscriptionPlan",
       required: true,
       immutable: true,
     },
+
     selectedCategoryIds: {
       type: [
         {
@@ -64,6 +67,7 @@ const vendorSubscriptionSchema = new mongoose.Schema(
         message: "Select at least one unique, non-null Category ID",
       },
     },
+
     priceBreakdown: {
       type: [priceBreakdownSchema],
       default: [],
@@ -88,7 +92,9 @@ const vendorSubscriptionSchema = new mongoose.Schema(
               return true;
             }
 
-            const selectedIds = new Set(this.selectedCategoryIds.map(String));
+            const selectedIds = new Set(
+              this.selectedCategoryIds.map(String),
+            );
 
             const breakdownIds = new Set(
               values
@@ -107,6 +113,7 @@ const vendorSubscriptionSchema = new mongoose.Schema(
         },
       ],
     },
+
     finalAmount: {
       type: Number,
       required: true,
@@ -117,34 +124,64 @@ const vendorSubscriptionSchema = new mongoose.Schema(
         message: "Final amount must be a finite number",
       },
     },
+
     status: {
       type: String,
       required: true,
-      enum: ["pending", "active", "expired", "cancelled"],
+      enum: ["pending", "scheduled", "active", "expired", "cancelled"],
       default: "pending",
     },
-    startsAt: {
-      type: Date,
-      required: function () {
-        return this.status === "active";
-      },
-      default: null,
+
+  startsAt: {
+  type: Date,
+  required: function () {
+    return ["active", "scheduled"].includes(this.status);
+  },
+  default: null,
+},
+
+expiresAt: {
+  type: Date,
+  required: function () {
+    return ["active", "scheduled"].includes(this.status);
+  },
+  default: null,
+  validate: {
+    validator(value) {
+      if (["active", "scheduled"].includes(this.status)) {
+        return (
+          value instanceof Date &&
+          !Number.isNaN(value.getTime()) &&
+          this.startsAt instanceof Date &&
+          !Number.isNaN(this.startsAt.getTime()) &&
+          value > this.startsAt
+        );
+      }
+
+      return value == null || (
+        this.startsAt instanceof Date &&
+        value > this.startsAt
+      );
     },
-    expiresAt: {
-      type: Date,
-      default: null,
-      validate: {
-        validator(value) {
-          return (
-            value == null || this.startsAt == null || value > this.startsAt
-          );
-        },
-        message: "Subscription expiry must be after its start date",
-      },
-    },
+    message: "Subscription expiry must be after its start date",
+  },
+},
     paymentId: {
       type: String,
       trim: true,
+    },
+
+    razorpayOrderId: {
+      type: String,
+      trim: true,
+      unique: true,
+      sparse: true,
+    },
+
+    paymentStatus: {
+      type: String,
+      enum: ["created", "pending", "paid", "failed", "refunded"],
+      default: "pending",
     },
   },
   { timestamps: true },
@@ -152,6 +189,7 @@ const vendorSubscriptionSchema = new mongoose.Schema(
 
 vendorSubscriptionSchema.pre("validate", function () {
   if (this.isNew) return;
+
   for (const field of [
     "vendorId",
     "planId",
@@ -168,11 +206,21 @@ vendorSubscriptionSchema.pre("validate", function () {
   }
 });
 
-vendorSubscriptionSchema.index({ vendorId: 1, status: 1, createdAt: -1 });
+vendorSubscriptionSchema.index({
+  vendorId: 1,
+  status: 1,
+  createdAt: -1,
+});
 
 vendorSubscriptionSchema.index(
   { vendorId: 1 },
-  { unique: true, partialFilterExpression: { status: "active" } },
+  {
+    unique: true,
+    partialFilterExpression: { status: "active" },
+  },
 );
 
-module.exports = mongoose.model("VendorSubscription", vendorSubscriptionSchema);
+module.exports = mongoose.model(
+  "VendorSubscription",
+  vendorSubscriptionSchema,
+);

@@ -80,7 +80,7 @@ const showChangesRequested =
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="flex items-center gap-3.5">
                 <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-[#E0E1DD] bg-[#1B263B]">
-                  {account.profilePhoto ? (
+                  {account?.profilePhoto ? (
                     <img
                       src={account.profilePhoto}
                       alt={account.businessName}
@@ -88,7 +88,7 @@ const showChangesRequested =
                     />
                   ) : (
                     <div className="flex h-full w-full items-center justify-center text-[20px] font-bold text-[#E0E1DD]">
-                      {account.businessName.slice(0, 1).toUpperCase()}
+                     {(account?.businessName || "V").slice(0, 1).toUpperCase()}
                     </div>
                   )}
                 </div>
@@ -254,7 +254,7 @@ const showChangesRequested =
                     Current Plan
                   </p>
                   <p className="text-[16px] font-bold text-white">
-                    {activePlan.name}
+                    {activePlan?.name || "No Active Plan"}
                   </p>
                 </div>
               </div>

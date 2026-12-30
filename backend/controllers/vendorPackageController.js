@@ -228,7 +228,7 @@ async function toggleMyPackagePublish(req, res, next) {
         $set: { published },
       },
       {
-        new: true,
+       returnDocument: "after",
         runValidators: true,
       },
     );
