@@ -122,12 +122,26 @@ app.use((req, res) => {
 
 // Centralized error handler.
 function errorHandler(err, req, res, next) {
- console.error("Unhandled error:", {
+console.error("Unhandled error:", {
   name: err?.name,
   message: err?.message,
   status: err?.status,
   statusCode: err?.statusCode,
   code: err?.code,
+
+  errors: err?.errors
+    ? Object.fromEntries(
+        Object.entries(err.errors).map(([key, value]) => [
+          key,
+          {
+            message: value.message,
+            path: value.path,
+            kind: value.kind,
+          },
+        ])
+      )
+    : undefined,
+
   stack: err?.stack,
 });
 

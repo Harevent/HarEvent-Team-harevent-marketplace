@@ -128,10 +128,7 @@ async function handleRazorpayWebhook(req, res) {
       // can be retried by Razorpay.
     }
 
-    console.log("Verified Razorpay webhook:", {
-      eventId,
-      event: eventName,
-    });
+ 
 
     // Process captured payments.
     if (eventName === "payment.captured") {
@@ -159,10 +156,7 @@ if (
         currency: payment.currency,
       });
 
-      console.log("Razorpay payment applied successfully:", {
-        paymentId: payment.id,
-        orderId: payment.order_id,
-      });
+   
     }
 
     // Mark processed only after the business logic succeeds.

@@ -20,12 +20,7 @@ let razorpayClient;
 function getRazorpayClient() {
   const keyId = process.env.RAZORPAY_KEY_ID;
   const keySecret = process.env.RAZORPAY_KEY_SECRET;
-  console.log("Razorpay configuration:", {
-  keyIdPresent: Boolean(keyId),
-  keyIdPrefix: keyId?.slice(0, 9),
-  keySecretPresent: Boolean(keySecret),
-  keySecretLength: keySecret?.length,
-});
+
 
   if (!keyId || !keySecret) {
     throw new Error("Razorpay API credentials are not configured.");

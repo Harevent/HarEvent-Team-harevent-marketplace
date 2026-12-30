@@ -197,7 +197,7 @@ async function applyCapturedPayment({
           : now;
 
         const expiresAt = addBillingPeriod(startsAt, plan.billingPeriod);
-
+const nextStatus = startsAt > now ? "scheduled" : "active";
         // Expire old active subscriptions before activating a new one.
         await VendorSubscription.updateMany(
           {
@@ -211,37 +211,14 @@ async function applyCapturedPayment({
           { session },
         );
 
-        const nextStatus =
-          startsAt.getTime() > now.getTime() ? "scheduled" : "active";
 
-        const updatedSubscription =
-          await VendorSubscription.findOneAndUpdate(
-            {
-              _id: subscription._id,
-              status: "pending",
-              paymentStatus: { $in: ["created", "pending"] },
-            },
-            {
-              $set: {
-                paymentId,
-                paymentStatus: "paid",
-                startsAt,
-                expiresAt,
-                status: nextStatus,
-              },
-            },
-            {
-              new: true,
-              runValidators: true,
-              session,
-            },
-          );
+subscription.paymentId = paymentId;
+subscription.paymentStatus = "paid";
+subscription.startsAt = startsAt;
+subscription.expiresAt = expiresAt;
+subscription.status = nextStatus;
 
-        if (!updatedSubscription) {
-          throw new Error(
-            "Subscription payment was already processed or is no longer pending.",
-          );
-        }
+const updatedSubscription = await subscription.save({ session });
 
         result = {
           subscription: updatedSubscription,

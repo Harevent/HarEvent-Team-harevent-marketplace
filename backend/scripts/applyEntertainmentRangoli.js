@@ -636,9 +636,7 @@ await validateProposedState(
         "Only the exact saved Entertainment and Rangoli insertion IDs are in scope.",
     };
 
-    console.log(
-      JSON.stringify(report, null, 2)
-    );
+
 
     if (options.mode === "check") {
       return;
@@ -656,9 +654,7 @@ await validateProposedState(
       RECOVERY_ROOT
     );
 
-    console.log(
-      `Verified backup and journal: ${recovery.directory}`
-    );
+  
 
     for (const [
       collection,
@@ -760,9 +756,7 @@ await validateProposedState(
       )
     );
 
-    console.log(
-      "Entertainment and Rangoli insertions committed and verified."
-    );
+ 
   } catch (error) {
     let status = committed
       ? "committed-followup-failed"

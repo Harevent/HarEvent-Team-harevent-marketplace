@@ -482,11 +482,14 @@ vendorSchema.index({
 vendorSchema.pre("validate", async function () {
   if (!this.isNew || this.publicVendorId) return;
 
-  const counter = await Counter.findOneAndUpdate(
-    { _id: "vendor" },
-    { $inc: { sequence: 1 } },
-    { new: true, upsert: true },
-  );
+ const counter = await Counter.findOneAndUpdate(
+  { _id: "vendor" },
+  { $inc: { sequence: 1 } },
+  {
+    returnDocument: "after",
+    upsert: true,
+  },
+);
 
   this.publicVendorId = `HEV${String(counter.sequence).padStart(2, "0")}`;
 });

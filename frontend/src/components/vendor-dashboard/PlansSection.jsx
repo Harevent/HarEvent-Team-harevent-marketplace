@@ -142,27 +142,27 @@ export default function PlansSection() {
 
         handler: async (paymentResponse) => {
           try {
-            const verificationResponse =
-              await verifyMyVendorSubscriptionPayment({
-                razorpay_order_id: paymentResponse.razorpay_order_id,
-                razorpay_payment_id: paymentResponse.razorpay_payment_id,
-                razorpay_signature: paymentResponse.razorpay_signature,
-              });
+           const verificationResponse =
+  await verifyMyVendorSubscriptionPayment({
+    razorpay_order_id: paymentResponse.razorpay_order_id,
+    razorpay_payment_id: paymentResponse.razorpay_payment_id,
+    razorpay_signature: paymentResponse.razorpay_signature,
+  });
 
-            if (!verificationResponse?.success) {
-              throw new Error(
-                verificationResponse?.message ||
-                  "Payment verification failed.",
-              );
-            }
+if (!verificationResponse?.success) {
+  throw new Error(
+    verificationResponse?.message ||
+      "Payment verification failed.",
+  );
+}
 
-            setToast(
-              verificationResponse.message ||
-                "Payment verified successfully.",
-            );
+sessionStorage.setItem(
+  "membershipPaymentSuccess",
+  verificationResponse.message ||
+    "Payment successful! Your membership has been updated.",
+);
 
-            // Reload dashboard data so the actual subscription is displayed.
-            window.location.reload();
+window.location.reload();
           } catch (error) {
             setCheckoutError(
               error?.message ||

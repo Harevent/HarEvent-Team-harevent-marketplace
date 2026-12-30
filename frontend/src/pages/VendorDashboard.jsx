@@ -275,7 +275,28 @@ export default function VendorDashboard() {
   const [notifPopoverOpen, setNotifPopoverOpen] = useState(false);
   const notifMenuRef = useRef(null);
   const [previewModalOpen, setPreviewModalOpen] = useState(false);
-  const [toast, setToast] = useState("");
+  const [toast, setToast] = useState(() => {
+  const savedMessage = sessionStorage.getItem(
+    "membershipPaymentSuccess",
+  );
+
+  if (savedMessage) {
+    sessionStorage.removeItem("membershipPaymentSuccess");
+    return savedMessage;
+  }
+
+  return "";
+});
+
+const toastShownRef = useRef(false);
+
+useEffect(() => {
+  if (!toast || toastShownRef.current) return;
+
+  toastShownRef.current = true;
+  hotToast.success(toast);
+  setToast("");
+}, [toast]);
 
   // Vendor-specific membership pricing from MongoDB.
 const [subscriptionPricing, setSubscriptionPricing] = useState(null);
