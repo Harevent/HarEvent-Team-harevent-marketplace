@@ -7,8 +7,7 @@ import {
   X,
   ChevronDown,
   ArrowRight,
-  ShieldCheck,
-  Heart,
+
 } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 

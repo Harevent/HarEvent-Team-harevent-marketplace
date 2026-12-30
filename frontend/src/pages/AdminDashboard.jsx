@@ -39,8 +39,6 @@ import ReportsAnalytics from "./admin/ReportsAnalytics";
 import AdminRoles, { DEFAULT_ROLES } from "./admin/AdminRoles";
 import AdminPlaceholder from "./admin/AdminPlaceholder";
 import {
-  INITIAL_ADMIN_VENDORS,
-  INITIAL_PROFILE_CHANGES,
   INITIAL_ADMIN_CUSTOMERS,
   INITIAL_EVENT_CATEGORIES,
   INITIAL_VENDOR_CATEGORIES,

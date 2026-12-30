@@ -212,35 +212,7 @@ window.location.reload();
           Compare Basic, Gold, and Platinum vendor packages on HarEvent.
         </p>
 
-        {subscriptionPricing?.category?.name && (
-          <p className="mt-2 text-[12px] font-medium text-[#778DA9]">
-            Pricing category: {subscriptionPricing.category.name}
-          </p>
-        )}
-
-        {pricingError && (
-          <p className="mt-2 text-[12px] text-red-600">
-            {pricingError}
-          </p>
-        )}
-
-        {subscriptionError && (
-          <p className="mt-2 text-[12px] text-red-600">
-            {subscriptionError}
-          </p>
-        )}
-
-        {subscriptionLoading && (
-          <p className="mt-2 text-[12px] text-[#778DA9]">
-            Checking your current membership...
-          </p>
-        )}
-
-        {checkoutError && (
-          <p className="mt-3 text-[13px] text-red-600">
-            {checkoutError}
-          </p>
-        )}
+       
       </div>
 
       <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">

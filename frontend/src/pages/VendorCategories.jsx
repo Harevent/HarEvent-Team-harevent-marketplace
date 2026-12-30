@@ -5,7 +5,6 @@ import {
   ChevronLeft,
   ChevronRight,
   ListChecks,
-  MapPin,
   Search,
   SlidersHorizontal,
   X,
@@ -1191,6 +1190,8 @@ function VendorDirectory({
                         key={vendor.id}
                         vendor={vendor}
                         index={index}
+                        showCategory={false}
+                        locationBelowName
                         locationLabel={city || undefined}
                       />
                     ))}
