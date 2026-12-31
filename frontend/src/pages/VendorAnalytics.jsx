@@ -2,6 +2,7 @@ import { useId, useMemo, useState } from "react";
 import { BarChart3, Calendar, Eye, MessageSquare, MousePointer, TrendingUp } from "lucide-react";
 import "./VendorAnalytics.css";
 
+const COLORS = ["#415a77", "#1b263b", "#778da9", "#829389", "#b08a68", "#a7adb7"];
 const count = (rows, field) => {
   const groups = new Map();
   rows.forEach((row) => {
@@ -85,6 +86,12 @@ function Breakdown({ title, subtitle, groups, variant }) {
   const entries = compactGroups(groups);
   const total = entries.reduce((sum, [, n]) => sum + n, 0);
   const colors = PALETTES[variant];
+  let angle = 0;
+  const segments = entries.map(([, n], i) => {
+    const start = angle;
+    angle += n / total * 100;
+    return `${colors[i]} ${start}% ${angle}%`;
+  });
   const legend = <ul className="vd-legend">{entries.map(([label, n], i) => <li key={label}>
     <span className="vd-legend-dot" style={{ background: colors[i] }} />
     <span>{label}</span><strong>{n} <small>({percent(n, total)})</small></strong>
@@ -97,9 +104,9 @@ function Breakdown({ title, subtitle, groups, variant }) {
           <div><span>{label}</span><strong>{percent(n, total)}</strong></div>
           <div className="vd-source-track"><i style={{ width: percent(n, total), background: colors[i] }} /></div>
         </button>)}
-      </div> : variant === "cities" ? <div className="vd-city-chart" role="img" aria-label={entries.map(([label, n]) => `${label}: ${n} views`).join(", ")}>
+      </div> : variant === "cities" ? <div className="vd-city-chart" role="group" aria-label={entries.map(([label, n]) => `${label}: ${n} views`).join(", ")}>
         {entries.map(([label, n], i) => <button type="button" key={label} className={`vd-city-column ${active === label ? "is-highlighted" : ""}`} {...interaction(label, `${label}: ${n} views`)}>
-          <strong>{n}</strong><div className="vd-city-track"><i style={{ height: `${n / Math.max(...entries.map(([, value]) => value)) * 100}%`, background: colors[i] }} /></div>
+          <strong>{n}</strong><div className="vd-city-track"><i style={{ width: `${n / Math.max(...entries.map(([, value]) => value)) * 100}%`, background: colors[i] }} /></div>
           <span>{label}</span>
         </button>)}
       </div> : <div className="vd-type-chart">
@@ -107,7 +114,7 @@ function Breakdown({ title, subtitle, groups, variant }) {
           {entries.map(([label, n], i) => <button type="button" key={label} {...interaction(label, `${label}: ${n} enquiries`)} title={`${label}: ${n}`} style={{ flex: n, background: colors[i] }} />)}
         </div>{legend}
       </div>}
-    {active && variant !== "status" && <p className="vd-breakdown-detail" role="status">{active}</p>}
+    {active && variant !== "status" && <p className="vd-breakdown-detail" role="status">{active} · {entries.find(([label]) => label === active)?.[1]} {variant === "types" ? "enquiries" : "views"}</p>}
   </section>;
 }
 
@@ -263,14 +270,9 @@ export default function VendorAnalytics({ views, enquiries, bookings, campaigns 
       <ActivityChart buckets={buckets} />
       <Breakdown variant="status" title="Enquiry status" subtitle="Current status of enquiries received in this period" groups={count(selectedEnquiries, "status")} />
     </div>
-    <div className="vd-section-heading"><div><p className="vd-analytics-kicker">Audience intelligence</p><h3>Explore your audience</h3></div><span>Selected period</span></div>
-    <div className="vd-analytics-grid">
-      <Breakdown variant="sources" title="Discovery sources" subtitle="Where profile views came from" groups={count(selectedViews, "source")} />
-      <Breakdown variant="cities" title="Views by city" subtitle="Cities with the most profile views" groups={count(selectedViews, "city")} />
-      <Breakdown variant="types" title="Enquiry types" subtitle="Events customers enquired about" groups={count(selectedEnquiries, "eventType")} />
-    </div>
-    <div className="vd-section-heading"><div><p className="vd-analytics-kicker">Business performance</p><h3>Operations & campaigns</h3></div></div>
-    <div className="vd-analytics-operations">
+    <div className="vd-section-heading"><div><p className="vd-analytics-kicker">Business insights</p><h3>Audience & advertising</h3></div></div>
+    <div className="vd-insights-layout">
+      <Breakdown variant="cities" title="Views by city" subtitle="Top three cities by profile views" groups={count(selectedViews, "city").slice(0, 3)} />
     <section className="vd-analytics-panel vd-response-panel">
       <div className="vd-chart-heading"><h3>Response time</h3><MessageSquare size={20} /></div>
       <p className="vd-analytics-muted">{averageReply === null ? "No recorded first reply times for this period." : `Average first reply: ${averageReply} minutes across ${replyMinutes.length} enquiries.`}</p>
@@ -282,7 +284,6 @@ export default function VendorAnalytics({ views, enquiries, bookings, campaigns 
         return <div key={status}><span>{status}</span><div className="vd-outcome-track"><i style={{ width: percent(n, selectedBookings.length) === "—" ? "0%" : percent(n, selectedBookings.length) }} /></div><strong>{n}</strong></div>;
       })}</div>
     </section>
-    </div>
     <section className="vd-analytics-panel vd-ad-panel">
       <div className="vd-chart-heading"><div><h3>Advertising performance</h3><p className="vd-analytics-muted">Campaign totals across all time</p></div><MousePointer size={18} /></div>
       <div className="vd-ad-summary">
@@ -293,6 +294,7 @@ export default function VendorAnalytics({ views, enquiries, bookings, campaigns 
         <div><strong>{percent(c.clicks, c.impressions)}</strong><p>{c.clicks} clicks · {c.impressions} impressions · {money(c.spent)}</p></div>
       </div>) : <p className="vd-analytics-empty">No campaigns yet.</p>}</div>
     </section>
+    </div>
     <p className="vd-analytics-note">Enquiry dates use recorded receipt times. Booking conversion requires linked enquiry and booking records. Response time uses enquiries with a recorded first reply timestamp.</p>
   </div>;
 }

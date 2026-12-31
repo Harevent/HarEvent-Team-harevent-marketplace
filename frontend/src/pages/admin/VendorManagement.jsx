@@ -735,8 +735,11 @@ const filteredQueue = useMemo(() => {
     const matchesCategory =
       categoryFilter === "All" || vendor.category === categoryFilter;
 
-    const matchesKyc =
-      kycFilter === "All" || vendor.documents?.pan?.status === kycFilter;
+  
+const matchesKyc =
+  kycFilter === "All" ||
+  normalizeKycStatus(vendor.documents?.pan?.status) === kycFilter;
+
 
   const matchesDate = dateRange.includes(
   vendor.registrationDate || vendor.createdAt

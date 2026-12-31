@@ -2,6 +2,13 @@ import { auth } from "../firebase";
 import { signInWithCustomToken, onAuthStateChanged } from "firebase/auth";
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
+const clearAdminSession = () => {
+  localStorage.removeItem("harevent_admin_auth");
+  localStorage.removeItem("harevent_admin_token");
+  localStorage.removeItem("harevent_admin_user");
+
+  window.location.replace("/admin/login");
+};
 
 if (!API_BASE_URL) {
   throw new Error("VITE_API_BASE_URL is not configured.");
@@ -71,6 +78,7 @@ export const publicApiRequest = async (endpoint, options = {}) => {
  * Used exclusively by Admin Dashboard APIs.
  */
 
+
 export const adminApiRequest = async (endpoint, options = {}) => {
   const token = localStorage.getItem("harevent_admin_token");
 
@@ -97,11 +105,16 @@ export const adminApiRequest = async (endpoint, options = {}) => {
     ? await response.json()
     : await response.text();
 
-  if (!response.ok) {
-    const message =
-      typeof result === "object"
-        ? result.message || result.error || "Admin request failed."
-        : result || "Admin request failed.";
+ if (!response.ok) {
+  if (response.status === 401) {
+    clearAdminSession();
+    throw new Error("Admin session expired. Please log in again.");
+  }
+
+  const message =
+    typeof result === "object"
+      ? result.message || result.error || "Admin request failed."
+      : result || "Admin request failed.";
 
     const error = new Error(message);
     error.status = response.status;
@@ -113,11 +126,13 @@ export const adminApiRequest = async (endpoint, options = {}) => {
   return result;
 };
 
+
 export const adminApiRequestBlob = async (endpoint) => {
   const token = localStorage.getItem("harevent_admin_token");
 
   if (!token || token === "undefined") {
-    throw new Error("Admin authentication required. Please log in again.");
+    clearAdminSession();
+    throw new Error("Admin session expired. Please log in again.");
   }
 
   const response = await fetch(
@@ -140,7 +155,14 @@ export const adminApiRequestBlob = async (endpoint) => {
       // Keep the default error message.
     }
 
-    throw new Error(message);
+    if (response.status === 401) {
+      clearAdminSession();
+      throw new Error("Admin session expired. Please log in again.");
+    }
+
+    const error = new Error(message);
+    error.status = response.status;
+    throw error;
   }
 
   return response.blob();

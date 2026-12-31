@@ -48,6 +48,7 @@ import {
 } from "./admin/adminData";
 import "./AdminDashboard.css";
 import "./AdminConsole.css";
+import { getAdminCustomers } from "../services/adminCustomerService";
 
 const NAV = [
   {
@@ -56,52 +57,21 @@ const NAV = [
     icon: Store,
     items: ["Overview", "Approval Center", "All Vendors", "Location Wise Data"],
   },
-  {
-    id: "customers",
-    label: "Customer Management",
-    icon: Users,
-    items: ["Overview", "Customers", "Demand Insights"],
-  },
+  { id: "customers", label: "Customer Management", icon: Users, items: ["Overview", "Customers"] },
   {
     id: "categories",
     label: "Category Management",
     icon: Layers,
     items: ["Category Management"],
   },
-  {
-    id: "leads",
-    label: "Lead Management",
-    icon: FileCheck2,
-    items: [
-      "Lead Dashboard",
-      "Lead Assignment",
-      "Multiple Vendors – Multiple Leads",
-      "Multiple Leads – Multiple Vendors",
-      "Manual Vendor Assignment",
-      "Lead Assignment History",
-      "Lead Status Management",
-      "Lead Details",
-      "Date-wise Lead Priority",
-      "Lead Analytics & Reports",
-    ],
-  },
+  { id: "leads", label: "Lead Management", icon: FileCheck2, items: ["Overview", "All Leads", "Vendor Assignment", "Follow-ups", "Analytics"] },
   {
     id: "subscriptions",
     label: "Subscriptions & Packages",
     icon: BadgeCheck,
     items: ["Subscriptions & Packages"],
   },
-  {
-    id: "payments",
-    label: "Payment & Finance",
-    icon: Wallet,
-    items: [
-      "Payment Dashboard",
-      "Transaction Management",
-      "Subscription Payments",
-      "Reports & Tax",
-    ],
-  },
+   { id: "payments", label: "Payment & Finance", icon: Wallet, items: ["Finance Overview", "Transactions", "Subscription Payments", "Reports & Tax"] },
   {
     id: "advertise",
     label: "Advertise Management",
@@ -199,7 +169,9 @@ export default function AdminDashboard() {
   const [applicationsLoading, setApplicationsLoading] = useState(false);
   const [applicationsError, setApplicationsError] = useState("");
   const [profileChanges, setProfileChanges] = useState([]);
-  const [customers, setCustomers] = useState(INITIAL_ADMIN_CUSTOMERS);
+  const [customers, setCustomers] = useState([]);
+const [customersLoading, setCustomersLoading] = useState(false);
+const [customersError, setCustomersError] = useState("");
   const [eventCategories, setEventCategories] = useState(() =>
     readDemoSetting("admin_event_categories", INITIAL_EVENT_CATEGORIES),
   );
@@ -213,6 +185,8 @@ export default function AdminDashboard() {
   const [leadAssignments, setLeadAssignments] = useState(
     INITIAL_LEAD_ASSIGNMENTS,
   );
+
+  // Check authentication on mount
 
   useEffect(() => {
     const authed = localStorage.getItem("harevent_admin_auth") === "1";
@@ -427,6 +401,85 @@ setVendors(normalizedVendors);
   };
 }, []);
 
+//customer list loading effect
+useEffect(() => {
+  let cancelled = false;
+
+  const fetchCustomers = async () => {
+    setCustomersLoading(true);
+    setCustomersError("");
+
+    try {
+      const response = await getAdminCustomers({
+        page: 1,
+        limit: 50,
+      });
+
+      if (cancelled) return;
+
+      const realCustomers = Array.isArray(response.data)
+        ? response.data
+        : [];
+
+      const normalizedCustomers = realCustomers.map((customer) => {
+        const user = customer.userId || {};
+
+        const accountStatus =
+          user.accountStatus === "active"
+            ? "Active"
+            : user.accountStatus === "suspended"
+              ? "Blocked"
+              : "Inactive";
+
+        return {
+          ...customer,
+
+          // Real MongoDB customer ID
+          customerId: String(customer._id),
+
+          // Customer profile
+          name: user.fullName || "",
+          email: user.email || "",
+          phone: user.phoneNumber || "",
+          city: customer.city || "",
+          district: customer.district || "",
+          state: customer.state || "",
+
+          // Account data
+          accountStatus,
+          mobileVerified: Boolean(user.isPhoneVerified),
+          registrationDate: user.createdAt || customer.createdAt,
+          lastLoginAt: user.lastLoginAt || null,
+
+          // Counts will be connected to actual enquiry data separately
+          enquiries: 0,
+        };
+      });
+
+      setCustomers(normalizedCustomers);
+    } catch (error) {
+      if (!cancelled) {
+        setCustomersError(
+          error.message || "Failed to load customer records."
+        );
+      }
+    } finally {
+      if (!cancelled) {
+        setCustomersLoading(false);
+      }
+    }
+  };
+
+  if (localStorage.getItem("harevent_admin_auth") === "1") {
+    fetchCustomers();
+  }
+
+  return () => {
+    cancelled = true;
+  };
+}, []);
+
+
   useEffect(() => {
     writeDemoSetting("admin_event_categories", eventCategories);
     writeDemoSetting("admin_vendor_categories", vendorCategories);
@@ -460,6 +513,7 @@ setVendors(normalizedVendors);
   }
 
   function renderContent() {
+    
     if (!activeModule)
       return (
         <div className="ad-empty">
@@ -492,6 +546,8 @@ setVendors(normalizedVendors);
           customers={customers}
           setCustomers={setCustomers}
           leads={leads}
+          customersLoading={customersLoading}
+customersError={customersError}
         />
       );
     if (activeModule === "categories")

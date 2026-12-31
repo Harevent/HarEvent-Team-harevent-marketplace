@@ -81,7 +81,7 @@ export default function SubscriptionPackages({ vendors, categories }) {
         const amount = planPrice(plan, original.category, prices);
         const paymentStatus = amount ? "Pending" : "Not required";
         updated = { ...updated, planId: plan.id, amount, purchaseDate: date, startDate, expiryDate: plan.period === "none" ? "" : addPeriod(startDate, plan.period), status: "Active", paymentStatus,
-          events: [...(original.events || []), { type: draft.kind === "renew" ? "Renewal" : "Upgrade", date, amount, paymentStatus }] };
+          events: [...(original.events || []), { type: draft.kind === "renew" ? "Renewal" : "Upgrade", planId: plan.id, date, amount, paymentStatus }] };
       }
       persist(records.map((r) => r.id === updated.id ? updated : r)); setNotice("Subscription updated.");
     }
