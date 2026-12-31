@@ -78,29 +78,8 @@ const NAV = [
     icon: Megaphone,
     items: ["Advertise Management"],
   },
-  {
-    id: "notifications",
-    label: "Notification Management",
-    icon: Bell,
-    items: [
-      "New Registration Alerts",
-      "Customer & Enquiry Alerts",
-      "Payment & Finance Alerts",
-      "Subscription Alerts",
-      "Admin Notification Settings",
-    ],
-  },
-  {
-    id: "reports",
-    label: "Reports & Analytics",
-    icon: BarChart3,
-    items: [
-      "Vendor Reports",
-      "Customer Reports",
-      "Booking Reports",
-      "Financial Reports",
-    ],
-  },
+  { id: "notifications", label: "Notification Management", icon: Bell, items: ["Notification Inbox", "Notification Settings"] },
+  { id: "reports", label: "Reports & Analytics", icon: BarChart3, items: ["Reports Dashboard", "Vendor Reports", "Customer Reports", "Booking Reports", "Financial Reports"] },
   { id: "roles", label: "Admin Roles", icon: Shield, items: ["Admin Roles"] },
 ];
 
@@ -592,30 +571,9 @@ customersError={customersError}
           moduleLabel={activeModuleLabel}
         />
       );
-    if (activeModule === "advertise")
-      return (
-        <AdvertiseManagement
-          key={key}
-          activeSub={activeSub}
-          moduleLabel={activeModuleLabel}
-        />
-      );
-    if (activeModule === "notifications")
-      return (
-        <NotificationManagement
-          key={key}
-          activeSub={activeSub}
-          moduleLabel={activeModuleLabel}
-        />
-      );
-    if (activeModule === "reports")
-      return (
-        <ReportsAnalytics
-          key={key}
-          activeSub={activeSub}
-          moduleLabel={activeModuleLabel}
-        />
-      );
+     if (activeModule === "advertise") return <AdvertiseManagement key={key} vendors={vendors} />;
+    if (activeModule === "notifications") return <NotificationManagement key={key} activeSub={activeSub} vendors={vendors} customers={customers} leads={leads} profileChanges={profileChanges} onNavigate={openSub} />;
+    if (activeModule === "reports") return <ReportsAnalytics key={key} activeSub={activeSub} vendors={vendors} customers={customers} />;
     if (activeModule === "roles")
       return (
         <AdminRoles
@@ -657,20 +615,7 @@ customersError={customersError}
             </span>
           </Link>
           <div className="ad-sidebar-head-actions">
-            <button
-              type="button"
-              className="ad-icon-btn ad-desktop-only"
-              onClick={() => setSidebarCollapsed((v) => !v)}
-              aria-label={
-                sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"
-              }
-            >
-              {sidebarCollapsed ? (
-                <PanelLeftOpen size={18} />
-              ) : (
-                <PanelLeftClose size={18} />
-              )}
-            </button>
+             <button type="button" className="ad-icon-btn ad-desktop-only" onClick={() => setSidebarCollapsed((v) => !v)} aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"} title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}>{sidebarCollapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}</button>
             <button
               type="button"
               className="ad-icon-btn ad-mobile-only"
@@ -690,20 +635,7 @@ customersError={customersError}
             const badge = group.id === "vendors" ? pendingCount : 0;
             return (
               <div key={group.id} className="ad-nav-group">
-                <button
-                  type="button"
-                  className={`ad-nav-item ${isActiveModule ? "is-active" : ""}`}
-                  onClick={() => {
-                    if (sidebarCollapsed) setSidebarCollapsed(false);
-                    if (group.items.length === 1) {
-                      openSub(group.id, group.items[0]);
-                    } else {
-                      toggleModule(group.id);
-                      if (!isActiveModule) openSub(group.id, group.items[0]);
-                    }
-                  }}
-                  title={sidebarCollapsed ? group.label : undefined}
-                >
+                 <button type="button" className={`ad-nav-item ${isActiveModule ? "is-active" : ""}`} aria-label={group.label} onClick={() => { if (sidebarCollapsed) setSidebarCollapsed(false); if (group.items.length === 1) { openSub(group.id, group.items[0]); } else { toggleModule(group.id); if (!isActiveModule) openSub(group.id, group.items[0]); } }} title={sidebarCollapsed ? group.label : undefined}>
                   <Icon size={18} className="ad-nav-icon" />
                   <span className="ad-nav-text">{group.label}</span>
                   {badge > 0 && <span className="ad-nav-count">{badge}</span>}

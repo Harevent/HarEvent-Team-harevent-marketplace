@@ -90,12 +90,12 @@
 .ad-shell.sidebar-collapsed .ad-subnav,
 .ad-shell.sidebar-collapsed .ad-admin-card div,
 .ad-shell.sidebar-collapsed .ad-logout-btn { display: none; }
-.ad-shell.sidebar-collapsed .ad-brand-mark { justify-content: center; }
+.ad-shell.sidebar-collapsed .ad-brand-mark { display: none; }
 .ad-shell.sidebar-collapsed .ad-sidebar-head { justify-content: center; padding-left: 10px; padding-right: 10px; }
 .ad-shell.sidebar-collapsed .ad-sidebar-head-actions { gap: 0; }
 .ad-shell.sidebar-collapsed .ad-nav-item { justify-content: center; padding-left: 10px; padding-right: 10px; }
 .ad-shell.sidebar-collapsed .ad-nav-icon { margin-right: 0; }
-.ad-shell.sidebar-collapsed .ad-nav-count { margin-left: 0; min-width: 18px; height: 18px; padding: 0 4px; font-size: 10px; }
+.ad-shell.sidebar-collapsed .ad-nav-count { display: none; }
 .ad-shell.sidebar-collapsed .ad-sidebar-foot { justify-content: center; }
 .ad-shell.sidebar-collapsed .ad-admin-card { justify-content: center; }
 

@@ -173,8 +173,39 @@ async function updateEventType(req, res, next) {
   }
 }
 
+// Admin: Delete an event type.
+async function deleteEventType(req, res, next) {
+  try {
+    const { eventTypeId } = req.params;
+
+    if (!mongoose.isValidObjectId(eventTypeId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid event type ID.",
+      });
+    }
+
+    const eventType = await EventType.findByIdAndDelete(eventTypeId);
+
+    if (!eventType) {
+      return res.status(404).json({
+        success: false,
+        message: "Event type not found.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Event category deleted successfully.",
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
 module.exports = {
   getEventTypes,
   createEventType,
   updateEventType,
+  deleteEventType,
 };

@@ -6,9 +6,7 @@ const Category = require("../models/Category");
 const Vendor = require("../models/Vendor");
 const EventType = require("../models/EventType");
 
-const { verifyFirebaseToken } = require("../middleware/firebaseAuth");
-const { requireAuth } = require("../middleware/requireAuth");
-const { requireRole } = require("../middleware/requireRole");
+const { requireSuperAdmin } = require("../middleware/requireSuperAdmin");
 
 const router = express.Router();
 
@@ -83,6 +81,26 @@ router.get("/:id/services", async (req, res, next) => {
 });
 
 // ---------------------------------------------
+// ADMIN: Get all vendor categories and subcategories
+// GET /api/categories/admin/all
+// ---------------------------------------------
+router.get("/admin/all", requireSuperAdmin, async (req, res, next) => {
+  try {
+    const categories = await Category.find({})
+      .sort({ parentId: 1, sortOrder: 1, name: 1 })
+      .lean();
+
+    return res.status(200).json({
+      success: true,
+      count: categories.length,
+      data: categories,
+    });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+// ---------------------------------------------
 // PUBLIC: Get one active category
 // GET /api/categories/:id
 // ---------------------------------------------
@@ -120,14 +138,9 @@ router.get("/:id", async (req, res, next) => {
   }
 });
 
-// ---------------------------------------------
-// ADMIN-ONLY ROUTES
-// ---------------------------------------------
-router.use(
-  verifyFirebaseToken,
-  requireAuth,
-  requireRole("admin"),
-);
+
+// All Admin Category routes require SuperAdmin authentication.
+router.use(requireSuperAdmin);
 
 // ---------------------------------------------
 // ADMIN: Create a category or service
@@ -278,7 +291,7 @@ router.put("/:id", async (req, res, next) => {
 });
 
 // ---------------------------------------------
-// ADMIN: Delete a category or service
+// ADMIN: Delete vendor category only
 // DELETE /api/categories/:id
 // ---------------------------------------------
 router.delete("/:id", async (req, res, next) => {
@@ -300,46 +313,39 @@ router.delete("/:id", async (req, res, next) => {
         message: "Category not found.",
       });
     }
+// Check whether vendors still use this category.
+const vendorCount = await Vendor.countDocuments({
+  $or: [
+    { categoryIds: id },
+    { "selectedCategories.categoryId": id },
+    { "selectedCategories.serviceIds": id },
+  ],
+});
 
-    // Prevent deleting a category that still has child services.
-    const hasChildren = await Category.exists({
-      parentId: id,
-    });
+if (vendorCount > 0) {
+  return res.status(409).json({
+    success: false,
+    message: "Cannot delete this category because vendors are still using it.",
+    details: {
+      vendorsUsingCategory: vendorCount,
+    },
+  });
+}
 
-    if (hasChildren) {
-      return res.status(409).json({
-        success: false,
-        message: "Cannot delete a category that has child services.",
-      });
-    }
+// Remove this category from associated event categories.
+await EventType.updateMany(
+  { vendorCategoryIds: id },
+  { $pull: { vendorCategoryIds: id } },
+);
 
-    // Prevent deleting records referenced by vendors or event types.
-    const [isUsedByVendor, isUsedByEventType] = await Promise.all([
-      Vendor.exists({
-        $or: [
-          { categoryIds: id },
-          { "selectedCategories.categoryId": id },
-          { "selectedCategories.serviceIds": id },
-        ],
-      }),
-      EventType.exists({
-        vendorCategoryIds: id,
-      }),
-    ]);
 
-    if (isUsedByVendor || isUsedByEventType) {
-      return res.status(409).json({
-        success: false,
-        message:
-          "Cannot delete a category or service that is currently referenced by vendors or event types.",
-      });
-    }
-
+    // Delete only the selected category.
+    // Keep all child subcategories and services.
     await category.deleteOne();
 
     return res.status(200).json({
       success: true,
-      message: "Record deleted successfully.",
+      message: "Vendor category deleted successfully. Associated services were kept.",
     });
   } catch (error) {
     return next(error);
