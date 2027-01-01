@@ -37,7 +37,7 @@ export const registerWithEmail = async ({ email, password }) => {
   return result.user;};
 
 /** Email OTP fallback (purpose: verify-email) when Firebase phone OTP billing is not enabled. */
-const emailOtpApiBase = () => (import.meta.env.VITE_API_URL || import.meta.env.VITE_BACKEND_URL || "http://localhost:5000/api").replace(/\/$/, "");
+const emailOtpApiBase = () => (import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_BACKEND_URL || "http://localhost:5000/api").replace(/\/$/, "");
 export const isPhoneOtpBillingError = (error) => {
 const text = `${error?.code || ""} ${error?.message || error || ""}`.toLowerCase();
 return text.includes("billing-not-enabled") || text.includes("billing_not_enabled") || text.includes("billing not enabled");
