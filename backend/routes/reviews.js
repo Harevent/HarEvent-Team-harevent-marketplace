@@ -4,13 +4,13 @@ const Review = require("../models/Review");
 const Booking = require("../models/Booking");
 const Vendor = require("../models/Vendor");
 const User = require("../models/User");
-const { firebaseAuth } = require("../middleware/firebaseAuth");
+const { verifyFirebaseToken } = require("../middleware/firebaseAuth");
 const { sendTemplate } = require("../services/emailService");
 
 const router = express.Router();
 
 // POST /api/reviews { bookingId, rating, comment }
-router.post("/", firebaseAuth, async (req, res) => {
+router.post("/", verifyFirebaseToken, async (req, res) => {
   try {
     const { bookingId, rating, comment = "" } = req.body || {};
     const score = Number(rating);
