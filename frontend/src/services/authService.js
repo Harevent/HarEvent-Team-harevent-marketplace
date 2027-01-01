@@ -33,8 +33,6 @@ export const registerWithEmail = async ({ email, password }) => {
     normalizedEmail,
     password,
   );
-
-  await sendEmailVerification(result.user);
   return result.user;
   } catch (error) {
     if (error.code !== "auth/email-already-in-use") throw error;
