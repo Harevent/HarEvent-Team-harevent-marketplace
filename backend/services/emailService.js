@@ -17,7 +17,9 @@ async function sendEmail(to, subject, body) {
     console.log("Email not configured, skipping:", subject);
     return;
   }
-  const senderEmail = process.env.EMAIL_FROM || process.env.EMAIL_USER;
+  const rawEmailFrom = process.env.EMAIL_FROM || process.env.EMAIL_USER || "";
+  const emailFromMatch = rawEmailFrom.match(/<([^>]+)>/);
+  const senderEmail = (emailFromMatch ? emailFromMatch[1] : rawEmailFrom).trim() || process.env.EMAIL_USER;
     if (!process.env.BREVO_API_KEY || !senderEmail) {
       console.error("Brevo email skipped: BREVO_API_KEY or sender email is not set");
     }
@@ -37,7 +39,7 @@ async function sendEmail(to, subject, body) {
           textContent: body,
         }),
       });
-      if (response.ok) return;
+      if (response.ok) { console.log("Brevo email sent successfully to", to, "-", subject); return; }
       console.error("Brevo email failed:", response.status, response.statusText,  await response.text());
     } catch (error) {
     console.error("Brevo email failed:", error.cause?.message || error.message);
