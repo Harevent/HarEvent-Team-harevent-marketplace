@@ -367,12 +367,15 @@ async function uploadVendorDocument(req, res, next) {
 
     const oldPublicId = onboarding.documents?.[documentType]?.publicId;
 
-    onboarding.documents[documentType] = {
-      publicId: result.public_id,
-      secureUrl: "",
-      originalName: req.file.originalname,
-      uploadedAt: new Date(),
-    };
+  onboarding.documents[documentType] = {
+  publicId: result.public_id,
+  secureUrl: "",
+  originalName: req.file.originalname,
+  uploadedAt: new Date(),
+  status: "pending",
+  rejectionReason: "",
+  reviewedAt: null,
+};
 
     await onboarding.save();
     savedToDatabase = true;

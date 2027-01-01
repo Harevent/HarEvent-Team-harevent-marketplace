@@ -2005,10 +2005,14 @@ requestedFields: application.requestedFields || [],
               : Boolean(doc.file);
 
             const displayStatus = isApplication
-              ? doc.status === "approved"
-                ? "verified"
-                : doc.status || "not_submitted"
-              : doc.status;
+  ? doc.status === "approved"
+    ? "verified"
+    : doc.status === "rejected"
+      ? "rejected"
+      : hasFile
+        ? "pending"
+        : "not_submitted"
+  : doc.status;
 
             return (
               <div className="vm-doc-card" key={key}>
@@ -2021,18 +2025,17 @@ requestedFields: application.requestedFields || [],
                   {key === "pan" ? "Mandatory" : "Optional"}
                 </p>
 
-                <span className={`ad-badge ${docTone(displayStatus)}`}>
-                  {isApplication
-                    ? doc.status === "approved"
-                      ? "Approved"
-                      : doc.status === "rejected"
-                        ? "Rejected"
-                        : doc.status === "pending"
-                          ? "Pending review"
-                          : "Not submitted"
-                    : docLabel(doc.status)}
-                </span>
-
+            <span className={`ad-badge ${docTone(displayStatus)}`}>
+  {isApplication
+    ? displayStatus === "verified"
+      ? "Verified"
+      : displayStatus === "rejected"
+        ? "Rejected"
+        : displayStatus === "pending"
+          ? "Pending review"
+          : "Not submitted"
+    : docLabel(doc.status)}
+</span>
                 <p className="vm-doc-file">{fileName || "No file uploaded"}</p>
 
                 {doc.uploadedAt && (
