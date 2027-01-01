@@ -13,7 +13,34 @@ function getTransporter() {
 }
 
 async function sendEmail(to, subject, body) {
-  if (!to || !process.env.EMAIL_USER || !process.env.EMAIL_APP_PASSWORD) {
+  if (!to) {
+    console.log("Email not configured, skipping:", subject);
+    return;
+  }
+  const senderEmail = process.env.EMAIL_FROM || process.env.EMAIL_USER;
+  if (process.env.BREVO_API_KEY && senderEmail) {
+    try {
+      const response = await fetch("https://api.brevo.com/v3/smtp/email", {
+        method: "POST",
+        headers: {
+          "api-key": process.env.BREVO_API_KEY,
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({
+          sender: { name: "HarEvent", email: senderEmail },
+          to: [{ email: to }],
+          subject: `[HarEvent] ${subject}`,
+          textContent: body,
+        }),
+      });
+      if (response.ok) return;
+      console.error("Brevo email failed:", response.status, await response.text());
+    } catch (error) {
+      console.error("Brevo email failed:", error.message);
+    }
+  }
+  if (!process.env.EMAIL_USER || !process.env.EMAIL_APP_PASSWORD) {
     console.log("Email not configured, skipping:", subject);
     return;
   }
