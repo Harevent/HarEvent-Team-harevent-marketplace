@@ -18,7 +18,7 @@ import {
   searchIndianSubdistricts,
   resolveIndianSubdistrict,
 } from "../data/cities";
-import { registerWithEmail, sendSignupPhoneOtp } from "../services/authService";
+import { registerWithEmail, sendSignupPhoneOtp, isPhoneOtpBillingError, sendEmailOtp } from "../services/authService";
 import toast from "react-hot-toast";
 import {
   getVendorCategories,
@@ -323,13 +323,15 @@ useEffect(() => {
       });
 
       // 2. Send phone verification OTP.
-      const verificationId = await sendSignupPhoneOtp({
+      let verificationId,otpChannel="phone";try{
+        verificationId = await sendSignupPhoneOtp({
         phoneNumber,
       });
 
-      if (!verificationId) {
+      if (otpChannel==="phone"&&!verificationId) {
         throw new Error("Unable to send verification OTP.");
       }
+      }catch(error){if(!isPhoneOtpBillingError(error))throw error;await sendEmailOtp({email:email.trim().toLowerCase(),purpose:"verify-email"});otpChannel="email";}
       toast.success("Verification email sent! Please check your inbox.", {
         duration: 5000,
       });
@@ -338,6 +340,7 @@ useEffect(() => {
       navigate("/verify-otp", {
         state: {
           purpose: "signup",
+          otpChannel,email:email.trim().toLowerCase(),
           role: vendorMode ? "vendor" : "customer",
 
           verificationId,
