@@ -1,3 +1,4 @@
+const { sendTemplate } = require("../services/emailService");
 const express = require("express");
 const bcrypt = require("bcryptjs");
 const mongoose = require("mongoose");
@@ -529,6 +530,7 @@ router.post("/login/verify-otp", async (req, res, next) => {
       console.error("Unable to update lastLoginAt:", error);
     });
 
+    if (user.email) sendTemplate(user.email, "securityAlert", user.fullName || "User", `Login at ${new Date().toISOString()}`).catch(() => {});
     return res.status(200).json({
       success: true,
       message: "Login successful.",
