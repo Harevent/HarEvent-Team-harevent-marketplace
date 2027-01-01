@@ -800,6 +800,7 @@ router.post("/email/send-otp", async (req, res) => {
 
     const user = await User.findOne({ email, accountStatus: "active" });
     // Respond generically so this endpoint cannot be used to enumerate accounts.
+    console.log("Email OTP send requested for", email, "-", purpose);
     if (user) {
       const otp = String(crypto.randomInt(0, 1000000)).padStart(6, "0");
       await EmailOtp.deleteMany({ email, purpose, consumedAt: null });
@@ -816,8 +817,10 @@ router.post("/email/send-otp", async (req, res) => {
           user.fullName || "there",
           otp,
         );
+        console.log("Email OTP sent successfully to", email, "-", purpose);
       } catch (error) {
         await EmailOtp.deleteOne({ _id: record._id });
+        console.error("Email OTP send failed for", email, "-", purpose, "-", error.message);
         throw error;
       }
     }
