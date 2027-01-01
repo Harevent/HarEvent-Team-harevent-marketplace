@@ -24,6 +24,8 @@ const subscriptionPlanRoutes = require("./routes/subscriptionPlans");
 const adminSubscriptionRoutes = require("./routes/adminSubscriptions");
 const adminCustomerRoutes = require("./routes/adminCustomers");
 const adminLeadRoutes = require("./routes/adminLeads");
+const reviewRoutes = require("./routes/reviews");
+const adminOfferRoutes = require("./routes/adminOffers");
 
 const app = express();
 // Razorpay webhook routes
@@ -111,6 +113,8 @@ app.use("/api/admin/customers", adminCustomerRoutes);
 app.use("/api/admin/subscriptions", adminSubscriptionRoutes);
 app.use("/api/subscription-plans", subscriptionPlanRoutes);
 app.use("/api/admin/leads", adminLeadRoutes);
+app.use("/api/reviews", reviewRoutes);
+app.use("/api/admin/offers", adminOfferRoutes);
 
 // Handle unknown routes.
 app.use((req, res) => {
