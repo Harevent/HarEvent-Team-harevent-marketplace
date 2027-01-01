@@ -106,414 +106,183 @@ export default function MyProfile() {
   const isVendor = formData.role === "vendor";
 
   return (
-    <div className="min-h-screen bg-[#FFF9FA] font-poppins text-[#30232B]">
+    <div className="min-h-screen overflow-x-hidden bg-[#FFFDFE] font-poppins text-[#30232B]">
       <Navbar />
 
-      <main className="mx-auto w-full max-w-[1240px] px-4 py-8 sm:px-6 lg:px-8">
-        {/* Breadcrumb */}
-        <nav className="mb-6 flex items-center gap-2 text-xs font-medium text-[#8A7580]">
-          <Link to="/" className="text-[#D4145A] hover:underline">
-            Home
-          </Link>
-          <span>/</span>
-          <span className="text-[#51434B]">My Profile</span>
-        </nav>
+      <main className="mx-auto w-full max-w-[1280px] px-4 pb-16 pt-7 sm:px-6 lg:px-8 lg:pt-9">
+       
 
-        {/* Profile Banner Card */}
-        <div className="relative mb-8 overflow-hidden rounded-3xl border border-[#F2DEE6] bg-white shadow-[0_12px_36px_rgba(55,25,40,0.06)]">
-          {/* Decorative Cover */}
-          <div className="h-36 w-full bg-gradient-to-r from-[#D4145A] via-[#E84342] to-[#FF7628] sm:h-44">
-            <div className="h-full w-full bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-white/20 via-transparent to-black/10" />
-          </div>
-
-          <div className="relative px-5 pb-6 sm:px-8">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-              {/* Avatar & Main Info */}
-              <div className="flex flex-col items-center gap-4 text-center sm:flex-row sm:items-end sm:text-left">
-                <div className="-mt-16 flex h-28 w-28 shrink-0 items-center justify-center rounded-3xl bg-white p-1.5 shadow-[0_8px_24px_rgba(212,20,90,0.2)] ring-4 ring-white sm:-mt-14 sm:h-32 sm:w-32">
-                  <div className="flex h-full w-full items-center justify-center rounded-2xl bg-gradient-to-tr from-[#D4145A] to-[#FF7628] text-4xl font-extrabold text-white">
-                    {formData.fullName
-                      ? formData.fullName.charAt(0).toUpperCase()
-                      : "U"}
-                  </div>
-                </div>
-
-                <div className="pt-2 sm:pt-0">
-                  <div className="flex flex-wrap items-center justify-center gap-2.5 sm:justify-start">
-                    <h1 className="font-playfair text-2xl font-bold tracking-tight text-[#30232B] sm:text-3xl">
-                      {formData.fullName}
-                    </h1>
-                    <span className="inline-flex items-center gap-1 rounded-full bg-[#FFF0F5] px-3 py-1 text-xs font-bold uppercase tracking-wider text-[#D4145A] ring-1 ring-[#F8D2DF]">
-                      <span className="h-2 w-2 rounded-full bg-[#D4145A]" />
-                      {isVendor ? "Vendor Partner" : "Customer"}
-                    </span>
-                  </div>
-
-                  <p className="mt-1 text-sm text-[#7F6B76]">
-                    {isVendor && formData.businessName
-                      ? `${formData.businessName} · `
-                      : ""}
-                    {formData.city || "Amravati, Maharashtra"}
-                  </p>
+        <section className="mb-6 rounded-[24px] border border-[#EEE0E6] bg-white p-5 shadow-[0_12px_36px_rgba(67,38,52,0.07)] sm:p-7">
+          <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-4">
+              <div className="flex h-[76px] w-[76px] shrink-0 items-center justify-center rounded-[20px] bg-[linear-gradient(145deg,#FFF0F5,#FFE5ED)] ring-1 ring-[#F2D0DC]">
+                <div className="flex h-[58px] w-[58px] items-center justify-center rounded-[16px] bg-[linear-gradient(135deg,#D4145A,#FF7628)] text-[26px] font-bold text-white shadow-[0_8px_18px_rgba(212,20,90,0.18)]">
+                  {formData.fullName ? formData.fullName.charAt(0).toUpperCase() : "U"}
                 </div>
               </div>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h1 className="text-[24px] font-bold tracking-[-0.025em] text-[#281D23] sm:text-[28px]">{formData.fullName}</h1>
+                </div>
+                <p className="mt-1 text-[14px] text-[#806D76]">
+                  {isVendor && formData.businessName ? `${formData.businessName} · ` : ""}
+                  {formData.city || "Amravati, Maharashtra"}
+                </p>
+              </div>
+            </div>
 
-              {/* Action Buttons */}
-              <div className="flex flex-wrap items-center justify-center gap-2.5 sm:justify-end">
-                {!isEditing ? (
-                  <button
-                    type="button"
-                    onClick={() => setIsEditing(true)}
-                    className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#D4145A] to-[#FF7628] px-5 py-2.5 text-xs font-bold text-white shadow-md transition hover:-translate-y-0.5 hover:shadow-lg active:scale-95"
-                  >
-                    <Edit3 size={15} />
-                    Edit Profile
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setIsEditing(false)}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-red-200 bg-white px-4 py-2 text-xs font-semibold text-red-600 transition hover:border-red-300 hover:bg-red-50"
-                  >
-                    Cancel
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-red-200 bg-white px-4 py-2.5 text-xs font-semibold text-red-600 transition hover:bg-red-50 hover:border-red-300"
-                >
-                  <LogOut size={14} />
-                  Logout
+            <div className="flex shrink-0 gap-2">
+              {!isEditing ? (
+                <button type="button" onClick={() => setIsEditing(true)} className="inline-flex h-10 items-center gap-2 rounded-full bg-[linear-gradient(90deg,#D4145A,#FF7628)] px-4 text-[14px] font-bold text-white shadow-[0_7px_16px_rgba(212,20,90,0.16)] transition hover:-translate-y-0.5">
+                  <Edit3 size={14} /> Edit Profile
                 </button>
-              </div>
+              ) : (
+                <button type="button" onClick={() => setIsEditing(false)} className="inline-flex h-10 items-center rounded-full border border-[#E8D0DA] bg-white px-4 text-[14px] font-semibold text-[#806A74]">
+                  Cancel
+                </button>
+              )}
+              <button type="button" onClick={handleLogout} className="inline-flex h-10 items-center gap-2 rounded-full border border-[#E8D0DA] bg-white px-4 text-[14px] font-semibold text-[#C43B62] transition hover:border-[#D4145A]/40 hover:bg-[#FFF7FA]">
+                <LogOut size={14} /> Logout
+              </button>
             </div>
-
-            {saveNotice && (
-              <div className="mt-4 flex items-center gap-2 rounded-xl bg-[#EAF7EE] px-4 py-2.5 text-xs font-semibold text-[#18783D] shadow-sm animate-in fade-in">
-                <CheckCircle2 size={16} />
-                <span>{saveNotice}</span>
-              </div>
-            )}
           </div>
-        </div>
 
-        {/* Content Tabs Grid */}
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
-          {/* Left Column: Quick Stats & Navigation */}
-          <div className="space-y-6 lg:col-span-1">
-            {/* Verification Status Card */}
-            <div className="rounded-2xl border border-[#F1DDE5] bg-white p-5 shadow-[0_6px_20px_rgba(50,20,35,0.04)]">
-              <h3 className="mb-3.5 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#D4145A]">
-                <ShieldCheck size={16} />
-                Account Security
-              </h3>
+          {saveNotice && (
+            <div className="mt-4 flex items-center gap-2 rounded-[12px] border border-[#BDE8CD] bg-[#F2FBF5] px-4 py-2.5 text-[14px] font-semibold text-[#277447]">
+              <CheckCircle2 size={16} /> {saveNotice}
+            </div>
+          )}
+        </section>
 
-              <div className="space-y-3">
-                <div className="flex items-center justify-between rounded-xl bg-[#FFF5F8] p-3 text-xs">
-                  <div className="flex items-center gap-2 font-medium text-[#4D3D46]">
-                    <Phone size={15} className="text-[#D4145A]" />
-                    <span>Phone OTP Verified</span>
-                  </div>
-                  <span className="rounded-full border border-green-200 bg-green-50 px-2.5 py-0.5 text-[11px] font-bold text-[#188B4B]">
-                    Active
-                  </span>
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[280px_minmax(0,1fr)]">
+          <aside className="space-y-5">
+            <section className="rounded-[20px] border border-[#EEE1E6] bg-white p-5 shadow-[0_8px_24px_rgba(67,38,52,0.045)]">
+              <h2 className="mb-4 flex items-center gap-2 text-[11.5px] font-bold uppercase tracking-[0.12em] text-[#C91453]">
+                <ShieldCheck size={16} /> Account Security
+              </h2>
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between rounded-[12px] bg-[#FFF8FA] px-3.5 py-3">
+                  <div className="flex items-center gap-2 text-[14px] font-medium text-[#58454F]"><Phone size={14} className="text-[#D4145A]" /> Phone OTP</div>
+                  <span className="rounded-full bg-[#EAF8EF] px-2 py-0.5 text-[10px] font-bold text-[#23834A]">Verified</span>
                 </div>
-
-                <div className="flex items-center justify-between rounded-xl bg-[#FFF9F6] p-3 text-xs">
-                  <div className="flex items-center gap-2 font-medium text-[#4D3D46]">
-                    <ShieldCheck size={15} className="text-[#FF7628]" />
-                    <span>Role Permissions</span>
-                  </div>
-                  <span className="font-bold capitalize text-[#FF7628]">
-                    {formData.role}
-                  </span>
+                <div className="flex items-center justify-between rounded-[12px] bg-[#FFF8FA] px-3.5 py-3">
+                  <div className="flex items-center gap-2 text-[14px] font-medium text-[#58454F]"><ShieldCheck size={14} className="text-[#FF7628]" /> Account Role</div>
+                  <span className="text-[11.5px] font-bold capitalize text-[#D74B23]">{formData.role}</span>
                 </div>
               </div>
-            </div>
+            </section>
 
-            {/* Quick Links */}
-            <div className="rounded-2xl border border-[#F1DDE5] bg-white p-5 shadow-[0_6px_20px_rgba(50,20,35,0.04)]">
-              <h3 className="mb-3 text-xs font-bold uppercase tracking-wider text-[#8A7580]">
-                Activity & Preferences
-              </h3>
-
-              <div className="space-y-2">
-                <Link
-                  to="/favorites"
-                  className="group flex items-center justify-between rounded-xl border border-transparent p-3 text-xs font-semibold text-[#4D3D46] transition hover:border-[#F2DEE6] hover:bg-[#FFF7FA] hover:text-[#D4145A]"
-                >
-                  <span className="flex items-center gap-2.5">
-                    <Heart size={16} className="text-[#D4145A]" />
-                    Saved Favorites
-                  </span>
-                  <ArrowRight
-                    size={14}
-                    className="text-[#B39DA8] transition group-hover:translate-x-1 group-hover:text-[#D4145A]"
-                  />
+            <section className="rounded-[20px] border border-[#EEE1E6] bg-white p-5 shadow-[0_8px_24px_rgba(67,38,52,0.045)]">
+              <h2 className="mb-2 text-[11.5px] font-bold uppercase tracking-[0.12em] text-[#98858F]">Quick Links</h2>
+              <div className="space-y-1">
+                <Link to="/favorites" className="group flex items-center justify-between rounded-[12px] px-3 py-3 text-[14px] font-semibold text-[#51434B] transition hover:bg-[#FFF4F7] hover:text-[#C91453]">
+                  <span className="flex items-center gap-2.5"><Heart size={15} className="text-[#D4145A]" />Saved Favorites</span>
+                  <ArrowRight size={13} className="transition group-hover:translate-x-1" />
                 </Link>
-
                 {isVendor ? (
-                  <Link
-                    to="/vendor-profile"
-                    className="group flex items-center justify-between rounded-xl border border-transparent p-3 text-xs font-semibold text-[#4D3D46] transition hover:border-[#F2DEE6] hover:bg-[#FFF7FA] hover:text-[#D4145A]"
-                  >
-                    <span className="flex items-center gap-2.5">
-                      <Briefcase size={16} className="text-[#D4145A]" />
-                      Public Vendor Listing
-                    </span>
-                    <ArrowRight
-                      size={14}
-                      className="text-[#B39DA8] transition group-hover:translate-x-1 group-hover:text-[#D4145A]"
-                    />
+                  <Link to="/vendor-profile" className="group flex items-center justify-between rounded-[12px] px-3 py-3 text-[14px] font-semibold text-[#51434B] transition hover:bg-[#FFF4F7] hover:text-[#C91453]">
+                    <span className="flex items-center gap-2.5"><Briefcase size={15} className="text-[#D4145A]" />Public Listing</span>
+                    <ArrowRight size={13} className="transition group-hover:translate-x-1" />
                   </Link>
                 ) : (
-                  <Link
-                    to="/vendor-categories"
-                    className="group flex items-center justify-between rounded-xl border border-transparent p-3 text-xs font-semibold text-[#4D3D46] transition hover:border-[#F2DEE6] hover:bg-[#FFF7FA] hover:text-[#D4145A]"
-                  >
-                    <span className="flex items-center gap-2.5">
-                      <Layers size={16} className="text-[#D4145A]" />
-                      Explore Vendors
-                    </span>
-                    <ArrowRight
-                      size={14}
-                      className="text-[#B39DA8] transition group-hover:translate-x-1 group-hover:text-[#D4145A]"
-                    />
+                  <Link to="/vendor-categories" className="group flex items-center justify-between rounded-[12px] px-3 py-3 text-[14px] font-semibold text-[#51434B] transition hover:bg-[#FFF4F7] hover:text-[#C91453]">
+                    <span className="flex items-center gap-2.5"><Layers size={15} className="text-[#D4145A]" />Explore Vendors</span>
+                    <ArrowRight size={13} className="transition group-hover:translate-x-1" />
                   </Link>
                 )}
               </div>
-            </div>
-          </div>
+            </section>
+          </aside>
 
-          {/* Right Column: Profile Details & Edit Form */}
-          <div className="lg:col-span-2">
-            <div className="rounded-2xl border border-[#F1DDE5] bg-white p-6 shadow-[0_6px_20px_rgba(50,20,35,0.04)] sm:p-8">
-              <div className="mb-6 flex items-center justify-between border-b border-[#F5E6EC] pb-4">
-                <div>
-                  <h2 className="font-playfair text-xl font-bold text-[#30232B]">
-                    Personal Information
-                  </h2>
-                  <p className="mt-0.5 text-xs text-[#8A7580]">
-                    Manage your identity, contact information and profile
-                    details.
-                  </p>
-                </div>
-
-                {!isEditing && (
-                  <button
-                    type="button"
-                    onClick={() => setIsEditing(true)}
-                    className="inline-flex items-center gap-1.5 text-xs font-bold text-[#D4145A] hover:underline"
-                  >
-                    <Edit3 size={14} />
-                    Edit
-                  </button>
-                )}
+          <section className="rounded-[20px] border border-[#EEE1E6] bg-white p-5 shadow-[0_8px_24px_rgba(67,38,52,0.045)] sm:p-7">
+            <div className="mb-6 flex items-start justify-between border-b border-[#F2E7EC] pb-5">
+              <div>
+                <h2 className="text-[19px] font-bold tracking-[-0.02em] text-[#30232B]">Personal Information</h2>
+                <p className="mt-1 text-[14px] text-[#927E87]">Manage your identity and contact details</p>
               </div>
+            </div>
 
               {!isEditing ? (
-                /* View Mode */
-                <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-                  <div className="rounded-xl border border-[#F4E6EC] bg-[#FFFDFC] p-4">
-                    <span className="flex items-center gap-1.5 text-xs font-medium text-[#8A7580]">
-                      <User size={14} className="text-[#D4145A]" />
-                      Full Name
-                    </span>
-                    <p className="mt-1.5 text-sm font-bold text-[#30232B]">
-                      {formData.fullName}
-                    </p>
-                  </div>
-
-                  <div className="rounded-xl border border-[#F4E6EC] bg-[#FFFDFC] p-4">
-                    <span className="flex items-center gap-1.5 text-xs font-medium text-[#8A7580]">
-                      <Phone size={14} className="text-[#D4145A]" />
-                      Phone Number
-                    </span>
-                    <p className="mt-1.5 text-sm font-bold text-[#30232B]">
-                      {formData.phone || "Not specified"}
-                    </p>
-                  </div>
-
-                  <div className="rounded-xl border border-[#F4E6EC] bg-[#FFFDFC] p-4">
-                    <span className="flex items-center gap-1.5 text-xs font-medium text-[#8A7580]">
-                      <Mail size={14} className="text-[#D4145A]" />
-                      Email Address
-                    </span>
-                    <p className="mt-1.5 text-sm font-bold text-[#30232B]">
-                      {formData.email || "Not specified"}
-                    </p>
-                  </div>
-
-                  <div className="rounded-xl border border-[#F4E6EC] bg-[#FFFDFC] p-4">
-                    <span className="flex items-center gap-1.5 text-xs font-medium text-[#8A7580]">
-                      <MapPin size={14} className="text-[#D4145A]" />
-                      City / Location
-                    </span>
-                    <p className="mt-1.5 text-sm font-bold text-[#30232B]">
-                      {formData.city || "Not specified"}
-                    </p>
-                  </div>
-
-                  {isVendor && (
-                    <>
-                      <div className="rounded-xl border border-[#F4E6EC] bg-[#FFFDFC] p-4">
-                        <span className="flex items-center gap-1.5 text-xs font-medium text-[#8A7580]">
-                          <Building2 size={14} className="text-[#D4145A]" />
-                          Business Name
-                        </span>
-                        <p className="mt-1.5 text-sm font-bold text-[#30232B]">
-                          {formData.businessName || "Not specified"}
-                        </p>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  {[
+                    { icon: User, label: "Full Name", value: formData.fullName },
+                    { icon: Phone, label: "Phone Number", value: formData.phone || "Not specified" },
+                    { icon: Mail, label: "Email Address", value: formData.email || "Not specified" },
+                    { icon: MapPin, label: "City / Location", value: formData.city || "Not specified" },
+                    ...(isVendor
+                      ? [
+                          { icon: Building2, label: "Business Name", value: formData.businessName || "Not specified" },
+                          { icon: Briefcase, label: "Service Category", value: formData.serviceCategory || "Event Services" },
+                        ]
+                      : []),
+                  ].map(({ icon: Icon, label, value }) => (
+                    <div key={label} className="rounded-[16px] border border-[#F1E5EA] bg-[#FFFCFD] p-4 transition hover:border-[#E9C5D3] hover:bg-[#FFF9FB]">
+                      <div className="mb-2 flex items-center gap-2 text-[14px] font-medium text-[#927E87]">
+                        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#FFF0F5] text-[#D4145A]"><Icon size={14} /></span>
+                        {label}
                       </div>
+                      <p className="text-[14px] font-bold text-[#382A32]">{value}</p>
+                    </div>
+                  ))}
 
-                      <div className="rounded-xl border border-[#F4E6EC] bg-[#FFFDFC] p-4">
-                        <span className="flex items-center gap-1.5 text-xs font-medium text-[#8A7580]">
-                          <Briefcase size={14} className="text-[#D4145A]" />
-                          Service Category
-                        </span>
-                        <p className="mt-1.5 text-sm font-bold text-[#30232B]">
-                          {formData.serviceCategory || "Event Services"}
-                        </p>
-                      </div>
-                    </>
-                  )}
-
-                  <div className="sm:col-span-2 rounded-xl border border-[#F4E6EC] bg-[#FFFDFC] p-4">
-                    <span className="flex items-center gap-1.5 text-xs font-medium text-[#8A7580]">
-                      About / Bio
-                    </span>
-                    <p className="mt-1.5 text-sm leading-relaxed text-[#493943]">
-                      {formData.bio}
-                    </p>
+                  <div className="sm:col-span-2 rounded-[16px] border border-[#F1E5EA] bg-[#FFFCFD] p-4">
+                    <p className="mb-2 text-[14px] font-medium text-[#927E87]">About / Bio</p>
+                    <p className="text-[14px] leading-6 text-[#584650]">{formData.bio}</p>
                   </div>
                 </div>
               ) : (
-                /* Edit Form Mode */
-                <form onSubmit={handleSave} className="space-y-4">
+                <form onSubmit={handleSave} className="space-y-5">
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <div>
-                      <label className="mb-1 block text-xs font-semibold text-[#4A3B44]">
-                        Full Name
+                    {[
+                      { label: "Full Name", name: "fullName", type: "text", required: true },
+                      { label: "Phone Number", name: "phone", type: "tel", placeholder: "+91 XXXXX XXXXX", disabled: true },
+                      { label: "Email Address", name: "email", type: "email", placeholder: "you@example.com", disabled: true },
+                      { label: "City / Location", name: "city", type: "text", placeholder: "e.g. Amravati, Maharashtra" },
+                      ...(isVendor
+                        ? [
+                            { label: "Business Name", name: "businessName", type: "text" },
+                            { label: "Service Category", name: "serviceCategory", type: "text" },
+                          ]
+                        : []),
+                    ].map((field) => (
+                      <label key={field.name} className="block">
+                        <span className="mb-2 block text-[14px] font-semibold text-[#584650]">{field.label}</span>
+                        <input
+                          type={field.type}
+                          name={field.name}
+                          value={formData[field.name]}
+                          onChange={handleChange}
+                          required={field.required}
+                          placeholder={field.placeholder}
+                          disabled={field.disabled}
+                          className="h-11 w-full rounded-[12px] border border-[#E7D6DE] bg-[#FFFCFD] px-3.5 text-[14px] text-[#382A32] outline-none transition placeholder:text-[#B29EA7] focus:border-[#D4145A] focus:ring-4 focus:ring-[#D4145A]/10 disabled:cursor-not-allowed disabled:border-[#ECE4E8] disabled:bg-[#F6F3F4] disabled:text-[#9B8E94]"
+                        />
                       </label>
-                      <input
-                        type="text"
-                        name="fullName"
-                        value={formData.fullName}
-                        onChange={handleChange}
-                        required
-                        className="w-full rounded-xl border border-[#E8D4DD] bg-[#FFFAFC] px-3.5 py-2.5 text-sm outline-none transition focus:border-[#D4145A] focus:ring-2 focus:ring-[#D4145A]/10"
-                      />
-                    </div>
+                    ))}
 
-                    <div>
-                      <label className="mb-1 block text-xs font-semibold text-[#4A3B44]">
-                        Phone Number
-                      </label>
-                      <input
-                        type="tel"
-                        name="phone"
-                        value={formData.phone}
-                        onChange={handleChange}
-                        placeholder="+91 XXXXX XXXXX"
-                        className="w-full rounded-xl border border-[#E8D4DD] bg-[#FFFAFC] px-3.5 py-2.5 text-sm outline-none transition focus:border-[#D4145A] focus:ring-2 focus:ring-[#D4145A]/10"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="mb-1 block text-xs font-semibold text-[#4A3B44]">
-                        Email Address
-                      </label>
-                      <input
-                        type="email"
-                        name="email"
-                        value={formData.email}
-                        onChange={handleChange}
-                        placeholder="you@example.com"
-                        className="w-full rounded-xl border border-[#E8D4DD] bg-[#FFFAFC] px-3.5 py-2.5 text-sm outline-none transition focus:border-[#D4145A] focus:ring-2 focus:ring-[#D4145A]/10"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="mb-1 block text-xs font-semibold text-[#4A3B44]">
-                        City / Location
-                      </label>
-                      <input
-                        type="text"
-                        name="city"
-                        value={formData.city}
-                        onChange={handleChange}
-                        placeholder="e.g. Amravati, Maharashtra"
-                        className="w-full rounded-xl border border-[#E8D4DD] bg-[#FFFAFC] px-3.5 py-2.5 text-sm outline-none transition focus:border-[#D4145A] focus:ring-2 focus:ring-[#D4145A]/10"
-                      />
-                    </div>
-
-                    {isVendor && (
-                      <>
-                        <div>
-                          <label className="mb-1 block text-xs font-semibold text-[#4A3B44]">
-                            Business Name
-                          </label>
-                          <input
-                            type="text"
-                            name="businessName"
-                            value={formData.businessName}
-                            onChange={handleChange}
-                            className="w-full rounded-xl border border-[#E8D4DD] bg-[#FFFAFC] px-3.5 py-2.5 text-sm outline-none transition focus:border-[#D4145A] focus:ring-2 focus:ring-[#D4145A]/10"
-                          />
-                        </div>
-
-                        <div>
-                          <label className="mb-1 block text-xs font-semibold text-[#4A3B44]">
-                            Service Category
-                          </label>
-                          <input
-                            type="text"
-                            name="serviceCategory"
-                            value={formData.serviceCategory}
-                            onChange={handleChange}
-                            className="w-full rounded-xl border border-[#E8D4DD] bg-[#FFFAFC] px-3.5 py-2.5 text-sm outline-none transition focus:border-[#D4145A] focus:ring-2 focus:ring-[#D4145A]/10"
-                          />
-                        </div>
-                      </>
-                    )}
-
-                    <div className="sm:col-span-2">
-                      <label className="mb-1 block text-xs font-semibold text-[#4A3B44]">
-                        About / Bio
-                      </label>
+                    <label className="block sm:col-span-2">
+                      <span className="mb-2 block text-[14px] font-semibold text-[#584650]">About / Bio</span>
                       <textarea
                         rows={3}
                         name="bio"
                         value={formData.bio}
                         onChange={handleChange}
-                        className="w-full rounded-xl border border-[#E8D4DD] bg-[#FFFAFC] px-3.5 py-2.5 text-sm outline-none transition focus:border-[#D4145A] focus:ring-2 focus:ring-[#D4145A]/10"
+                        className="w-full resize-none rounded-[12px] border border-[#E7D6DE] bg-[#FFFCFD] px-3.5 py-3 text-[14px] text-[#382A32] outline-none transition focus:border-[#D4145A] focus:ring-4 focus:ring-[#D4145A]/10"
                       />
-                    </div>
+                    </label>
                   </div>
 
-                  <div className="flex items-center gap-3 pt-3">
-                    <button
-                      type="submit"
-                      className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#D4145A] to-[#FF7628] px-6 py-2.5 text-xs font-bold text-white shadow-md transition hover:-translate-y-0.5 hover:shadow-lg active:scale-95"
-                    >
-                      <Save size={15} />
-                      Save Changes
+                  <div className="flex items-center gap-3 border-t border-[#F1E5EA] pt-5">
+                    <button type="submit" className="inline-flex h-10 items-center gap-2 rounded-full bg-[linear-gradient(90deg,#D4145A,#FF7628)] px-5 text-[14px] font-bold text-white shadow-[0_8px_18px_rgba(212,20,90,0.18)]">
+                      <Save size={15} /> Save Changes
                     </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setIsEditing(false)}
-                      className="rounded-full border border-red-200 bg-white px-5 py-2.5 text-xs font-semibold text-red-600 transition hover:border-red-300 hover:bg-red-50"
-                    >
+                    <button type="button" onClick={() => setIsEditing(false)} className="h-10 rounded-full border border-[#E6CDD7] px-5 text-[14px] font-semibold text-[#806A74] transition hover:border-[#D4145A]/40 hover:text-[#C91453]">
                       Cancel
                     </button>
                   </div>
                 </form>
               )}
-            </div>
-          </div>
+          </section>
         </div>
       </main>
 

@@ -1,10 +1,6 @@
 import {
   ArrowRight,
   Camera,
-<<<<<<< HEAD
-=======
-
->>>>>>> origin/deployment
   Landmark,
   Lightbulb,
   Sparkles,
@@ -17,20 +13,12 @@ const MotionLink = motion.create(Link);
 
 const articles = [
   {
-<<<<<<< HEAD
-=======
-
->>>>>>> origin/deployment
     title: "How to Choose the Right Wedding Photographer",
     description:
       "Learn how to evaluate photography styles, portfolios, experience, and packages to find the right fit for your big day.",
     image: "/Golden Meadow Wedding Photoshoot.png",
     icon: Camera,
-<<<<<<< HEAD
     createdAt: "28 Dec 2026",
-=======
- createdAt: "28 Dec 2026",
->>>>>>> origin/deployment
   },
   {
     title: "10 Things to Check Before Booking an Event Venue",
@@ -38,11 +26,7 @@ const articles = [
       "From location and capacity to amenities and catering, here's what you should know before finalizing your event venue.",
     image: "/Lavish Red and Gold Wedding Stage.png",
     icon: Landmark,
-<<<<<<< HEAD
     createdAt: "24 Dec 2026",
-=======
-   createdAt: "24 Dec 2026",
->>>>>>> origin/deployment
   },
   {
     title: "How to Plan a Beautiful Event on a Budget",
@@ -50,11 +34,7 @@ const articles = [
       "Discover smart planning ideas, cost-saving tips, and creative ways to make your event special without overspending.",
     image: "/Joyful Indian Wedding Procession.png",
     icon: Lightbulb,
-<<<<<<< HEAD
     createdAt: "20 Dec 2026",
-=======
-  createdAt: "24 Dec 2026",
->>>>>>> origin/deployment
   },
   {
     title: "Designing a Memorable Mehndi and Haldi Stage",
@@ -62,21 +42,13 @@ const articles = [
       "From floral backdrops and seating to lighting and props, plan the most Instagram-worthy ritual moments of your wedding.",
     image: "/Circle of Henna Hands.png",
     icon: Sparkles,
-<<<<<<< HEAD
     createdAt: "15 Dec 2026",
-=======
-   createdAt: "15 Dec 2026",
->>>>>>> origin/deployment
   },
 ];
 
 function BlogCard({ article, index }) {
-<<<<<<< HEAD
   const { title, description, image, icon: Icon, createdAt } = article;
 
-=======
- const { title, description, image, icon: Icon, createdAt } = article;
->>>>>>> origin/deployment
   return (
     <MotionLink
       to="/blogs"
@@ -89,11 +61,7 @@ function BlogCard({ article, index }) {
         ease: [0.22, 1, 0.36, 1],
       }}
       whileHover={{ y: -8 }}
-<<<<<<< HEAD
       className="group flex h-full flex-col overflow-hidden rounded-[15px] bg-white no-underline shadow-[0_2px_10px_rgba(71,34,52,0.05)] transition-shadow duration-300 hover:shadow-[0_18px_38px_rgba(212,20,90,0.15)]"
-=======
-            className="group flex h-full flex-col overflow-hidden rounded-[15px] bg-white no-underline shadow-[0_2px_10px_rgba(71,34,52,0.05)] transition-shadow duration-300 hover:shadow-[0_18px_38px_rgba(212,20,90,0.15)]"
->>>>>>> origin/deployment
     >
       {/* Cover image */}
       <div className="relative h-[205px] shrink-0 overflow-hidden">
@@ -108,38 +76,22 @@ function BlogCard({ article, index }) {
 
       {/* Body */}
       <div className="flex min-h-0 grow flex-col p-5">
-<<<<<<< HEAD
         <h3 className="font-playfair text-[19.5px] font-bold leading-[1.32] tracking-[-0.2px] text-[#26233c]">
           {title}
-=======
-       <h3 className="font-playfair text-[19.5px] font-bold leading-[1.32] tracking-[-0.2px] text-[#26233c]">
-         {title}
->>>>>>> origin/deployment
         </h3>
 
         <span className="mt-2.5 block h-[2px] w-[34px] rounded-full bg-gradient-to-r from-[#D4145A] to-[#FF7628] transition-all duration-500 ease-out group-hover:w-[62px]" />
 
-<<<<<<< HEAD
         <p className="mt-3 line-clamp-3 font-poppins text-[13px] leading-[1.62] text-[#897A81]">
-=======
-       <p className="mt-3 line-clamp-3 font-poppins text-[13px] leading-[1.62] text-[#897A81]">
->>>>>>> origin/deployment
           {description}
         </p>
 
         {/* Footer */}
         <div className="mt-auto pt-4">
           <div className="flex items-center justify-between gap-3 border-t border-[#F5E9EE] pt-3">
-<<<<<<< HEAD
             <span className="font-poppins text-[12px] font-medium whitespace-nowrap text-[#9A8A91]">
               {createdAt}
             </span>
-=======
-           
-          <span className="font-poppins text-[12px] font-medium whitespace-nowrap text-[#9A8A91]">
-                   {createdAt}
-          </span>
->>>>>>> origin/deployment
 
             <span className="flex items-center gap-[5px] font-poppins text-[12.5px] font-bold whitespace-nowrap text-[#D4145A] transition-colors duration-300 group-hover:text-[#D4145A]">
               Read Article

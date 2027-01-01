@@ -392,7 +392,7 @@ function PlannerCard({ planner, index }) {
         delay: (index % PAGE_SIZE) * 0.03,
         ease: [0.22, 1, 0.36, 1],
       }}
-      className="group relative flex h-full flex-col overflow-hidden rounded-[16px] border border-[#F1DDE5] bg-white shadow-[0_3px_14px_rgba(71,34,52,0.05)] transition-all duration-300 hover:-translate-y-0.5 hover:border-[#E69CB8] hover:shadow-[0_14px_30px_rgba(212,20,90,0.12)] sm:h-[214px] sm:flex-row"
+      className="group relative flex h-full flex-col overflow-hidden rounded-[16px] border border-[#F1DDE5] bg-white shadow-[0_3px_14px_rgba(71,34,52,0.05)] transition-all duration-300 hover:-translate-y-0.5 hover:border-[#E69CB8] hover:shadow-[0_14px_30px_rgba(212,20,90,0.12)] sm:h-[224px] sm:flex-row"
     >
       <span className="pointer-events-none absolute left-0 top-0 z-30 h-[3px] w-0 bg-gradient-to-r from-[#D4145A] to-[#FF7628] transition-[width] duration-500 group-hover:w-full" />
 
@@ -407,43 +407,48 @@ function PlannerCard({ planner, index }) {
       </div>
 
       {/* Right Content */}
-      <div className="flex min-w-0 flex-1 flex-col justify-between p-3.5">
+      <div className="flex min-w-0 flex-1 flex-col justify-between p-3.5 pb-2">
         <div>
           <div className="flex items-start justify-between gap-2.5">
             <h3 className="min-w-0 truncate font-poppins text-[16.5px] font-bold leading-[1.25] text-[#261A22] transition-colors duration-300 group-hover:text-[#B41049]">
               {planner.businessName}
             </h3>
-            <span className="shrink-0 rounded-full bg-[#FFF3F7] px-2.5 py-0.5 text-[12.5px] font-bold text-[#B41049]">
+            <span className="shrink-0 rounded-full bg-[#FFF3F7] px-2.5 py-0.5 text-[13px] font-bold text-[#B41049]">
               {planner.priceFrom}
             </span>
           </div>
 
-          <p className="mt-0.5 flex items-center gap-1 truncate text-[11.5px] font-medium text-[#7D6772]">
+          <p className="mt-0.5 flex items-center gap-1 truncate text-[13px] font-medium text-[#7D6772]">
             <MapPin size={12} className="shrink-0 text-[#D4145A]" />
             <span className="truncate">{planner.location}</span>
           </p>
 
-          <p className="mt-1.5 line-clamp-2 min-h-[34px] text-[12px] leading-[1.42] text-[#6F5E67]">
+          <p className="mt-1.5 line-clamp-2 min-h-[34px] text-[13px] leading-[1.42] text-[#6F5E67]">
             {planner.description}
           </p>
 
-          <div className="mt-2 flex h-[48px] flex-wrap content-start gap-1.5 overflow-hidden">
+          <div className="relative mt-2 flex h-[48px] flex-wrap content-start gap-1.5 overflow-hidden pr-5">
             {planner.services.slice(0, 5).map((service) => (
               <span
                 key={service}
-                className="inline-flex h-[21px] items-center rounded-full border border-[#F2DFE6] bg-[#FFF9FB] px-2 text-[10.5px] font-medium whitespace-nowrap text-[#5A3948]"
+                className="inline-flex h-[21px] items-center rounded-full border border-[#F2DFE6] bg-[#FFF9FB] px-2 text-[12px] font-medium whitespace-nowrap text-[#5A3948]"
               >
                 {service}
               </span>
             ))}
+            {planner.services.length > 5 && (
+              <span className="absolute bottom-0 right-0 bg-white pl-1 text-[13px] font-bold leading-[21px] text-[#5A3948]">
+                ...
+              </span>
+            )}
           </div>
         </div>
 
-        <div className="mt-2.5 flex gap-2 border-t border-[#F5EAEF] pt-2.5">
+        <div className="-mx-3.5 mt-2 grid grid-cols-2 gap-2 border-t border-[#F5EAEF] px-3.5 py-2">
           <Link
             to={`/enquiry?vendor=${encodeURIComponent(planner.businessName)}&category=Event+Planner`}
             state={{ returnTo: "/event-planners" }}
-            className="inline-flex h-8 min-w-0 flex-1 items-center justify-center rounded-full bg-gradient-to-r from-[#D4145A] to-[#FF7628] px-3 text-[12px] font-semibold text-white transition hover:-translate-y-0.5 hover:brightness-105 active:scale-[0.97]"
+            className="inline-flex h-8 min-w-0 w-full items-center justify-center rounded-full bg-gradient-to-r from-[#D4145A] to-[#FF7628] px-2 text-[12px] font-semibold text-white transition hover:-translate-y-0.5 hover:brightness-105 active:scale-[0.97]"
           >
             Send Inquiry
           </Link>
@@ -459,7 +464,7 @@ function PlannerCard({ planner, index }) {
               },
               returnTo: "/event-planners",
             }}
-            className="inline-flex h-8 min-w-0 flex-1 items-center justify-center rounded-full border border-[#EED8C0] bg-[#FFF7EC] px-3 text-[12px] font-semibold text-[#3A2B33] transition hover:border-[#D4145A]/40 hover:bg-[#FFF0F5] hover:text-[#B41049] active:scale-[0.97]"
+            className="inline-flex h-8 min-w-0 w-full items-center justify-center rounded-full border border-[#EED8C0] bg-[#FFF7EC] px-2 text-[12px] font-semibold text-[#3A2B33] transition hover:border-[#D4145A]/40 hover:bg-[#FFF0F5] hover:text-[#B41049] active:scale-[0.97]"
           >
             View Profile
           </Link>
@@ -623,34 +628,34 @@ export default function EventPlanners() {
     <>
       <Navbar />
 
-      <main className="min-h-screen bg-gradient-to-b from-[#FFFDFD] via-[#FFF9FB] to-white font-poppins text-[#30232B]">
+      <main className="min-h-screen overflow-x-hidden bg-gradient-to-b from-[#FFFDFD] via-[#FFF9FB] to-white font-poppins text-[#30232B]">
         <Banner title="India's Most Trusted Online Event Planner Marketplace" />
 
-        <section className="mx-auto max-w-[1440px] px-5 pb-14 pt-8 sm:px-8 sm:pb-16 sm:pt-9 lg:px-12">
+        <section className="mx-auto max-w-[1440px] overflow-x-hidden px-4 pb-14 pt-8 sm:px-6 sm:pb-16 sm:pt-9 lg:px-8">
           {/* Header & Search */}
-          <div className="flex flex-col gap-4 border-b border-[#F3E4EA] pb-5 lg:flex-row lg:items-end lg:justify-between">
+          <div className="flex flex-col gap-6 border-b border-[#F3E4EA] pb-5 lg:flex-row lg:items-end lg:justify-between">
             <div>
               <h1 className="font-poppins text-[26px] font-bold text-[#261A22] sm:text-[30px]">
                 Top Event Planners
               </h1>
-              <p className="mt-1 text-[14.5px] text-[#756871]">
+              <p className="mt-1 whitespace-normal text-[16px] leading-[1.55] text-[#756871] xl:whitespace-nowrap">
                 Browse planners who manage your whole event in one package and
                 send an enquiry to the ones you like.
               </p>
             </div>
 
-            <div className="flex w-full flex-col gap-2.5 sm:flex-row lg:w-auto">
-              <div className="relative w-full sm:w-[270px]">
+            <div className="flex w-full flex-col gap-2 sm:flex-row lg:ml-auto lg:w-[520px] lg:justify-end">
+              <div className="relative w-full sm:w-[280px]">
                 <Search
                   size={15}
-                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#9A8590]"
+                  className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#9A8590]"
                 />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => handleSearchChange(e.target.value)}
-                  placeholder="Search name, service, subcategory..."
-                  className="h-10 w-full rounded-full border border-[#EAD4DD] bg-white pl-9 pr-8 text-[13px] text-[#30232B] placeholder-[#9E8B94] outline-none transition focus:border-[#D4145A] focus:ring-2 focus:ring-[#D4145A]/15"
+                  placeholder="Search name or service"
+                  className="h-10 w-full rounded-full border border-[#EAD4DD] bg-white pl-10 pr-3 text-[13px] text-[#30232B] placeholder-[#9E8B94] outline-none transition focus:border-[#D4145A] focus:ring-2 focus:ring-[#D4145A]/15"
                 />
                 {searchQuery && (
                   <button
@@ -664,10 +669,10 @@ export default function EventPlanners() {
                 )}
               </div>
 
-              <div ref={cityRef} className="relative w-full sm:w-[220px]">
+              <div ref={cityRef} className="relative w-full sm:w-[190px]">
                 <MapPin
                   size={15}
-                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#D4145A]"
+                  className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#D4145A]"
                 />
                 <input
                   type="text"
@@ -684,7 +689,7 @@ export default function EventPlanners() {
                     }
                   }}
                   placeholder="Filter by city..."
-                  className="h-10 w-full rounded-full border border-[#EAD4DD] bg-white pl-9 pr-8 text-[13px] text-[#30232B] placeholder-[#9E8B94] outline-none transition focus:border-[#D4145A] focus:ring-2 focus:ring-[#D4145A]/15"
+                  className="h-10 w-full rounded-full border border-[#EAD4DD] bg-white pl-9 pr-5 text-[13px] text-[#30232B] placeholder-[#9E8B94] outline-none transition focus:border-[#D4145A] focus:ring-2 focus:ring-[#D4145A]/15"
                 />
                 {cityQuery && (
                   <button
@@ -706,7 +711,7 @@ export default function EventPlanners() {
                 {cityDropdownOpen && cityQuery.trim().length >= 2 && (
                   <div className="absolute left-0 right-0 top-full z-30 mt-1.5 max-h-56 overflow-y-auto rounded-2xl border border-[#EAD4DD] bg-white py-1.5 shadow-[0_14px_32px_rgba(48,35,43,0.12)]">
                     {cityLoading ? (
-                      <p className="px-3.5 py-2 text-[12px] text-[#8A7580]">
+                      <p className="px-3.5 py-2 text-[16px] text-[#8A7580]">
                         Searching cities...
                       </p>
                     ) : citySuggestions.length > 0 ? (
@@ -723,11 +728,11 @@ export default function EventPlanners() {
                               setCitySuggestions([]);
                               setCurrentPage(1);
                             }}
-                            className="flex w-full items-center justify-between gap-2 px-3.5 py-2 text-left text-[12.5px] text-[#30232B] transition hover:bg-[#FFF5F8] hover:text-[#B41049]"
+                            className="flex w-full items-center justify-between gap-2 px-3.5 py-2 text-left text-[16px] text-[#30232B] transition hover:bg-[#FFF5F8] hover:text-[#B41049]"
                           >
                             <span className="truncate font-medium">{cityName}</span>
                             {item.state && (
-                              <span className="shrink-0 text-[11px] text-[#8A7580]">
+                              <span className="shrink-0 text-[16px] text-[#8A7580]">
                                 {item.state}
                               </span>
                             )}
@@ -735,7 +740,7 @@ export default function EventPlanners() {
                         );
                       })
                     ) : (
-                      <p className="px-3.5 py-2 text-[12px] text-[#8A7580]">
+                      <p className="px-3.5 py-2 text-[16px] text-[#8A7580]">
                         No matching cities found
                       </p>
                     )}
@@ -754,11 +759,7 @@ export default function EventPlanners() {
                   key={sub}
                   type="button"
                   onClick={() => handleSubcategoryChange(sub)}
-<<<<<<< HEAD
-                  className={`rounded-full px-3.5 py-1.5 text-[12.5px] font-semibold transition ${
-=======
-                  className={`rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition ${
->>>>>>> origin/deployment
+                  className={`rounded-full px-3.5 py-1.5 text-[12px] font-semibold transition ${
                     active
                       ? "bg-gradient-to-r from-[#D4145A] to-[#FF7628] text-white shadow-[0_4px_12px_rgba(212,20,90,0.22)]"
                       : "border border-[#EEDCE3] bg-white text-[#5B4752] hover:border-[#D4145A]/45 hover:bg-[#FFF5F8] hover:text-[#B41049]"
@@ -781,7 +782,7 @@ export default function EventPlanners() {
 
               {/* Pagination Bar (12 per page) */}
               <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-[#F3E4EA] pt-5">
-                <span className="text-[13px] font-medium text-[#7A636E]">
+                <span className="text-[16px] font-medium text-[#7A636E]">
                   Showing {startIndex + 1}–{startIndex + paginatedPlanners.length} of{" "}
                   {filteredPlanners.length} planners
                 </span>
@@ -808,7 +809,7 @@ export default function EventPlanners() {
                           type="button"
                           onClick={() => handlePageChange(page)}
                           aria-current={page === safePage ? "page" : undefined}
-                          className={`inline-flex h-9 w-9 items-center justify-center rounded-lg text-[13px] font-semibold transition ${
+                          className={`inline-flex h-9 w-9 items-center justify-center rounded-lg text-[16px] font-semibold transition ${
                             page === safePage
                               ? "bg-gradient-to-r from-[#D4145A] to-[#FF7628] text-white shadow-[0_6px_14px_rgba(212,20,90,0.28)]"
                               : "border border-[#EADCE2] bg-white text-[#3A2B33] hover:border-[#D4145A]/45 hover:text-[#D4145A]"
@@ -837,7 +838,7 @@ export default function EventPlanners() {
               <p className="font-poppins text-[19px] font-bold text-[#2E2230]">
                 No matching event planners found
               </p>
-              <p className="mt-1 text-[13px] text-[#7A6872]">
+              <p className="mt-1 text-[16px] text-[#7A6872]">
                 Try another keyword or clear your subcategory filter.
               </p>
               <button

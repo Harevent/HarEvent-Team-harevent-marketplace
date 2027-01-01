@@ -148,16 +148,48 @@ function isVendorApp(pathname) {
     pathname.startsWith("/vendor-dashboard/")
   );
 }
+
+function isKnownAppRoute(pathname) {
+  const normalizedPathname = pathname.replace(/\/+$/, "") || "/";
+  const exactRoutes = new Set([
+    "/",
+    "/event-categories",
+    "/event-planners",
+    "/vendor-categories",
+    "/blogs",
+    "/about",
+    "/contact",
+    "/enquiry",
+    "/login",
+    "/verify-otp",
+    "/forgot-password",
+    "/reset-password",
+    "/vendor-login",
+    "/my-profile",
+    "/vendor-dashboard",
+    "/signup",
+    "/favorites",
+    "/join-as-vendor",
+    "/admin/login",
+    "/admin",
+    "/search",
+    "/verify-email-reset",
+    "/terms-and-conditions",
+    "/privacy-policy",
+  ]);
+
+  return (
+    exactRoutes.has(normalizedPathname) ||
+    normalizedPathname.startsWith("/event-categories/") ||
+    normalizedPathname.startsWith("/vendor-categories/") ||
+    normalizedPathname.startsWith("/vendor-dashboard/") ||
+    isPublicVendorProfile(normalizedPathname)
+  );
+}
 function AppFloatingActionsRoute({ isChecklistOpen, isIntroFinished }) {
   const { pathname } = useLocation();
 
-<<<<<<< HEAD
   if (pathname.startsWith("/admin") || isVendorApp(pathname)) return null;
-=======
-  if (pathname.startsWith("/admin") || isVendorApp(pathname)) {
-    return null;
-  }
->>>>>>> origin/deployment
 
   return (
     <AppFloatingActions
@@ -362,6 +394,10 @@ function AccessGuard({ children }) {
 
   const user = readSessionUser();
   const { pathname, search } = location;
+
+  if (!isKnownAppRoute(pathname)) {
+    return children;
+  }
 
   const normalizedPathname = pathname.replace(/\/+$/, "") || "/";
 
