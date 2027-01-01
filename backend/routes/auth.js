@@ -12,6 +12,7 @@ const { firebaseAuth } = require("../config/firebase");
 const { verifyFirebaseToken } = require("../middleware/firebaseAuth");
 const crypto = require("crypto");
 const PasswordResetToken = require("../models/PasswordResetToken");
+const EmailOtp = require("../models/EmailOtp");
 const router = express.Router();
 
 const E164_PHONE_PATTERN = /^\+[1-9]\d{1,14}$/;
@@ -773,6 +774,121 @@ router.post("/reset-password/email", async (req, res) => {
     return res.status(500).json({
       message: "Unable to reset your password. Please try again.",
     });
+  }
+});
+
+
+// EMAIL OTP LOGIN AND VERIFICATION
+// POST /api/auth/email/send-otp
+// POST /api/auth/email/verify-otp
+const EMAIL_OTP_EXPIRY_MINUTES = 10;
+const EMAIL_OTP_MAX_ATTEMPTS = 5;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function normalizeEmailOtpRequest(body = {}) {
+  const email = String(body.email || "").trim().toLowerCase();
+  const purpose = body.purpose === "verify-email" ? "verify-email" : "login";
+  return { email, purpose };
+}
+
+router.post("/email/send-otp", async (req, res) => {
+  try {
+    const { email, purpose } = normalizeEmailOtpRequest(req.body);
+    if (!EMAIL_PATTERN.test(email)) {
+      return res.status(400).json({ message: "A valid email address is required." });
+    }
+
+    const user = await User.findOne({ email, accountStatus: "active" });
+    // Respond generically so this endpoint cannot be used to enumerate accounts.
+    if (user) {
+      const otp = String(crypto.randomInt(0, 1000000)).padStart(6, "0");
+      await EmailOtp.deleteMany({ email, purpose, consumedAt: null });
+      const record = await EmailOtp.create({
+        email,
+        purpose,
+        otpHash: await bcrypt.hash(otp, 10),
+        expiresAt: new Date(Date.now() + EMAIL_OTP_EXPIRY_MINUTES * 60 * 1000),
+      });
+      try {
+        await sendTemplate(
+          email,
+          purpose === "verify-email" ? "verifyEmail" : "loginOtp",
+          user.fullName || "there",
+          otp,
+        );
+      } catch (error) {
+        await EmailOtp.deleteOne({ _id: record._id });
+        throw error;
+      }
+    }
+
+    return res.status(200).json({
+      message: "If an active account exists for this email, an OTP has been sent.",
+      expiresInMinutes: EMAIL_OTP_EXPIRY_MINUTES,
+    });
+  } catch (error) {
+    console.error("Email OTP send error:", error);
+    return res.status(502).json({ message: "Unable to send the OTP email. Please try again." });
+  }
+});
+
+router.post("/email/verify-otp", async (req, res) => {
+  try {
+    const { email, purpose } = normalizeEmailOtpRequest(req.body);
+    const otp = String(req.body?.otp || req.body?.code || "").trim();
+    if (!EMAIL_PATTERN.test(email) || !/^\d{6}$/.test(otp)) {
+      return res.status(400).json({ message: "A valid email address and 6-digit OTP are required." });
+    }
+
+    const record = await EmailOtp.findOne({
+      email,
+      purpose,
+      consumedAt: null,
+      expiresAt: { $gt: new Date() },
+    }).sort({ createdAt: -1 }).select("+otpHash");
+    if (!record || record.attempts >= EMAIL_OTP_MAX_ATTEMPTS) {
+      return res.status(400).json({ message: "Invalid or expired OTP. Please request a new one." });
+    }
+
+    if (!(await bcrypt.compare(otp, record.otpHash))) {
+      record.attempts += 1;
+      await record.save();
+      return res.status(400).json({ message: "Invalid or expired OTP. Please request a new one." });
+    }
+
+    const user = await User.findOne({ email, accountStatus: "active" });
+    if (!user) {
+      return res.status(400).json({ message: "Invalid or expired OTP. Please request a new one." });
+    }
+
+    record.consumedAt = new Date();
+    await record.save();
+    if (!user.isEmailVerified) {
+      user.isEmailVerified = true;
+      await user.save();
+    }
+
+    const response = {
+      message: purpose === "verify-email" ? "Email verified successfully." : "Email OTP verified successfully.",
+      user: {
+        _id: user._id,
+        fullName: user.fullName,
+        email: user.email,
+        phoneNumber: user.phoneNumber,
+        role: user.role,
+        isEmailVerified: true,
+      },
+    };
+    if (purpose === "login") {
+      if (!user.firebaseUid) {
+        return res.status(409).json({ message: "This account cannot use email OTP login yet." });
+      }
+      response.customToken = await firebaseAuth.createCustomToken(user.firebaseUid);
+    }
+    return res.status(200).json(response);
+  } catch (error) {
+    console.error("Email OTP verification error:", error);
+    return res.status(500).json({ message: "Unable to verify the OTP. Please try again." });
   }
 });
 
