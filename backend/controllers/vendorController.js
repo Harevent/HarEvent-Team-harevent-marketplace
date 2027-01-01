@@ -1,3 +1,4 @@
+const { sendTemplate } = require("../services/emailService");
 const mongoose = require("mongoose");
 const { randomUUID } = require("crypto");
 
@@ -230,6 +231,8 @@ async function registerVendor(req, res, next) {
     });
 
     // 11. Return the registration result.
+    if (email) sendTemplate(email, "welcome", fullName || "Vendor", businessName ? `Business: ${businessName}` : "").catch(() => {});
+    if (process.env.ADMIN_EMAIL) sendTemplate(process.env.ADMIN_EMAIL, "adminAlert", "New vendor", `${fullName || "Vendor"} (${email || "no email"})${businessName ? ` - ${businessName}` : ""}`).catch(() => {});
     return res.status(201).json({
       success: true,
       message:
