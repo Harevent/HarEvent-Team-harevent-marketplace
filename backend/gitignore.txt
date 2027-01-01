@@ -26,4 +26,5 @@ test-backup/
 verify-backup/
 dev-backup/
 config/serviceAccountKey.json
+scripts/
 

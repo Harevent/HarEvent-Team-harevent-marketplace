@@ -33,6 +33,68 @@ function addBillingPeriod(startDate, billingPeriod) {
   return result;
 }
 
+// Restore BASIC membership when no paid subscription remains.
+async function restoreBasicSubscription(vendorId, session, now) {
+  const vendor = await Vendor.findOne({
+    _id: vendorId,
+    approvalStatus: "approved",
+    isActive: true,
+    isSuspended: { $ne: true },
+    deletedAt: null,
+  })
+    .select("_id categoryIds")
+    .session(session);
+
+  if (!vendor || !vendor.categoryIds?.length) {
+    return null;
+  }
+
+  // Do not create BASIC if another active subscription exists.
+  const existingActive = await VendorSubscription.findOne({
+    vendorId,
+    status: "active",
+  }).session(session);
+
+  if (existingActive) {
+    return existingActive;
+  }
+
+  const basicPlan = await SubscriptionPlan.findOne({
+    name: "BASIC",
+    isActive: true,
+  }).session(session);
+
+  if (!basicPlan) {
+    throw new Error("BASIC_PLAN_NOT_CONFIGURED");
+  }
+
+
+
+  const priceBreakdown = vendor.categoryIds.map((categoryId) => ({
+    categoryId,
+    amount: 0,
+    currency: basicPlan.currency || "INR",
+  }));
+
+ const [subscription] = await VendorSubscription.create(
+  [
+    {
+      vendorId,
+      planId: basicPlan._id,
+      selectedCategoryIds: vendor.categoryIds,
+      priceBreakdown,
+      finalAmount: 0,
+      status: "active",
+      startsAt: now,
+      expiresAt: null,
+    },
+  ],
+  { session },
+);
+
+  return subscription;
+}
+
 // Serialize subscription writes for one vendor inside a transaction.
 async function acquireVendorLock(vendorId, session) {
   const result = await Vendor.updateOne(
@@ -137,9 +199,9 @@ async function applyCapturedPayment({
         }
 
         const plan = await SubscriptionPlan.findById(subscription.planId)
-          .select("billingPeriod")
-          .session(session)
-          .lean();
+  .select("name billingPeriod")
+  .session(session)
+  .lean();
 
         if (!plan || !["monthly", "yearly"].includes(plan.billingPeriod)) {
           throw new Error("The subscription billing period is invalid.");
@@ -147,69 +209,91 @@ async function applyCapturedPayment({
 
         const now = new Date();
 
-        const existingSubscriptions = await VendorSubscription.find({
-          vendorId: subscription.vendorId,
-          status: { $in: ["active", "scheduled"] },
-          _id: { $ne: subscription._id },
-        })
-          .select("_id status startsAt expiresAt")
-          .session(session)
-          .lean();
+const existingSubscriptions = await VendorSubscription.find({
+  vendorId: subscription.vendorId,
+  status: { $in: ["active", "scheduled"] },
+  _id: { $ne: subscription._id },
+})
+  .select("_id status startsAt expiresAt finalAmount")
+  .session(session)
+  .lean();
 
+// BASIC can remain active indefinitely.
+// Only paid active subscriptions require an expiry date.
+const invalidActivePaid = existingSubscriptions.find(
+  (item) =>
+    item.status === "active" &&
+    Number(item.finalAmount) > 0 &&
+    !item.expiresAt,
+);
 
+if (invalidActivePaid) {
+  throw new Error(
+    "An existing paid subscription has no expiry date. Contact support.",
+  );
+}
 
-        // An expired active subscription is safe to close below.
-        // An active subscription without an expiry is not.
-        const unboundedActive = existingSubscriptions.find(
-          (item) => item.status === "active" && !item.expiresAt,
-        );
+// Scheduled subscriptions must always have an expiry date.
+const invalidScheduled = existingSubscriptions.find(
+  (item) => item.status === "scheduled" && !item.expiresAt,
+);
 
-        if (unboundedActive) {
-          throw new Error(
-            "The existing active subscription has no expiry date. Contact support.",
-          );
-        }
+if (invalidScheduled) {
+  throw new Error(
+    "An existing scheduled subscription has no expiry date. Contact support.",
+  );
+}
 
-        const invalidScheduled = existingSubscriptions.find(
-          (item) => item.status === "scheduled" && !item.expiresAt,
-        );
+// Only existing paid subscriptions determine the next start date.
+const latestPaidSubscription = existingSubscriptions
+  .filter(
+    (item) =>
+      Number(item.finalAmount) > 0 &&
+      item.expiresAt &&
+      new Date(item.expiresAt).getTime() > now.getTime(),
+  )
+  .sort(
+    (a, b) =>
+      new Date(b.expiresAt).getTime() -
+      new Date(a.expiresAt).getTime(),
+  )[0];
 
-        if (invalidScheduled) {
-          throw new Error(
-            "An existing scheduled subscription has no expiry date. Contact support.",
-          );
-        }
+const startsAt = latestPaidSubscription
+  ? new Date(latestPaidSubscription.expiresAt)
+  : now;
 
-        const latestSubscription = existingSubscriptions
-          .filter(
-            (item) =>
-              item.expiresAt &&
-              new Date(item.expiresAt).getTime() > now.getTime(),
-          )
-          .sort(
-            (a, b) =>
-              new Date(b.expiresAt).getTime() -
-              new Date(a.expiresAt).getTime(),
-          )[0];
-
-        const startsAt = latestSubscription
-          ? new Date(latestSubscription.expiresAt)
-          : now;
-
-        const expiresAt = addBillingPeriod(startsAt, plan.billingPeriod);
+const expiresAt = addBillingPeriod(startsAt, plan.billingPeriod);
 const nextStatus = startsAt > now ? "scheduled" : "active";
-        // Expire old active subscriptions before activating a new one.
-        await VendorSubscription.updateMany(
-          {
-            vendorId: subscription.vendorId,
-            status: "active",
-            expiresAt: { $lte: now },
-          },
-          {
-            $set: { status: "expired" },
-          },
-          { session },
-        );
+
+// Expire old paid subscriptions whose periods have ended.
+await VendorSubscription.updateMany(
+  {
+    vendorId: subscription.vendorId,
+    status: "active",
+    finalAmount: { $gt: 0 },
+    expiresAt: { $lte: now },
+  },
+  {
+    $set: { status: "expired" },
+  },
+  { session },
+);
+
+// Cancel permanent BASIC when a paid subscription starts immediately.
+if (nextStatus === "active") {
+  await VendorSubscription.updateMany(
+    {
+      vendorId: subscription.vendorId,
+      status: "active",
+      finalAmount: 0,
+    },
+    {
+      $set: { status: "cancelled" },
+    },
+    { session },
+  );
+}
+
 
 
 subscription.paymentId = paymentId;
@@ -258,30 +342,32 @@ async function syncVendorSubscriptions(vendorId) {
 
     const now = new Date();
 
-        // Expire any active subscription whose period has ended.
-        await VendorSubscription.updateMany(
-          {
-            vendorId,
-            status: "active",
-            expiresAt: { $lte: now },
-          },
-          {
-            $set: { status: "expired" },
-          },
-          { session },
-        );
+        // Expire only subscriptions that have an expiry date.
+// Permanent BASIC subscriptions (expiresAt: null) remain active.
+await VendorSubscription.updateMany(
+  {
+    vendorId,
+    status: "active",
+    expiresAt: { $ne: null, $lte: now },
+  },
+  {
+    $set: { status: "expired" },
+  },
+  { session },
+);
 
         // Promote the earliest due scheduled subscription.
         // If a scheduled period has already ended, expire it and
         // continue to the next scheduled subscription.
         for (let attempt = 0; attempt < 100; attempt += 1) {
-          const scheduled = await VendorSubscription.findOne({
-            vendorId,
-            status: "scheduled",
-            startsAt: { $lte: now },
-          })
-            .sort({ startsAt: 1, createdAt: 1 })
-            .session(session);
+         const scheduled = await VendorSubscription.findOne({
+  vendorId,
+  status: "scheduled",
+  startsAt: { $lte: now },
+})
+  .populate("planId", "name")
+  .sort({ startsAt: 1, createdAt: 1 })
+  .session(session);
 
           if (!scheduled) {
             break;
@@ -298,6 +384,33 @@ async function syncVendorSubscriptions(vendorId) {
             await scheduled.save({ session });
             continue;
           }
+
+          // Cancel active BASIC when a paid scheduled subscription becomes due.
+if (scheduled.planId?.name !== "BASIC") {
+  const activeBasicSubscriptions = await VendorSubscription.find({
+    vendorId,
+    status: "active",
+  })
+    .populate("planId", "name")
+    .session(session);
+
+  const activeBasicIds = activeBasicSubscriptions
+    .filter((item) => item.planId?.name === "BASIC")
+    .map((item) => item._id);
+
+  if (activeBasicIds.length > 0) {
+    await VendorSubscription.updateMany(
+      {
+        _id: { $in: activeBasicIds },
+        status: "active",
+      },
+      {
+        $set: { status: "cancelled" },
+      },
+      { session },
+    );
+  }
+}
 
           const existingActive = await VendorSubscription.findOne({
   vendorId,
@@ -319,15 +432,18 @@ if (existingActive) {
           break;
         }
 
-        if (!activeSubscription) {
-          activeSubscription = await VendorSubscription.findOne({
-            vendorId,
-            status: "active",
-            expiresAt: { $gt: now },
-          })
-            .sort({ expiresAt: -1 })
-            .session(session);
-        }
+       if (!activeSubscription) {
+  activeSubscription = await VendorSubscription.findOne({
+    vendorId,
+    status: "active",
+    $or: [
+      { expiresAt: null },
+      { expiresAt: { $gt: now } },
+    ],
+  })
+    .sort({ expiresAt: -1 })
+    .session(session);
+}
       },
       {
         readConcern: { level: "snapshot" },

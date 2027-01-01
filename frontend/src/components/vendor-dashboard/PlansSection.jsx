@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Check } from "lucide-react";
 import VendorBadges from "../VendorBadges";
 import { useVendorDashboard } from "./VendorDashboardContext";
@@ -32,6 +32,7 @@ export default function PlansSection() {
 
   const [checkoutLoadingPlan, setCheckoutLoadingPlan] = useState("");
   const [checkoutError, setCheckoutError] = useState("");
+  const checkoutLockRef = useRef(false);
 
   // Match frontend plan IDs with MongoDB plan names.
   const getBackendPlan = (frontendPlanId) => {
@@ -70,10 +71,12 @@ export default function PlansSection() {
 
   // Open Razorpay and verify payment with the backend.
   const handleCheckout = async (plan) => {
-    if (checkoutLoadingPlan) return;
+ if (checkoutLockRef.current) return;
 
-    setCheckoutError("");
-    setCheckoutLoadingPlan(plan.id);
+checkoutLockRef.current = true;
+
+setCheckoutError("");
+setCheckoutLoadingPlan(plan.id);
     setSelectedPlanId(plan.id);
 
     try {
@@ -163,33 +166,36 @@ sessionStorage.setItem(
 );
 
 window.location.reload();
-          } catch (error) {
-            setCheckoutError(
-              error?.message ||
-                "Payment was received, but verification could not be completed. Please contact support.",
-            );
+       } catch (error) {
+  setCheckoutError(
+    error?.message ||
+      "Payment was received, but verification could not be completed. Please contact support.",
+  );
 
-            setCheckoutLoadingPlan("");
-          }
+  checkoutLockRef.current = false;
+  setCheckoutLoadingPlan("");
+}
         },
 
-        modal: {
-          ondismiss: () => {
-            setCheckoutLoadingPlan("");
-          },
-        },
+      modal: {
+  ondismiss: () => {
+    checkoutLockRef.current = false;
+    setCheckoutLoadingPlan("");
+  },
+},
       };
 
       const razorpayInstance = new window.Razorpay(options);
 
-      razorpayInstance.on("payment.failed", (response) => {
-        setCheckoutError(
-          response?.error?.description ||
-            "Payment failed. Please try again.",
-        );
+    razorpayInstance.on("payment.failed", (response) => {
+  setCheckoutError(
+    response?.error?.description ||
+      "Payment failed. Please try again.",
+  );
 
-        setCheckoutLoadingPlan("");
-      });
+  checkoutLockRef.current = false;
+  setCheckoutLoadingPlan("");
+});
 
       razorpayInstance.open();
     } catch (error) {
@@ -197,6 +203,7 @@ window.location.reload();
         error?.message || "Unable to start membership checkout.",
       );
 
+      checkoutLockRef.current = false;
       setCheckoutLoadingPlan("");
     }
   };

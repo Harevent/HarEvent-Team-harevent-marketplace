@@ -143,11 +143,23 @@ const vendorSubscriptionSchema = new mongoose.Schema(
 expiresAt: {
   type: Date,
   required: function () {
-    return ["active", "scheduled"].includes(this.status);
+    return (
+      ["active", "scheduled"].includes(this.status) &&
+      Number(this.finalAmount) > 0
+    );
   },
   default: null,
   validate: {
     validator(value) {
+      // Free BASIC subscriptions do not expire.
+      if (Number(this.finalAmount) === 0) {
+        return value == null || (
+          this.startsAt instanceof Date &&
+          value > this.startsAt
+        );
+      }
+
+      // Paid subscriptions must have a valid expiry date.
       if (["active", "scheduled"].includes(this.status)) {
         return (
           value instanceof Date &&

@@ -408,24 +408,29 @@ async function createMySubscription(req, res, next) {
       },
     });
  } catch (error) {
-  console.error("CREATE SUBSCRIPTION ORDER ERROR:", error);
-  console.error(
-    "ERROR DETAILS:",
-    JSON.stringify(error, Object.getOwnPropertyNames(error), 2),
-  );
-    // Do not leave a usable pending purchase if order creation failed.
-if (subscription && !subscription.razorpayOrderId) {
-      try {
-        subscription.status = "cancelled";
-        subscription.paymentStatus = "failed";
-        await subscription.save();
-      } catch (saveError) {
-        console.error("Could not mark failed Razorpay order:", saveError);
-      }
-    }
+  console.error("CREATE SUBSCRIPTION ORDER ERROR");
+  console.error("Status:", error.statusCode);
+  console.error("Code:", error.error?.code);
+  console.error("Description:", error.error?.description);
+  console.error("Reason:", error.error?.reason);
+  console.error("Source:", error.error?.source);
+  console.error("Step:", error.error?.step);
+  console.error("Metadata:", error.error?.metadata);
+  console.error("Message:", error.message);
+  console.error("Stack:", error.stack);
 
-    return next(error);
+  if (subscription && !subscription.razorpayOrderId) {
+    try {
+      subscription.status = "cancelled";
+      subscription.paymentStatus = "failed";
+      await subscription.save();
+    } catch (saveError) {
+      console.error("Could not mark failed Razorpay order:", saveError);
+    }
   }
+
+  return next(error);
+}
 }
 
 // Verify a successful Razorpay checkout and activate or schedule the plan.

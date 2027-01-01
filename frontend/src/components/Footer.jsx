@@ -177,11 +177,11 @@ export default function Footer() {
           </div>
         </Reveal>
 
-        {/* Copyright bar */}
-        <div className="bg-[#ffffff] px-[16px] py-[16px] text-center font-poppins text-[13.5px] font-medium leading-[1.5] text-black max-[540px]:text-[11.5px]">
-          © 2026 HarEvent India Private Limited. All rights reserved.
-        </div>
-      </div>
-    </footer>
-  );
+{/* Copyright bar */}
+<div className="bg-[#ffffff] px-[16px] py-[16px] text-center font-poppins text-[13.5px] font-medium leading-[1.5] text-black max-[540px]:text-[11.5px]">
+  © {new Date().getFullYear()} HarEvent India Private Limited. All rights reserved.
+</div>
+</div>
+</footer>
+);
 }
