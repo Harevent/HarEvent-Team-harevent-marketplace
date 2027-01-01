@@ -1,3 +1,4 @@
+const { sendTemplate } = require("../services/emailService");
 const mongoose = require("mongoose");
 const VendorBooking = require("../models/VendorBooking");
 const { vendorBookingSchema } = require("../validators/vendorBookingValidator");
@@ -50,6 +51,7 @@ async function createVendorBooking(req, res, next) {
       reason,
     });
 
+    if (req.user?.email && booking.status === "booked") sendTemplate(req.user.email, "bookingConfirmed", req.user.fullName || req.user.name ||  "Vendor", `Booking for ${ "customer"} on ${bookedDate}`).catch(() => {});
     return res.status(201).json({
       success: true,
       message:
