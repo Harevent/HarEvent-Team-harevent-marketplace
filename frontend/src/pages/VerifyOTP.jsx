@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { ArrowLeft, ShieldCheck } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
@@ -16,11 +16,9 @@ import {
   sendLoginPhoneOtp,
   verifyPasswordResetPhoneOtp,
   verifyAndLinkPhoneOtp,
-  checkEmailVerification,
   sendSignupPhoneOtp,
   sendEmailOtp,
   verifyEmailOtp,
-  isPhoneOtpBillingError,
 } from "../services/authService";
 import { getFirebaseErrorMessage } from "../utils/firebaseErrors";
 
@@ -44,8 +42,6 @@ function VerifyOTP() {
   const isSignup = purpose === "signup";
   const [otpChannel,setOtpChannel]=useState(location.state?.otpChannel||"phone");
   const isEmailOtp=isSignup&&otpChannel==="email";
-  const [emailVerified, setEmailVerified] = useState(isEmailOtp);
-  const [isCheckingEmail, setIsCheckingEmail] = useState(false);
 
   const [verificationId, setVerificationId] = useState(
     location.state?.verificationId || "",
@@ -69,63 +65,6 @@ function VerifyOTP() {
       inputRefs.current[index + 1]?.focus();
     }
   }
-
-  const handleCheckEmailVerification = async () => {
-    try {
-      setIsCheckingEmail(true);
-      setOtpError("");
-
-      const isVerified = await checkEmailVerification();
-
-      if (!isVerified) {
-        toast.error(
-          "Please verify your email using the link sent to your inbox.",
-        );
-        return;
-      }
-
-      setEmailVerified(true);
-      toast.success(
-        "Email verified successfully. Now verify your phone number.",
-      );
-    } catch (error) {
-      console.error("Email verification check failed:", error);
-      toast.error("Unable to check email verification. Please try again.");
-    } finally {
-      setIsCheckingEmail(false);
-    }
-  };
-
-  useEffect(() => {
-    if (!isSignup || emailVerified) return;
-
-    const checkVerification = async () => {
-      try {
-        const verified = await checkEmailVerification();
-
-        if (verified) {
-          setEmailVerified(true);
-          toast.success("Email verified! Now verify your phone number.");
-        }
-      } catch (error) {
-        console.error("Automatic email verification check:", error);
-      }
-    };
-
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === "visible") {
-        checkVerification();
-      }
-    };
-
-    window.addEventListener("focus", checkVerification);
-    document.addEventListener("visibilitychange", handleVisibilityChange);
-
-    return () => {
-      window.removeEventListener("focus", checkVerification);
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
-    };
-  }, [isSignup, emailVerified]);
 
   function handleKeyDown(event, index) {
     if (event.key === "Backspace" && !otp[index] && index > 0) {
@@ -176,15 +115,7 @@ function VerifyOTP() {
 
       // SIGNUP: verify email, phone and create vendor onboarding.
       if (purpose === "signup") {
-        // Email must be verified before backend registration.
         let verifiedUser;if(isEmailOtp){await verifyEmailOtp({email:signupData.email,otp:otp.join(""),purpose:"verify-email"});verifiedUser={phoneNumber:phone};}else{
-        const emailVerified = await checkEmailVerification();
-
-        if (!emailVerified) {
-          throw new Error(
-            "Please verify your email using the verification link sent to your inbox, then enter your phone OTP again.",
-          );
-        }
 
         // Verify and link the phone number to the Firebase signup account.
         verifiedUser = await verifyAndLinkPhoneOtp({
@@ -200,7 +131,7 @@ function VerifyOTP() {
             fullName: signupData.fullName,
             email: signupData.email,
             password: signupData.password,
-            phoneNumber: verifiedUser.phoneNumber,
+            phoneNumber: verifiedUser?.phoneNumber || phone,
 
             city: signupData.city,
             cityCode: signupData.cityCode,
@@ -416,7 +347,7 @@ function VerifyOTP() {
         newVerificationId = await sendSignupPhoneOtp({
           phoneNumber: phone,
         });
-        }catch(error){if(!isPhoneOtpBillingError(error))throw error;await sendEmailOtp({email:signupData.email,purpose:"verify-email"});setOtpChannel("email");setEmailVerified(true);}}
+        }catch(error){await sendEmailOtp({email:signupData.email,purpose:"verify-email"});setOtpChannel("email");}}
       } else {
         const result = await sendLoginPhoneOtp();
         newVerificationId = result.verificationId;
@@ -490,40 +421,6 @@ function VerifyOTP() {
               </Link>
             </div>
 
-            {isSignup && !emailVerified ? (
-              <>
-                <div className="mb-2">
-                  <p className="text-[14px] font-bold uppercase tracking-[1.5px] text-[#D4145A]">
-                    Account Verification
-                  </p>
-                  <h1 className="mt-1 font-playfair text-2xl font-bold tracking-tight text-[#30232B]">
-                    Verify Your Email
-                  </h1>
-                </div>
-
-                <p className="mb-6 text-base leading-7 text-[#8A7580]">
-                  We've sent a verification link to{" "}
-                  <span className="font-semibold text-[#493640]">
-                    {signupData.email}
-                  </span>
-                  . Please verify your email and return here.
-                </p>
-
-                <div className="mb-5 rounded-xl border border-[#F5DCE6] bg-[#FFF8FA] p-4">
-                  <div className="flex items-center gap-3">
-                    <ShieldCheck className="h-6 w-6 shrink-0 text-[#D4145A]" />
-                    <p className="text-sm leading-6 text-[#78646E]">
-                      Check your inbox or spam folder and click the verification
-                      link.
-                    </p>
-                  </div>
-                </div>
-
-                <p className="mt-5 text-center text-sm text-[#A8959D]">
-                  After email verification, you'll receive the phone OTP screen.
-                </p>
-              </>
-            ) : (
               <>
                 <div className="mb-2">
                   <p className="text-[14px] font-bold uppercase tracking-[1.5px] text-[#D4145A]">
@@ -614,7 +511,6 @@ function VerifyOTP() {
                   </p>
                 </div>
               </>
-            )}
           </div>
         </div>
       </div>
