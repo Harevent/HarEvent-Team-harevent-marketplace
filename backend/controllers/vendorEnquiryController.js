@@ -1,3 +1,4 @@
+const { sendTemplate } = require("../services/emailService");
 const mongoose = require("mongoose");
 const Enquiry = require("../models/Enquiry");
 const VendorBooking = require("../models/VendorBooking");
@@ -147,6 +148,9 @@ async function updateVendorEnquiryStatus(req, res, next) {
 
     await enquiry.save();
 
+    if (enquiry.email && vendorResponse) sendTemplate(enquiry.email, "vendorReply", enquiry.customerNameSnapshot || "Customer", vendorResponse).catch(() => {});
+    if (enquiry.email && status === "accepted") sendTemplate(enquiry.email, "bookingConfirmed", enquiry.customerNameSnapshot || "Customer", enquiry.eventDate ? `Event date: ${enquiry.eventDate}` : "").catch(() => {});
+    if (enquiry.email && status === "accepted") sendTemplate(enquiry.email, "thankYou", enquiry.customerNameSnapshot || "Customer", "").catch(() => {});
     return res.status(200).json({
       success: true,
       message: "Enquiry status updated successfully.",
