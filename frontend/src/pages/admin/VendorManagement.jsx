@@ -2569,28 +2569,36 @@ const rows = (locationStats?.locations || []).map((location) => {
     );
   }
 
-  function renderChangeDrawer(change) {
-    const vendor = vendors.find((item) => item.vendorId === change.vendorId);
-    return (
-      <>
-        <div className="vm-drawer-head">
-          <div className="vm-drawer-title">
-            <div>
-              <p className="ad-page-eyebrow">Profile change · {change.id}</p>
-              <h2>{change.businessName}</h2>
-              <p>
-                {change.owner} · Submitted {fmtDate(change.submittedAt)}
-              </p>
-            </div>
+function renderChangeDrawer(change) {
+  const vendor = vendors.find(
+    (item) => item.vendorId === change.vendorId
+  );
+
+  return (
+    <>
+      <div className="vm-drawer-head">
+        <div className="vm-drawer-title">
+          <div>
+            <p className="ad-page-eyebrow">
+              Profile change · {vendor?.vendorId || change.vendorId || "—"}
+            </p>
+
+            <h2>{change.businessName}</h2>
+
+            <p>
+              {change.owner} · Submitted {fmtDate(change.submittedAt)}
+            </p>
           </div>
-          <button
-            type="button"
-            className="ad-icon-btn"
-            onClick={closeDrawer}
-            aria-label="Close review panel"
-          >
-            <X size={18} />
-          </button>
+        </div>
+
+        <button
+          type="button"
+          className="ad-icon-btn"
+          onClick={closeDrawer}
+          aria-label="Close review panel"
+        >
+          <X size={18} />
+        </button>
         </div>
         {toast && (
           <div className="vm-toast">
@@ -3878,11 +3886,9 @@ const reviewCount = Number(
 );
 
 const kycPending = Number(kyc.panPending || 0);
-const kycMissing = Number(kyc.panMissing || 0);
 const kycRows = [
   ["PAN verified", Number(kyc.panVerified || 0), "is-approved"],
   ["PAN to review", kycPending, "is-pending"],
-  ["PAN missing", kycMissing, "is-rejected"],
   ["GST verified", Number(kyc.gstVerified || 0), "is-approved"],
   [
     "Business proof verified",
@@ -3912,20 +3918,33 @@ const needsAction = [
       submittedAt: item.submittedAt,
     })),
 
-  ...(actionQueue?.profileChanges || []).map((item) => ({
+ ...(actionQueue?.profileChanges || []).map((item) => {
+  const vendor = (vendors || []).find(
+    (v) =>
+      String(v.publicVendorId) === String(item.vendorId) ||
+      String(v.vendorId) === String(item.vendorId) ||
+      String(v._id) === String(item.vendorId)
+  );
+
+  return {
     id: String(item.requestId),
     type: "profile_change",
     requestId: item.requestId,
     vendorId: item.vendorId,
-    businessName: item.businessName || "Profile change request",
-    ownerName: item.ownerName || "—",
-    city: "—",
+    businessName:
+      item.businessName ||
+      vendor?.businessName ||
+      vendor?.name ||
+      "Unnamed business",
+    ownerName: item.ownerName || vendor?.ownerName || vendor?.owner || "—",
+    city: vendor?.city || "—",
     category: "Profile change",
     missing: item.requestedFields || [],
     pendingDocuments: [],
     reason: "Vendor profile change awaiting approval",
     submittedAt: item.submittedAt,
-  })),
+  };
+})
 ].slice(0, 6);
 const categoryRows = (categorySummary || [])
   .map((item) => ({
@@ -4147,7 +4166,7 @@ const categoryRows = (categorySummary || [])
   <div className="ad-table-wrap">
     <AdminPagination
       items={categoryRows}
-      pageSize={5}
+      pageSize={10}
       resetKey={categoryRows.length}
     >
       {(paginatedRows) => (
