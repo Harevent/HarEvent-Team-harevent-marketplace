@@ -1,12 +1,7 @@
 
 const express = require("express");
+const { requireSuperAdmin } = require("../middleware/requireSuperAdmin");
 
-const {
-  verifyFirebaseToken,
-} = require("../middleware/firebaseAuth");
-
-const { requireAuth } = require("../middleware/requireAuth");
-const { requireRole } = require("../middleware/requireRole");
 
 const {
   getCustomerStats,
@@ -19,12 +14,8 @@ const {
 } = require("../controllers/adminCustomerController");
 const router = express.Router();
 
-// All Admin Customer routes require authentication.
-router.use(
-  verifyFirebaseToken,
-  requireAuth,
-  requireRole("admin", "super_admin")
-);
+// All Admin Customer routes require SuperAdmin authentication.
+router.use(requireSuperAdmin);
 
 // GET /api/admin/customers
 router.get("/", getAllCustomers);

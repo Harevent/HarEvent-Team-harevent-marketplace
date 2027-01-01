@@ -151,7 +151,13 @@ function isVendorApp(pathname) {
 function AppFloatingActionsRoute({ isChecklistOpen, isIntroFinished }) {
   const { pathname } = useLocation();
 
+<<<<<<< HEAD
   if (pathname.startsWith("/admin") || isVendorApp(pathname)) return null;
+=======
+  if (pathname.startsWith("/admin") || isVendorApp(pathname)) {
+    return null;
+  }
+>>>>>>> origin/deployment
 
   return (
     <AppFloatingActions
@@ -159,6 +165,7 @@ function AppFloatingActionsRoute({ isChecklistOpen, isIntroFinished }) {
       isIntroFinished={isIntroFinished}
     />
   );
+
 }
 
 function App() {

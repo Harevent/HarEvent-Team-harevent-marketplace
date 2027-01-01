@@ -514,7 +514,7 @@ async function updateCustomerProfile(req, res, next) {
 async function updateCustomerStatus(req, res, next) {
   try {
     const { id } = req.params;
-    const { action } = req.body;
+   const action = req.params.action || req.body.action;
 
     if (!mongoose.isValidObjectId(id)) {
       return res.status(400).json({
@@ -588,16 +588,13 @@ async function updateCustomerStatus(req, res, next) {
 ).select("fullName email phoneNumber accountStatus");
 
 if (!updatedUser) {
-  return res.status(400);
+  return res.status(409).json({
+    success: false,
+    message:
+      "Customer status changed by another request. Please refresh and try again.",
+  });
 }
 
-    if (!updatedUser) {
-      return res.status(409).json({
-        success: false,
-        message:
-          "Customer status changed by another request. Please refresh and try again.",
-      });
-    }
 
     return res.status(200).json({
       success: true,

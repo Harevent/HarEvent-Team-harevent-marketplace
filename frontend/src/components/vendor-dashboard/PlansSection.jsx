@@ -225,6 +225,11 @@ window.location.reload();
         <p className="mt-0.5 text-[14px] text-[#778DA9]">
           Compare Basic, Gold, and Platinum vendor packages on HarEvent.
         </p>
+<<<<<<< HEAD
+=======
+
+       
+>>>>>>> origin/deployment
       </div>
 
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">

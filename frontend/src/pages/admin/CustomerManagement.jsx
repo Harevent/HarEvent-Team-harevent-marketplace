@@ -1,7 +1,13 @@
+import AdminDateFilter, { useAdminDateRange } from "./AdminDateFilter";
 import AdminPagination from "./AdminPagination";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import {
+  getAdminCustomerById,
+  getAdminCustomers,
+  mapAdminCustomer,
+  updateAdminCustomerStatus,
+} from "../../services/adminCustomerService";
 import { CheckCircle2, Download, Eye, Search, Shield, UserCheck, Users, X } from "lucide-react";
-
 const STATUS_BADGE = {
   Active: "is-approved",
   Inactive: "is-pending",
@@ -12,6 +18,7 @@ const VERIFY_BADGE = {
   Pending: "is-pending",
   Missing: "is-rejected",
 };
+
 
 function fmtDate(value) {
   if (!value) return "—";
@@ -43,11 +50,156 @@ function daysSince(value) {
   return Math.floor((Date.now() - d.getTime()) / 86400000);
 }
 
-export default function CustomerManagement({ activeSub, onNavigate, customers, setCustomers, leads = [] }) {
+export default function CustomerManagement(props) {
+  const range = useAdminDateRange();
+  const { leads = [], activeSub } = props;
+
+  const [mongoCustomers, setMongoCustomers] = useState([]);
+  const [customersLoading, setCustomersLoading] = useState(true);
+  const [customersError, setCustomersError] = useState("");
+
+  useEffect(() => {
+  let cancelled = false;
+
+  const loadCustomers = async () => {
+    setCustomersLoading(true);
+    setCustomersError("");
+
+    try {
+      const firstResponse = await getAdminCustomers({
+        page: 1,
+        limit: 50,
+      });
+
+      if (!firstResponse?.success) {
+        throw new Error(
+          firstResponse?.message || "Failed to load customers."
+        );
+      }
+
+      const allCustomers = [...(firstResponse.data || [])];
+      const totalPages = Number(firstResponse.totalPages) || 1;
+
+      for (let page = 2; page <= totalPages; page += 1) {
+        const response = await getAdminCustomers({
+          page,
+          limit: 50,
+        });
+
+        if (!response?.success) {
+          throw new Error(
+            response?.message || `Failed to load customer page ${page}.`
+          );
+        }
+
+        allCustomers.push(...(response.data || []));
+      }
+
+      if (!cancelled) {
+        setMongoCustomers(allCustomers.map(mapAdminCustomer));
+      }
+    } catch (error) {
+      if (!cancelled) {
+        setCustomersError(
+          error.message || "Unable to load customers."
+        );
+      }
+    } finally {
+      if (!cancelled) {
+        setCustomersLoading(false);
+      }
+    }
+  };
+
+  loadCustomers();
+
+  return () => {
+    cancelled = true;
+  };
+}, []);
+ const filteredCustomers = mongoCustomers.filter((c) =>
+  range.includes(c.registrationDate)
+);
+  const filteredLeads = leads.filter((l) => range.includes(l.receivedAt));
+  return <>
+<CustomerManagementContent
+  {...props}
+  dateRange={range}
+  customers={filteredCustomers}
+  setCustomers={setMongoCustomers}
+  customersLoading={customersLoading}
+  customersError={customersError}
+  leads={filteredLeads}
+/>
+  </>;
+}
+
+function CustomerManagementContent({
+  activeSub,
+  onNavigate,
+  customers,
+  setCustomers,
+  customersLoading = false,
+  customersError = "",
+  leads = [],
+  dateRange,
+}) {
   const [query, setQuery] = useState("");
+  const [statusUpdating, setStatusUpdating] = useState(false);
+  const [statusError, setStatusError] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [cityFilter, setCityFilter] = useState("All");
   const [selectedId, setSelectedId] = useState(null);
+const [selectedProfile, setSelectedProfile] = useState(null);
+const [profileLoading, setProfileLoading] = useState(false);
+const [profileError, setProfileError] = useState("");
+
+
+// Fetch selected customer profile when selectedId changes
+useEffect(() => {
+  if (!selectedId) {
+    setSelectedProfile(null);
+    setProfileError("");
+    return;
+  }
+
+  let cancelled = false;
+
+  async function fetchCustomerProfile() {
+    setProfileLoading(true);
+    setProfileError("");
+    setSelectedProfile(null);
+
+    try {
+      const response = await getAdminCustomerById(selectedId);
+
+      if (cancelled) return;
+
+      if (!response?.success || !response?.data) {
+        throw new Error("Customer profile not found.");
+      }
+
+      setSelectedProfile(response.data);
+    } catch (error) {
+      if (!cancelled) {
+        setProfileError(
+          error.message || "Failed to load customer profile."
+        );
+      }
+    } finally {
+      if (!cancelled) {
+        setProfileLoading(false);
+      }
+    }
+  }
+
+  fetchCustomerProfile();
+
+  return () => {
+    cancelled = true;
+  };
+}, [selectedId]);
+
 
   const selected = customers.find((c) => c.customerId === selectedId) || null;
   const cities = useMemo(() => ["All", ...Array.from(new Set(customers.map((c) => c.city).filter(Boolean)))], [customers]);
@@ -94,10 +246,52 @@ export default function CustomerManagement({ activeSub, onNavigate, customers, s
     });
   }, [customers, query, statusFilter, cityFilter]);
 
-  function patch(id, changes) { setCustomers((prev) => prev.map((c) => (c.customerId === id ? { ...c, ...changes } : c))); }
+ 
+async function updateCustomerStatus(id, action) {
+  setStatusUpdating(true);
+  setStatusError("");
+
+  try {
+    const customer = customers.find(
+  (item) => item.customerId === id
+);
+
+const mongoId = customer?._id || id;
+
+const response = await updateAdminCustomerStatus(mongoId, action);
+
+    const backendStatus = response.data.user.accountStatus;
+
+    const accountStatusMap = {
+      active: "Active",
+      suspended: "Inactive",
+      disabled: "Blocked",
+    };
+
+    const displayStatus = accountStatusMap[backendStatus];
+
+    setCustomers((prev) =>
+      prev.map((customer) =>
+        customer.customerId === id
+          ? {
+              ...customer,
+              accountStatus: displayStatus,
+            }
+          : customer
+      )
+    );
+  } catch (error) {
+    setStatusError(
+      error.message || "Failed to update customer status."
+    );
+  } finally {
+    setStatusUpdating(false);
+  }
+}
+
 
   function exportCsv() {
-    const header = ["Customer ID", "Name", "Mobile Number", "Email", "City", "District", "State", "Registration Date", "Last Login", "Account Status", "Mobile Verification", "Enquiries"];
+    const header = ["Customer ID", "Name", "Mobile Number", "Email", "City", "District", "State", "Registration Date", "Mobile Verification", "Enquiries"];
     const rows = filtered.map((c) => [c.customerId, c.name, c.phone, c.email, c.city, c.district || "", c.state || "", c.registrationDate, c.lastLoginAt || "", c.accountStatus, verifyLabel(c.mobileVerified), c.enquiries || 0]);
     const csv = [header, ...rows].map((r) => r.map((x) => `"${String(x ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
@@ -151,24 +345,44 @@ export default function CustomerManagement({ activeSub, onNavigate, customers, s
     );
   }
 
-  function renderProfile() {
-    if (!selected) return null;
-    const history = leadsForCustomer(selected);
-    const rows = [
-      ["Customer ID", selected.customerId],
-      ["Name", selected.name],
-      ["Mobile", `+91 ${selected.phone}`],
-      ["Email", selected.email],
-      ["City", selected.city],
-      ["District", selected.district || "—"],
-      ["State", selected.state || "—"],
-      ["Registered", fmtDate(selected.registrationDate)],
-      ["Last login", fmtDate(selected.lastLoginAt)],
-      ["Account status", selected.accountStatus],
-      ["Mobile verification", verifyLabel(selected.mobileVerified)],
-      ["Enquiries", String(history.length || selected.enquiries || 0)],
-    ];
-    return (
+function renderProfile() {
+  if (!selected) return null;
+
+  const profileUser = selectedProfile?.userId || {};
+  const profileCustomer = selectedProfile || selected;
+
+  const history = (selectedProfile?.enquiryHistory || []).map((enquiry) => ({
+    id: enquiry.enquiryNumber || String(enquiry._id),
+    eventType: enquiry.eventTypeId?.name || "—",
+    city: enquiry.eventLocation || "—",
+    eventDate: enquiry.eventDate,
+    status: (enquiry.status || "pending").replace(/^\w/, (c) => c.toUpperCase()),
+  }));
+
+  const accountStatusMap = {
+    active: "Active",
+    suspended: "Inactive",
+    disabled: "Blocked",
+  };
+
+  const rows = [
+  [
+    "Customer ID",
+    profileCustomer.publicCustomerId || profileCustomer._id || selected.customerId,
+  ],
+  ["Name", profileUser.fullName || selected.name],
+  ["Mobile Number", profileUser.phoneNumber || selected.phone],
+  ["Email", profileUser.email || selected.email],
+  ["City", profileCustomer.city || selected.city || "—"],
+  ["District", profileCustomer.district || selected.district || "—"],
+  ["State", profileCustomer.state || selected.state || "—"],
+  [
+    "Registration Date",
+    fmtDate(profileUser.createdAt || selected.registrationDate),
+  ],
+];
+
+  return (
       <div className="vm-drawer-wrap" role="dialog" aria-modal="true" aria-label="Customer profile">
         <button type="button" className="vm-drawer-backdrop" aria-label="Close profile" onClick={() => setSelectedId(null)} />
         <aside className="vm-drawer" style={{ width: "min(720px, 100%)" }}>
@@ -183,6 +397,20 @@ export default function CustomerManagement({ activeSub, onNavigate, customers, s
             <button type="button" className="ad-icon-btn" onClick={() => setSelectedId(null)} aria-label="Close"><X size={18} /></button>
           </div>
           <div className="vm-drawer-body">
+            {profileLoading && (
+  <div className="ad-empty" style={{ padding: 24 }}>
+    Loading customer profile...
+  </div>
+)}
+
+{profileError && (
+  <div
+    className="ad-empty"
+    style={{ padding: 24, color: "#dc2626" }}
+  >
+    {profileError}
+  </div>
+)}
             <section className="ad-panel" style={{ boxShadow: "none" }}>
               <div className="ad-panel-head"><div><h2 className="ad-panel-title">Profile details</h2><p className="ad-panel-sub">Customer ID is read-only.</p></div><span className={`ad-badge ${statusBadge(selected.accountStatus)}`}>{selected.accountStatus}</span></div>
               <div style={{ padding: 22, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 16 }}>
@@ -199,24 +427,110 @@ export default function CustomerManagement({ activeSub, onNavigate, customers, s
               <div style={{ padding: "0 22px 22px" }}>
                 {history.length === 0 ? <div className="ad-empty" style={{ padding: "16px 0", textAlign: "left" }}>No enquiries found for this customer.</div> : (
                   <div className="ad-table-wrap"><table className="ad-table"><thead><tr><th>Lead ID</th><th>Event</th><th>City</th><th>Date</th><th>Status</th></tr></thead><tbody>
-                    {history.map((l) => <tr key={l.id}><td><span className="vm-ref" style={{ cursor: "default" }}>{l.id}</span></td><td>{l.eventType}</td><td>{l.city}</td><td>{fmtDate(l.eventDate)}</td><td><span className={`ad-badge ${leadTone(l.status)}`}>{l.status}</span></td></tr>)}
+                   {history.length > 0 ? (
+  history.map((l) => (
+    <tr key={l.id}>
+      <td>
+        <span className="vm-ref" style={{ cursor: "default" }}>
+          {l.id}
+        </span>
+      </td>
+      <td>{l.eventType}</td>
+      <td>{l.city}</td>
+      <td>{fmtDate(l.eventDate)}</td>
+      <td>
+        <span className={`ad-badge ${leadTone(l.status)}`}>
+          {l.status}
+        </span>
+      </td>
+    </tr>
+  ))
+) : (
+  <tr>
+    <td colSpan={5} className="text-center">
+      No enquiry history found.
+    </td>
+  </tr>
+)}
                   </tbody></table></div>
                 )}
               </div>
             </section>
-          </div>
-          <div className="vm-drawer-foot">
-            <button type="button" className="ad-btn ad-btn-approve" onClick={() => patch(selected.customerId, { accountStatus: "Active" })}>Activate</button>
-            <button type="button" className="ad-btn ad-btn-ghost" onClick={() => patch(selected.customerId, { accountStatus: "Inactive" })}>Deactivate</button>
-            <button type="button" className="ad-btn ad-btn-reject" onClick={() => patch(selected.customerId, { accountStatus: "Blocked" })}>Block</button>
-          </div>
+
+            {statusError && (
+  <p style={{ color: "#dc2626", padding: "0 22px" }}>
+    {statusError}
+  </p>
+)}
+        
+<div className="vm-drawer-foot">
+  <button
+    type="button"
+    className="ad-btn ad-btn-approve"
+    disabled={statusUpdating}
+    onClick={() =>
+      updateCustomerStatus(selected.customerId, "activate")
+    }
+  >
+    Activate
+  </button>
+
+  <button
+    type="button"
+    className="ad-btn ad-btn-ghost"
+    disabled={statusUpdating}
+    onClick={() =>
+      updateCustomerStatus(selected.customerId, "deactivate")
+    }
+  >
+    Deactivate
+  </button>
+
+  <button
+    type="button"
+    className="ad-btn ad-btn-reject"
+    disabled={statusUpdating}
+    onClick={() =>
+      updateCustomerStatus(selected.customerId, "block")
+    }
+  >
+    Block
+  </button>
+</div>
+</div>
+
         </aside>
       </div>
     );
   }
 
-  if (activeSub === "Overview") {
-    const recent = [...customers].sort((a, b) => String(b.registrationDate).localeCompare(String(a.registrationDate))).slice(0, 6);
+if (activeSub === "Overview") {
+    if (customersLoading) {
+      return (
+        <section className="ad-panel">
+          <div className="ad-empty" style={{ padding: 40 }}>
+            Loading customer dashboard data...
+          </div>
+        </section>
+      );
+    }
+
+    if (customersError) {
+      return (
+        <section className="ad-panel">
+          <div
+            className="ad-empty"
+            style={{ padding: 40, color: "#dc2626" }}
+          >
+            {customersError}
+          </div>
+        </section>
+      );
+    }
+
+    const recent = [...customers].sort((a, b) =>
+      String(b.registrationDate).localeCompare(String(a.registrationDate))
+    ).slice(0, 6);
     const needsAttention = customers
       .map((c) => {
         const reasons = [];
@@ -303,65 +617,6 @@ export default function CustomerManagement({ activeSub, onNavigate, customers, s
     );
   }
 
-  if (activeSub === "Demand Insights") {
-    const cityDemand = Object.values(leads.reduce((acc, l) => {
-      const key = l.city || "Unknown";
-      acc[key] = acc[key] || { city: key, leads: 0, converted: 0, open: 0 };
-      acc[key].leads += 1;
-      if (l.status === "Converted") acc[key].converted += 1;
-      if (["New", "Pending", "Assigned", "Follow-up Required", "Contacted"].includes(l.status)) acc[key].open += 1;
-      return acc;
-    }, {})).sort((a, b) => b.leads - a.leads);
-    const categoryDemand = Object.values(leads.reduce((acc, l) => {
-      const key = l.selectedCategory || "Other";
-      acc[key] = acc[key] || { category: key, leads: 0, converted: 0 };
-      acc[key].leads += 1;
-      if (l.status === "Converted") acc[key].converted += 1;
-      return acc;
-    }, {})).sort((a, b) => b.leads - a.leads);
-    const topCustomers = customers.map((c) => ({ ...c, leadCount: leadsForCustomer(c).length || Number(c.enquiries || 0) })).sort((a, b) => b.leadCount - a.leadCount).slice(0, 6);
-    return (
-      <>
-        <section className="ad-kpi-grid">
-          {[
-            ["Total enquiries", leads.length, Users, "is-plum", "Customer demand received"],
-            ["Open enquiries", counts.pendingLeads, CheckCircle2, "is-maroon", "Need vendor response/follow-up"],
-            ["Converted", leads.filter((l) => l.status === "Converted").length, UserCheck, "is-sage", "Demand turned into business"],
-            ["Active customers", counts.active, Shield, "is-stone", "Potential repeat demand"],
-          ].map(([label, value, Icon, tone, note]) => (
-            <article className="ad-kpi" key={label}>
-              <div className="ad-kpi-top"><p className="ad-kpi-label">{label}</p><span className={`ad-kpi-icon ${tone}`}><Icon size={18} /></span></div>
-              <p className="ad-kpi-value">{value}</p>
-              <p className="ad-kpi-note">{note}</p>
-            </article>
-          ))}
-        </section>
-        <div className="ad-grid-2">
-          <section className="ad-panel">
-            <div className="ad-panel-head"><div><h2 className="ad-panel-title">Demand by city</h2><p className="ad-panel-sub">Where customer enquiries are coming from.</p></div></div>
-            <div className="ad-table-wrap"><table className="ad-table"><thead><tr><th>City</th><th>Enquiries</th><th>Open</th><th>Converted</th></tr></thead><tbody>
-              {cityDemand.map((r) => <tr key={r.city}><td style={{ fontWeight: 600, color: "#2c0b1e" }}>{r.city}</td><td>{r.leads}</td><td><span className={`ad-badge ${r.open ? "is-pending" : "is-approved"}`}>{r.open}</span></td><td><span className="ad-badge is-approved">{r.converted}</span></td></tr>)}
-            </tbody></table></div>
-          </section>
-          <section className="ad-panel">
-            <div className="ad-panel-head"><div><h2 className="ad-panel-title">Demand by service</h2><p className="ad-panel-sub">Categories customers are asking for.</p></div></div>
-            <div className="ad-table-wrap"><table className="ad-table"><thead><tr><th>Category</th><th>Enquiries</th><th>Converted</th></tr></thead><tbody>
-              {categoryDemand.map((r) => <tr key={r.category}><td style={{ fontWeight: 600, color: "#2c0b1e" }}>{r.category}</td><td>{r.leads}</td><td><span className="ad-badge is-approved">{r.converted}</span></td></tr>)}
-            </tbody></table></div>
-          </section>
-        </div>
-        <section className="ad-panel">
-          <div className="ad-panel-head"><div><h2 className="ad-panel-title">Top customers by enquiries</h2><p className="ad-panel-sub">Useful for follow-up and repeat-business support.</p></div></div>
-          <div className="ad-table-wrap"><table className="ad-table"><thead><tr><th>Customer ID</th><th>Name</th><th>City</th><th>Status</th><th>Enquiries</th><th>Action</th></tr></thead><tbody>
-            {topCustomers.map((c) => <tr key={c.customerId}><td><span className="vm-ref" style={{ cursor: "default" }}>{c.customerId}</span></td><td><p className="ad-vendor-name" style={{ margin: 0 }}>{c.name}</p></td><td>{c.city}</td><td><span className={`ad-badge ${statusBadge(c.accountStatus)}`}>{c.accountStatus}</span></td><td>{c.leadCount}</td><td><button type="button" className="ad-btn ad-btn-ghost" onClick={() => setSelectedId(c.customerId)}><Eye size={14} /> View</button></td></tr>)}
-          </tbody></table></div>
-        </section>
-        {selected && renderProfile()}
-      </>
-    );
-  }
-
-
   return (
     <div style={{ display: "grid", gap: 20 }}>
       <section className="ad-panel">
@@ -377,8 +632,22 @@ export default function CustomerManagement({ activeSub, onNavigate, customers, s
             {["All", "Active", "Inactive", "Blocked"].map((s) => <button key={s} type="button" className={`ad-filter ${statusFilter === s ? "is-active" : ""}`} onClick={() => setStatusFilter(s)}>{s}</button>)}
             <select value={cityFilter} onChange={(e) => setCityFilter(e.target.value)} className="ad-filter" style={{ padding: "8px 12px" }}>{cities.map((c) => <option key={c} value={c}>{c === "All" ? "All cities" : c}</option>)}</select>
           </div>
+          <AdminDateFilter range={dateRange} label="Registered" />
         </div>
-        {renderTable(filtered)}
+            {customersLoading ? (
+          <div className="ad-empty" style={{ padding: 32 }}>
+            Loading customers from database...
+          </div>
+        ) : customersError ? (
+          <div
+            className="ad-empty"
+            style={{ padding: 32, color: "#dc2626" }}
+          >
+            {customersError}
+          </div>
+        ) : (
+          renderTable(filtered)
+        )}
       </section>
 
 

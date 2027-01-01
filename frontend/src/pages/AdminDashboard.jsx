@@ -48,6 +48,7 @@ import {
 } from "./admin/adminData";
 import "./AdminDashboard.css";
 import "./AdminConsole.css";
+import { getAdminCustomers } from "../services/adminCustomerService";
 
 const NAV = [
   {
@@ -56,81 +57,29 @@ const NAV = [
     icon: Store,
     items: ["Overview", "Approval Center", "All Vendors", "Location Wise Data"],
   },
-  {
-    id: "customers",
-    label: "Customer Management",
-    icon: Users,
-    items: ["Overview", "Customers", "Demand Insights"],
-  },
+  { id: "customers", label: "Customer Management", icon: Users, items: ["Overview", "Customers"] },
   {
     id: "categories",
     label: "Category Management",
     icon: Layers,
     items: ["Category Management"],
   },
-  {
-    id: "leads",
-    label: "Lead Management",
-    icon: FileCheck2,
-    items: [
-      "Lead Dashboard",
-      "Lead Assignment",
-      "Multiple Vendors – Multiple Leads",
-      "Multiple Leads – Multiple Vendors",
-      "Manual Vendor Assignment",
-      "Lead Assignment History",
-      "Lead Status Management",
-      "Lead Details",
-      "Date-wise Lead Priority",
-      "Lead Analytics & Reports",
-    ],
-  },
+  { id: "leads", label: "Lead Management", icon: FileCheck2, items: ["Overview", "All Leads", "Vendor Assignment", "Follow-ups", "Analytics"] },
   {
     id: "subscriptions",
     label: "Subscriptions & Packages",
     icon: BadgeCheck,
     items: ["Subscriptions & Packages"],
   },
-  {
-    id: "payments",
-    label: "Payment & Finance",
-    icon: Wallet,
-    items: [
-      "Payment Dashboard",
-      "Transaction Management",
-      "Subscription Payments",
-      "Reports & Tax",
-    ],
-  },
+   { id: "payments", label: "Payment & Finance", icon: Wallet, items: ["Finance Overview", "Transactions", "Subscription Payments", "Reports & Tax"] },
   {
     id: "advertise",
     label: "Advertise Management",
     icon: Megaphone,
     items: ["Advertise Management"],
   },
-  {
-    id: "notifications",
-    label: "Notification Management",
-    icon: Bell,
-    items: [
-      "New Registration Alerts",
-      "Customer & Enquiry Alerts",
-      "Payment & Finance Alerts",
-      "Subscription Alerts",
-      "Admin Notification Settings",
-    ],
-  },
-  {
-    id: "reports",
-    label: "Reports & Analytics",
-    icon: BarChart3,
-    items: [
-      "Vendor Reports",
-      "Customer Reports",
-      "Booking Reports",
-      "Financial Reports",
-    ],
-  },
+  { id: "notifications", label: "Notification Management", icon: Bell, items: ["Notification Inbox", "Notification Settings"] },
+  { id: "reports", label: "Reports & Analytics", icon: BarChart3, items: ["Reports Dashboard", "Vendor Reports", "Customer Reports", "Booking Reports", "Financial Reports"] },
   { id: "roles", label: "Admin Roles", icon: Shield, items: ["Admin Roles"] },
 ];
 
@@ -199,7 +148,9 @@ export default function AdminDashboard() {
   const [applicationsLoading, setApplicationsLoading] = useState(false);
   const [applicationsError, setApplicationsError] = useState("");
   const [profileChanges, setProfileChanges] = useState([]);
-  const [customers, setCustomers] = useState(INITIAL_ADMIN_CUSTOMERS);
+  const [customers, setCustomers] = useState([]);
+const [customersLoading, setCustomersLoading] = useState(false);
+const [customersError, setCustomersError] = useState("");
   const [eventCategories, setEventCategories] = useState(() =>
     readDemoSetting("admin_event_categories", INITIAL_EVENT_CATEGORIES),
   );
@@ -213,6 +164,8 @@ export default function AdminDashboard() {
   const [leadAssignments, setLeadAssignments] = useState(
     INITIAL_LEAD_ASSIGNMENTS,
   );
+
+  // Check authentication on mount
 
   useEffect(() => {
     const authed = localStorage.getItem("harevent_admin_auth") === "1";
@@ -427,6 +380,85 @@ setVendors(normalizedVendors);
   };
 }, []);
 
+//customer list loading effect
+useEffect(() => {
+  let cancelled = false;
+
+  const fetchCustomers = async () => {
+    setCustomersLoading(true);
+    setCustomersError("");
+
+    try {
+      const response = await getAdminCustomers({
+        page: 1,
+        limit: 50,
+      });
+
+      if (cancelled) return;
+
+      const realCustomers = Array.isArray(response.data)
+        ? response.data
+        : [];
+
+      const normalizedCustomers = realCustomers.map((customer) => {
+        const user = customer.userId || {};
+
+        const accountStatus =
+          user.accountStatus === "active"
+            ? "Active"
+            : user.accountStatus === "suspended"
+              ? "Blocked"
+              : "Inactive";
+
+        return {
+          ...customer,
+
+          // Real MongoDB customer ID
+          customerId: String(customer._id),
+
+          // Customer profile
+          name: user.fullName || "",
+          email: user.email || "",
+          phone: user.phoneNumber || "",
+          city: customer.city || "",
+          district: customer.district || "",
+          state: customer.state || "",
+
+          // Account data
+          accountStatus,
+          mobileVerified: Boolean(user.isPhoneVerified),
+          registrationDate: user.createdAt || customer.createdAt,
+          lastLoginAt: user.lastLoginAt || null,
+
+          // Counts will be connected to actual enquiry data separately
+          enquiries: 0,
+        };
+      });
+
+      setCustomers(normalizedCustomers);
+    } catch (error) {
+      if (!cancelled) {
+        setCustomersError(
+          error.message || "Failed to load customer records."
+        );
+      }
+    } finally {
+      if (!cancelled) {
+        setCustomersLoading(false);
+      }
+    }
+  };
+
+  if (localStorage.getItem("harevent_admin_auth") === "1") {
+    fetchCustomers();
+  }
+
+  return () => {
+    cancelled = true;
+  };
+}, []);
+
+
   useEffect(() => {
     writeDemoSetting("admin_event_categories", eventCategories);
     writeDemoSetting("admin_vendor_categories", vendorCategories);
@@ -460,6 +492,7 @@ setVendors(normalizedVendors);
   }
 
   function renderContent() {
+    
     if (!activeModule)
       return (
         <div className="ad-empty">
@@ -492,6 +525,8 @@ setVendors(normalizedVendors);
           customers={customers}
           setCustomers={setCustomers}
           leads={leads}
+          customersLoading={customersLoading}
+customersError={customersError}
         />
       );
     if (activeModule === "categories")
@@ -536,30 +571,9 @@ setVendors(normalizedVendors);
           moduleLabel={activeModuleLabel}
         />
       );
-    if (activeModule === "advertise")
-      return (
-        <AdvertiseManagement
-          key={key}
-          activeSub={activeSub}
-          moduleLabel={activeModuleLabel}
-        />
-      );
-    if (activeModule === "notifications")
-      return (
-        <NotificationManagement
-          key={key}
-          activeSub={activeSub}
-          moduleLabel={activeModuleLabel}
-        />
-      );
-    if (activeModule === "reports")
-      return (
-        <ReportsAnalytics
-          key={key}
-          activeSub={activeSub}
-          moduleLabel={activeModuleLabel}
-        />
-      );
+     if (activeModule === "advertise") return <AdvertiseManagement key={key} vendors={vendors} />;
+    if (activeModule === "notifications") return <NotificationManagement key={key} activeSub={activeSub} vendors={vendors} customers={customers} leads={leads} profileChanges={profileChanges} onNavigate={openSub} />;
+    if (activeModule === "reports") return <ReportsAnalytics key={key} activeSub={activeSub} vendors={vendors} customers={customers} />;
     if (activeModule === "roles")
       return (
         <AdminRoles
@@ -601,20 +615,7 @@ setVendors(normalizedVendors);
             </span>
           </Link>
           <div className="ad-sidebar-head-actions">
-            <button
-              type="button"
-              className="ad-icon-btn ad-desktop-only"
-              onClick={() => setSidebarCollapsed((v) => !v)}
-              aria-label={
-                sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"
-              }
-            >
-              {sidebarCollapsed ? (
-                <PanelLeftOpen size={18} />
-              ) : (
-                <PanelLeftClose size={18} />
-              )}
-            </button>
+             <button type="button" className="ad-icon-btn ad-desktop-only" onClick={() => setSidebarCollapsed((v) => !v)} aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"} title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}>{sidebarCollapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}</button>
             <button
               type="button"
               className="ad-icon-btn ad-mobile-only"
@@ -634,20 +635,7 @@ setVendors(normalizedVendors);
             const badge = group.id === "vendors" ? pendingCount : 0;
             return (
               <div key={group.id} className="ad-nav-group">
-                <button
-                  type="button"
-                  className={`ad-nav-item ${isActiveModule ? "is-active" : ""}`}
-                  onClick={() => {
-                    if (sidebarCollapsed) setSidebarCollapsed(false);
-                    if (group.items.length === 1) {
-                      openSub(group.id, group.items[0]);
-                    } else {
-                      toggleModule(group.id);
-                      if (!isActiveModule) openSub(group.id, group.items[0]);
-                    }
-                  }}
-                  title={sidebarCollapsed ? group.label : undefined}
-                >
+                 <button type="button" className={`ad-nav-item ${isActiveModule ? "is-active" : ""}`} aria-label={group.label} onClick={() => { if (sidebarCollapsed) setSidebarCollapsed(false); if (group.items.length === 1) { openSub(group.id, group.items[0]); } else { toggleModule(group.id); if (!isActiveModule) openSub(group.id, group.items[0]); } }} title={sidebarCollapsed ? group.label : undefined}>
                   <Icon size={18} className="ad-nav-icon" />
                   <span className="ad-nav-text">{group.label}</span>
                   {badge > 0 && <span className="ad-nav-count">{badge}</span>}

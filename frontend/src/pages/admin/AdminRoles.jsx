@@ -12,21 +12,30 @@ const PERMISSIONS = [
   ["subscriptions.read", "View subscriptions and packages"], ["subscriptions.manage", "Manage membership plans"],
   ["finance.read", "View financial reports"], ["finance.manage", "Manage payments"],
   ["roles.read", "View roles"], ["roles.manage", "Manage staff access"], ["audit.read", "View audit history"],
+  ["advertising.manage", "Manage advertisements"], ["reports.read", "View reports and analytics"],
 ];
 const all = PERMISSIONS.map(([id]) => id);
 export const DEFAULT_ROLES = [
   { id: "owner", name: "Super Admin", description: "Platform owner with full access.", permissions: all, locked: true },
-  { id: "operations", name: "Operations Admin", description: "Runs daily marketplace operations.", permissions: all.filter((p) => !["roles.manage", "finance.manage"].includes(p)) },
-  { id: "reviewer", name: "Vendor Reviewer", description: "Reviews vendor applications and documents.", permissions: ["vendors.read", "vendors.review", "categories.read"] },
-  { id: "support", name: "Customer Support", description: "Handles customer enquiries and account support.", permissions: ["customers.read", "customers.manage", "leads.read"] },
-  { id: "catalog", name: "Catalog Manager", description: "Maintains categories and membership plans.", permissions: ["categories.read", "categories.manage", "subscriptions.read", "subscriptions.manage"] },
-  { id: "finance", name: "Finance Admin", description: "Manages payments and reviews financial reports.", permissions: ["finance.read", "finance.manage", "subscriptions.read"] },
-  { id: "auditor", name: "Auditor", description: "Reviews activity and reports with read access.", permissions: ["vendors.read", "customers.read", "subscriptions.read", "finance.read", "audit.read"] },
+  { id: "reviewer", name: "Vendor Manager", description: "Manages vendor registrations, profiles, approvals, account status, KYC and documents.", permissions: ["vendors.read", "vendors.review"] },
+  { id: "support", name: "Customer Manager", description: "Manages customer registrations, profiles and account status.", permissions: ["customers.read", "customers.manage"] },
+  { id: "catalog", name: "Category Manager", description: "Manages event categories, vendor categories and subcategories.", permissions: ["categories.read", "categories.manage"] },
+  { id: "operations", name: "Lead Manager", description: "Manages enquiries, vendor assignments and lead status.", permissions: ["leads.read", "leads.manage"] },
+  { id: "subscriptions", name: "Subscription Manager", description: "Manages packages, subscriptions, renewals, upgrades and pricing.", permissions: ["subscriptions.read", "subscriptions.manage"] },
+  { id: "finance", name: "Payment & Finance Manager", description: "Reviews transactions, received and pending payments, subscriptions and financial reports.", permissions: ["finance.read", "finance.manage", "subscriptions.read"] },
+  { id: "advertising", name: "Advertisement Manager", description: "Manages website advertisements.", permissions: ["advertising.manage"] },
+  { id: "auditor", name: "Reports & Analytics Manager", description: "Reviews vendor, customer, booking and financial reports.", permissions: ["reports.read", "finance.read", "audit.read"] },
 ];
+export function loadRoles() {
+  const saved = readDemoSetting("roles", null);
+  if (!Array.isArray(saved)) return DEFAULT_ROLES;
+  if (readDemoSetting("roles_version", 0) === 2) return saved;
+  return [...DEFAULT_ROLES, ...saved.filter((r) => !DEFAULT_ROLES.some((d) => d.id === r.id))];
+}
 const DEFAULT_STAFF = [{ id: "owner-demo", name: "Workspace owner", email: "", roleId: "owner" }];
 
 export default function AdminRoles() {
-  const [roles, setRoles] = useState(() => readDemoSetting("roles", DEFAULT_ROLES));
+  const [roles, setRoles] = useState(loadRoles);
   const [staff, setStaff] = useState(() => readDemoSetting("staff", DEFAULT_STAFF));
   const [view, setView] = useState("Roles");
   const [selected, setSelected] = useState("owner");
@@ -37,7 +46,7 @@ export default function AdminRoles() {
   const [saving, setSaving] = useState(false);
   const current = roles.find((r) => r.id === selected) || roles[0];
 
-  function saveRoles(next) { setRoles(next); writeDemoSetting("roles", next); }
+  function saveRoles(next) { setRoles(next); writeDemoSetting("roles", next); writeDemoSetting("roles_version", 2); }
   function saveStaff(next) { setStaff(next); writeDemoSetting("staff", next); }
   function openRole(role) {
     setError("");
@@ -66,7 +75,7 @@ export default function AdminRoles() {
     setSaving(true);
     try {
       const credential = staffDraft.password ? await hashDemoPassword(staffDraft.password) : existing.credential;
-      const assignment = { id: staffDraft.id, name: staffDraft.name.trim(), email, roleId: staffDraft.roleId, credential };
+      const assignment = { id: staffDraft.id, name: staffDraft.name.trim(), email, roleId: staffDraft.roleId, credential, createdAt: existing?.createdAt || new Date().toISOString() };
       const next = existing ? staff.map((s) => s.id === assignment.id ? assignment : s) : [...staff, assignment];
       if (!next.some((s) => s.roleId === "owner")) { setError("Keep at least one Super Admin assignment."); return; }
       saveStaff(next); setStaffDraft(null); setNotice("Staff assignment saved.");

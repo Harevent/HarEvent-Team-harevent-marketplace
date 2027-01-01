@@ -9,8 +9,8 @@ const createEventTypeSchema = z.object({
   description: z.string().trim().optional(),
 
   vendorCategoryIds: z
-    .array(z.string().trim().min(1))
-    .min(1, "At least one vendor category is required"),
+  .array(z.string().trim().min(1))
+  .default([]),
 
   isActive: z.boolean().optional()
 });
@@ -23,10 +23,9 @@ const updateEventTypeSchema = z.object({
 
   description: z.string().trim().optional(),
 
-  vendorCategoryIds: z
-    .array(z.string().trim().min(1))
-    .min(1)
-    .optional(),
+vendorCategoryIds: z
+  .array(z.string().trim().min(1))
+  .optional(),
 
   isActive: z.boolean().optional()
 }).refine(

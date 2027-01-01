@@ -555,8 +555,8 @@ if (
       success: true,
       message:
         updatedSubscription.status === "scheduled"
-          ? "Payment verified. Your new subscription will start after your existing subscription expires."
-          : "Payment verified and subscription activated successfully.",
+          ? "Payment verified."
+          : "Payment verified.",
       data: {
         subscriptionId: String(updatedSubscription._id),
         status: updatedSubscription.status,

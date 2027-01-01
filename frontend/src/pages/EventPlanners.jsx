@@ -754,7 +754,11 @@ export default function EventPlanners() {
                   key={sub}
                   type="button"
                   onClick={() => handleSubcategoryChange(sub)}
+<<<<<<< HEAD
                   className={`rounded-full px-3.5 py-1.5 text-[12.5px] font-semibold transition ${
+=======
+                  className={`rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition ${
+>>>>>>> origin/deployment
                     active
                       ? "bg-gradient-to-r from-[#D4145A] to-[#FF7628] text-white shadow-[0_4px_12px_rgba(212,20,90,0.22)]"
                       : "border border-[#EEDCE3] bg-white text-[#5B4752] hover:border-[#D4145A]/45 hover:bg-[#FFF5F8] hover:text-[#B41049]"

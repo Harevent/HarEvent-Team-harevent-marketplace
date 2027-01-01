@@ -5,17 +5,13 @@ const mongoose = require("mongoose");
 const EventType = require("../models/EventType");
 const Category = require("../models/Category");
 
-const {
-  verifyFirebaseToken,
-} = require("../middleware/firebaseAuth");
-
-const { requireAuth } = require("../middleware/requireAuth");
-const { requireRole } = require("../middleware/requireRole");
+const { requireSuperAdmin } = require("../middleware/requireSuperAdmin");
 
 const {
   getEventTypes,
   createEventType,
   updateEventType,
+  deleteEventType,
 } = require("../controllers/eventTypeController");
 
 const router = express.Router();
@@ -77,17 +73,26 @@ router.get("/:eventTypeId/vendor-categories", async (req, res, next) => {
   }
 });
 
-// =============================================
-// ADMIN-ONLY ROUTES
-// =============================================
 
-// All routes below require a verified Firebase token
-// and an authenticated admin account.
-router.use(
-  verifyFirebaseToken,
-  requireAuth,
-  requireRole("admin")
-);
+router.use(requireSuperAdmin);
+
+// ADMIN: Get all event types, including inactive ones.
+// GET /api/event-types/admin/all
+router.get("/admin/all", async (req, res, next) => {
+  try {
+    const eventTypes = await EventType.find({})
+      .sort({ name: 1 })
+      .lean();
+
+    return res.status(200).json({
+      success: true,
+      count: eventTypes.length,
+      data: eventTypes,
+    });
+  } catch (error) {
+    return next(error);
+  }
+});
 
 // POST /api/event-types
 // Create a new event type.
@@ -96,5 +101,9 @@ router.post("/", createEventType);
 // PUT /api/event-types/:eventTypeId
 // Update or deactivate an existing event type.
 router.put("/:eventTypeId", updateEventType);
+
+// DELETE /api/event-types/:eventTypeId
+// Delete an existing event type.
+router.delete("/:eventTypeId", deleteEventType);
 
 module.exports = router;
