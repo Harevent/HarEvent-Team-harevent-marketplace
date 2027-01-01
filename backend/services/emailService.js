@@ -5,6 +5,9 @@ function getTransporter() {
     host: process.env.EMAIL_HOST || "smtp.gmail.com",
     port: Number(process.env.EMAIL_PORT || 587),
     secure: false,
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: 10000,
     auth: {
       user: process.env.EMAIL_USER,
       pass: process.env.EMAIL_APP_PASSWORD,
@@ -22,6 +25,7 @@ async function sendEmail(to, subject, body) {
     return;
   }
   try {
+    console.log("Sending email via SMTP to", to, "-", subject);
     await getTransporter().sendMail({
       from: process.env.EMAIL_USER,
       to,
