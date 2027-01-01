@@ -1,3 +1,4 @@
+const { sendTemplate } = require("../services/emailService");
 const User = require("../models/User");
 const Category = require("../models/Category");
 const VendorService = require("../models/VendorService");
@@ -909,6 +910,7 @@ const selectedServiceIds = [
       subscription = createdSubscription;
     });
 
+    if (approvedVendor?.contactEmail) sendTemplate(approvedVendor.contactEmail, "vendorApproved", approvedVendor.businessName || "Vendor", approvedVendor.businessName ? `Business: ${approvedVendor.businessName}` : "").catch(() => {});
     return res.status(200).json({
       success: true,
       message: "Vendor approved and BASIC subscription activated successfully.",
@@ -1022,6 +1024,7 @@ async function rejectVendor(req, res, next) {
 
  
 
+    if (application.contactEmail) sendTemplate(application.contactEmail, "vendorRejected", application.fullName || application.businessName || "Vendor", application.rejectionReason || "").catch(() => {});
     return res.status(200).json({
       success: true,
       message: "Vendor application rejected successfully.",
@@ -1090,6 +1093,7 @@ application.status = "changes_requested";
 
     await application.save();
 
+    if (application.contactEmail) sendTemplate(application.contactEmail, "profileIncomplete", application.fullName || application.businessName || "Vendor", application.requestChangesNote || "").catch(() => {});
     return res.status(200).json({
       success: true,
       message: "Vendor change request submitted successfully.",
