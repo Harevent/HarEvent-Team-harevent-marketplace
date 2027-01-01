@@ -18,6 +18,9 @@ import {
   verifyAndLinkPhoneOtp,
   checkEmailVerification,
   sendSignupPhoneOtp,
+  sendEmailOtp,
+  verifyEmailOtp,
+  isPhoneOtpBillingError,
 } from "../services/authService";
 import { getFirebaseErrorMessage } from "../utils/firebaseErrors";
 
@@ -39,7 +42,9 @@ function VerifyOTP() {
   const signupData = location.state || {};
 
   const isSignup = purpose === "signup";
-  const [emailVerified, setEmailVerified] = useState(false);
+  const [otpChannel,setOtpChannel]=useState(location.state?.otpChannel||"phone");
+  const isEmailOtp=isSignup&&otpChannel==="email";
+  const [emailVerified, setEmailVerified] = useState(isEmailOtp);
   const [isCheckingEmail, setIsCheckingEmail] = useState(false);
 
   const [verificationId, setVerificationId] = useState(
@@ -172,6 +177,7 @@ function VerifyOTP() {
       // SIGNUP: verify email, phone and create vendor onboarding.
       if (purpose === "signup") {
         // Email must be verified before backend registration.
+        let verifiedUser;if(isEmailOtp){await verifyEmailOtp({email:signupData.email,otp:otp.join(""),purpose:"verify-email"});verifiedUser={phoneNumber:phone};}else{
         const emailVerified = await checkEmailVerification();
 
         if (!emailVerified) {
@@ -181,11 +187,11 @@ function VerifyOTP() {
         }
 
         // Verify and link the phone number to the Firebase signup account.
-        const verifiedUser = await verifyAndLinkPhoneOtp({
+        verifiedUser = await verifyAndLinkPhoneOtp({
           verificationId,
           otp: otp.join(""),
           phoneNumber: phone,
-        });
+        });}
 
         // CUSTOMER REGISTRATION
         // Customers do not need vendor categories or onboarding.
@@ -406,9 +412,11 @@ function VerifyOTP() {
       let newVerificationId;
 
       if (purpose === "signup") {
+        if(isEmailOtp){await sendEmailOtp({email:signupData.email,purpose:"verify-email"});}else{try{
         newVerificationId = await sendSignupPhoneOtp({
           phoneNumber: phone,
         });
+        }catch(error){if(!isPhoneOtpBillingError(error))throw error;await sendEmailOtp({email:signupData.email,purpose:"verify-email"});setOtpChannel("email");setEmailVerified(true);}}
       } else {
         const result = await sendLoginPhoneOtp();
         newVerificationId = result.verificationId;
@@ -528,7 +536,7 @@ function VerifyOTP() {
 
                 <p className="mb-6 text-base leading-7 text-[#8A7580]">
                   We've sent a 6-digit verification code to{" "}
-                  <span className="font-semibold text-[#493640]">{phone}</span>.
+<span className="font-semibold text-[#493640]">{isEmailOtp?signupData.email:phone}</span>.
                   Enter the code below to continue.
                 </p>
 
