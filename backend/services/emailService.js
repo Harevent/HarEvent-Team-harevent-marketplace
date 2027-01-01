@@ -18,6 +18,9 @@ async function sendEmail(to, subject, body) {
     return;
   }
   const senderEmail = process.env.EMAIL_FROM || process.env.EMAIL_USER;
+    if (!process.env.BREVO_API_KEY || !senderEmail) {
+      console.error("Brevo email skipped: BREVO_API_KEY or sender email is not set");
+    }
   if (process.env.BREVO_API_KEY && senderEmail) {
     try {
       const response = await fetch("https://api.brevo.com/v3/smtp/email", {
@@ -35,12 +38,12 @@ async function sendEmail(to, subject, body) {
         }),
       });
       if (response.ok) return;
-      console.error("Brevo email failed:", response.status, await response.text());
+      console.error("Brevo email failed:", response.status, response.statusText,  await response.text());
     } catch (error) {
-      console.error("Brevo email failed:", error.message);
+    console.error("Brevo email failed:", error.cause?.message || error.message);
     }
   }
-  if (!process.env.EMAIL_USER || !process.env.EMAIL_APP_PASSWORD) {
+    if  (!process.env.EMAIL_USER || !process.env.EMAIL_APP_PASSWORD) {
     console.log("Email not configured, skipping:", subject);
     return;
   }
