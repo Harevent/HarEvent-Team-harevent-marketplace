@@ -27,14 +27,21 @@ let recaptchaContainerId = "firebase-recaptcha-container";
 export const registerWithEmail = async ({ email, password }) => {
   const normalizedEmail = email.trim().toLowerCase();
 
-  const result = await createUserWithEmailAndPassword(
+  try {
+    const result = await createUserWithEmailAndPassword(
     auth,
     normalizedEmail,
     password,
   );
 
   await sendEmailVerification(result.user);
-  return result.user;};
+  return result.user;
+  } catch (error) {
+    if (error.code !== "auth/email-already-in-use") throw error;
+    const existing = await signInWithEmailAndPassword(auth, normalizedEmail, password);
+    return existing.user;
+  }
+  };
 
 /** Email OTP fallback (purpose: verify-email) when Firebase phone OTP billing is not enabled. */
 const emailOtpApiBase = () => (import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_BACKEND_URL || "http://localhost:5000/api").replace(/\/$/, "");
