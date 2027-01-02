@@ -128,7 +128,7 @@ export default function Contact() {
   });
 
   const [notice, setNotice] = useState("");
-  const [openFaqIndex, setOpenFaqIndex] = useState(0);
+  const [openFaqIndex, setOpenFaqIndex] = useState(null);
 
   useEffect(() => {
     document.title = "Contact HarEvent";
@@ -296,7 +296,7 @@ export default function Contact() {
 
         {/* Three Ways to Reach Us */}
         <section className="mx-auto w-full max-w-[1380px] px-4 py-12 sm:px-6 lg:px-10 lg:py-14">
-          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+          <div>
             <div>
               <span className="text-[14px] font-semibold uppercase tracking-[1px] text-[#D4145A]">
                 Get In Touch
@@ -305,11 +305,11 @@ export default function Contact() {
                 Three Ways to Reach{" "}
                 <span className="text-[#D4145A]">Our Team</span>
               </h2>
+              <p className="mt-3 whitespace-nowrap text-[16px] leading-7 text-[#685760]">
+                Choose the channel that best matches your question so we can route
+                you faster.
+              </p>
             </div>
-            <p className="max-w-[420px] text-[16px] leading-7 text-[#685760]">
-              Choose the channel that best matches your question so we can route
-              you faster.
-            </p>
           </div>
 
           <div className="mt-8 grid gap-5 md:grid-cols-3">
@@ -749,14 +749,10 @@ export default function Contact() {
               <h2 className="mt-2 text-[28px] font-bold text-[#24171F] sm:text-[32px]">
                 Quick <span className="text-[#D4145A]">Help</span>
               </h2>
-              <p className="mt-2 text-[16px] leading-7 text-[#685760]">
-                Jump straight to the right resource or message us directly.
-              </p>
-
               <div className="mt-6 space-y-3">
                 <Link
                   to="/event-categories"
-                  className="group flex items-center justify-between gap-3 rounded-2xl border border-[#EFE2E7] bg-[#FFF9F7] p-4 transition hover:border-[#D4145A]"
+                  className="group flex min-h-[92px] items-center justify-between gap-3 rounded-2xl border border-[#EFE2E7] bg-[#FFF9F7] p-4 transition hover:border-[#D4145A]"
                 >
                   <div className="flex items-center gap-3.5">
                     <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white text-[#D4145A] shadow-sm">
@@ -781,7 +777,7 @@ export default function Contact() {
                   href={WHATSAPP_URL}
                   target="_blank"
                   rel="noreferrer"
-                  className="group flex items-center justify-between gap-3 rounded-2xl border border-[#EFE2E7] bg-[#FFF9F7] p-4 transition hover:border-[#D4145A]"
+                  className="group flex min-h-[92px] items-center justify-between gap-3 rounded-2xl border border-[#EFE2E7] bg-[#FFF9F7] p-4 transition hover:border-[#D4145A]"
                 >
                   <div className="flex items-center gap-3.5">
                     <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white text-[#D4145A] shadow-sm">
@@ -806,7 +802,7 @@ export default function Contact() {
                   href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(
                     "HarEvent grievance / complaint",
                   )}`}
-                  className="group flex items-center justify-between gap-3 rounded-2xl border border-[#EFE2E7] bg-[#FFF9F7] p-4 transition hover:border-[#D4145A]"
+                  className="group flex min-h-[92px] items-center justify-between gap-3 rounded-2xl border border-[#EFE2E7] bg-[#FFF9F7] p-4 transition hover:border-[#D4145A]"
                 >
                   <div className="flex items-center gap-3.5">
                     <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white text-[#D4145A] shadow-sm">
@@ -851,7 +847,7 @@ export default function Contact() {
                           setOpenFaqIndex(isOpen ? null : index)
                         }
                         aria-expanded={isOpen}
-                        className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left text-[14px] font-semibold text-[#24171F] transition hover:text-[#D4145A]"
+                        className="flex min-h-[68px] w-full items-center justify-between gap-4 px-5 py-4 text-left text-[14px] font-semibold text-[#24171F] transition hover:text-[#D4145A]"
                       >
                         <span>{question}</span>
                         <ChevronDown
