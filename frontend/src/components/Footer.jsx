@@ -3,8 +3,6 @@ import {
   FaYoutube,
   FaLinkedinIn,
   FaFacebookF,
-  FaShieldAlt,
-  FaMapMarkerAlt,
   FaChevronRight,
   FaLink,
   FaBuilding,
@@ -28,28 +26,36 @@ const companyLinks = [
   { label: "Terms & Conditions", href: "/terms-and-conditions" },
 ];
 
-const vendorLinks = [
-  { label: "Join as Vendor", href: "/signup?form=vendor" },
-  { label: "Vendor Login", href: "/?form=vendor" },
-  { label: "Vendor Registration", href: "/vendor-registration" },
-  { label: "Partner Guidelines", href: "/partner-guidelines" },
+const vendorActions = [
+  {
+    label: "List Your Business",
+    subtitle: "Vendor registration landing page",
+    href: "/signup?form=vendor",
+    variant: "primary",
+  },
+  {
+    label: "Vendor Login",
+    subtitle: "Login for registered vendors",
+    href: "/?form=vendor",
+    variant: "secondary",
+  },
 ];
 
 const socialLinks = [
   {
     label: "Instagram",
-    href: "https://www.instagram.com/harevent_20/?hl=en",
+    href: "https://www.instagram.com/harevent_official/?hl=en",
     Icon: FaInstagram,
   },
-  { label: "YouTube", href: "https://www.youtube.com/", Icon: FaYoutube },
+  { label: "YouTube", href: "https://www.youtube.com/@HarEvent", Icon: FaYoutube },
   {
     label: "LinkedIn",
-    href: "https://www.linkedin.com/in/harevent-company-20772a428/",
+    href: "https://www.linkedin.com/company/harevent-llp/posts/?viewAsMember=true",
     Icon: FaLinkedinIn,
   },
   {
     label: "Facebook",
-    href: "https://www.facebook.com/profile.php?id=61593053192328",
+    href: "https://www.facebook.com/profile.php?id=61596215395760",
     Icon: FaFacebookF,
   },
 ];
@@ -86,11 +92,13 @@ function FooterLinkColumn({ title, links, Icon }) {
 }
 
 export default function Footer() {
+  const currentYear = new Date().getFullYear();
+
   return (
     <footer className="w-full font-poppins motion-reduce:[&_*]:transition-none">
       <div className="border-t-[3px] border-[#f6a95f] bg-[#fef0e1]">
         <Reveal
-          className="mx-auto grid w-full max-w-[1600px] grid-cols-[1.5fr_1fr_1fr_1fr] items-start gap-x-[52px] px-[5.3%] pb-[44px] pt-[12px] max-[1100px]:grid-cols-[1.4fr_1fr_1fr] max-[1100px]:gap-x-[30px] max-[1100px]:px-[5%] max-[860px]:grid-cols-[1fr_1fr] max-[860px]:gap-x-[26px] max-[860px]:gap-y-[34px] max-[860px]:px-[6%] max-[860px]:pb-[36px] max-[860px]:pt-[34px] max-[540px]:grid-cols-1 max-[540px]:gap-y-[30px]"
+          className="mx-auto grid w-full max-w-[1600px] grid-cols-[minmax(280px,360px)_1fr_1fr_1fr] items-start gap-x-[44px] px-[5.3%] pb-[44px] pt-[12px] max-[1100px]:grid-cols-[1.4fr_1fr_1fr] max-[1100px]:gap-x-[30px] max-[1100px]:px-[5%] max-[860px]:grid-cols-[1fr_1fr] max-[860px]:gap-x-[26px] max-[860px]:gap-y-[34px] max-[860px]:px-[6%] max-[860px]:pb-[36px] max-[860px]:pt-[34px] max-[540px]:grid-cols-1 max-[540px]:gap-y-[30px]"
           y={24}
           duration={0.7}
         >
@@ -137,18 +145,6 @@ export default function Footer() {
                 </a>
               ))}
             </div>
-
-            <div className="mt-[20px] flex flex-wrap items-center gap-[10px]">
-              <span className="inline-flex min-h-[30px] items-center justify-center gap-[7px] rounded-[30px] border border-[#e3c98b] bg-[#fdf6e9] px-[14px] py-[6px] font-poppins text-[11.5px] font-semibold leading-[1.2] whitespace-nowrap text-[#D4145A]">
-                <FaShieldAlt className="h-[12px] w-[12px] shrink-0" />
-                100% VERIFIED
-              </span>
-
-              <span className="inline-flex min-h-[30px] items-center justify-center gap-[7px] rounded-[30px] bg-[#fce3ea] px-[14px] py-[6px] font-poppins text-[11.5px] font-semibold leading-[1.2] whitespace-nowrap text-[#D4145A]">
-                <FaMapMarkerAlt className="h-[12px] w-[12px] shrink-0" />
-                PAN INDIA
-              </span>
-            </div>
           </div>
 
           {/* Link columns */}
@@ -169,17 +165,59 @@ export default function Footer() {
           </div>
 
           <div className="min-w-0 border-l border-[#ecd9c6] pl-[38px] self-center min-[1100px]:-translate-y-[16px] max-[1100px]:col-start-1 max-[1100px]:row-start-3 max-[1100px]:col-span-3 max-[1100px]:border-l-0 max-[1100px]:pl-0 max-[860px]:col-start-2 max-[860px]:row-start-auto max-[860px]:col-span-1 max-[540px]:col-start-1 max-[540px]:col-span-1">
-            <FooterLinkColumn
-              title="For Vendors"
-              links={vendorLinks}
-              Icon={FaUsers}
-            />
+            <div className="group min-w-0">
+              <div className="flex items-center gap-[9px]">
+                <FaUsers className="block h-[19px] w-[19px] shrink-0 text-[#D4145A] transition-transform duration-300 group-hover:-translate-y-[2px]" />
+
+                <h3 className="font-playfair text-[21px] font-bold leading-[1.3] text-[#26233c]">
+                  For Vendors
+                </h3>
+              </div>
+
+              <span className="mt-[8px] block h-[2px] w-[44px] rounded-full bg-[#D4145A] transition-[width] duration-300 ease-out group-hover:w-[68px]" />
+
+              <div className="mt-[18px] flex flex-col gap-[12px]">
+                {vendorActions.map((action) => {
+                  const isPrimary = action.variant === "primary";
+                  return (
+                    <Link
+                      key={action.label}
+                      to={action.href}
+                      className={`group/btn flex items-center justify-between gap-[12px] rounded-[12px] px-[16px] py-[12px] no-underline transition-all duration-200 ease-in-out ${
+                        isPrimary
+                          ? "bg-gradient-to-r from-[#D4145A] to-[#FF7628] text-white shadow-[0_6px_16px_rgba(212,20,90,0.2)] hover:-translate-y-[2px] hover:shadow-[0_10px_22px_rgba(212,20,90,0.28)]"
+                          : "border border-[#e4c8b4] bg-white/85 text-[#26233c] shadow-[0_2px_8px_rgba(38,35,60,0.04)] hover:-translate-y-[2px] hover:border-[#D4145A] hover:bg-white"
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="truncate font-poppins text-[14px] font-semibold leading-[1.3]">
+                          {action.label}
+                        </div>
+                        <div
+                          className={`mt-[2px] truncate font-poppins text-[12px] leading-[1.3] ${
+                            isPrimary ? "text-white/90" : "text-[#5c5866]"
+                          }`}
+                        >
+                          {action.subtitle}
+                        </div>
+                      </div>
+
+                      <FaChevronRight
+                        className={`h-[12px] w-[12px] shrink-0 transition-transform duration-200 ease-in-out group-hover/btn:translate-x-[3px] ${
+                          isPrimary ? "text-white" : "text-[#D4145A]"
+                        }`}
+                      />
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
           </div>
         </Reveal>
 
         {/* Copyright bar */}
         <div className="bg-[#ffffff] px-[16px] py-[16px] text-center font-poppins text-[13.5px] font-medium leading-[1.5] text-black max-[540px]:text-[11.5px]">
-          © 2026 HarEvent India Private Limited. All rights reserved.
+          © {currentYear} HarEvent LLP. All rights reserved.
         </div>
       </div>
     </footer>

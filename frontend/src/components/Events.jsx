@@ -21,6 +21,7 @@ const eventShortcuts = [
   { title: "Corporate Events", categoryName: "Corporate Events" },
   { title: "Conferences & Seminars", categoryName: "Conferences & Seminars" },
   { title: "Sports Events", categoryName: "Sports Events" },
+  { title: "Private Parties", categoryName: "Private Parties" },
 ];
 
 const events = eventShortcuts.map(({ title, categoryName }) => ({

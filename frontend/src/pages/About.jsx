@@ -1,947 +1,658 @@
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { motion, AnimatePresence } from "motion/react";
+import toast from "react-hot-toast";
 import {
   ArrowRight,
-  Check,
+  CalendarHeart,
+  CheckCircle2,
   Compass,
-  Eye,
   HeartHandshake,
-  Layers,
-  PartyPopper,
+  MapPin,
   Search,
+  Send,
   ShieldCheck,
   Sparkles,
   Store,
-  Target,
   Users,
 } from "lucide-react";
 
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
-import useMediaQuery from "../hooks/useMediaQuery";
 
-const EASE_OUT = [0.22, 1, 0.36, 1];
-
-// Anchor Celebrations for Visual Mosaic (6 distinct anchors)
-const eventVisuals = [
+const pillars = [
   {
-    title: "Weddings & Pre-Wedding",
-    subtitle: "Haldi, Sangeet, Mandap & Receptions",
-    image: "/Golden Mandap Wedding Ceremony.png",
-    aspect: "col-span-1 md:col-span-2 row-span-2",
+    icon: Search,
+    title: "Curated Discovery",
+    text: "Filter venues, decorators, caterers, and artists by event type, style, and city without endless tab switching.",
   },
   {
-    title: "Engagements & Rokas",
-    subtitle: "Ring ceremonies & bespoke floral styling",
+    icon: ShieldCheck,
+    title: "Verified Portfolios",
+    text: "Inspect real event galleries, service inclusions, and business details before you shortlist anyone.",
+  },
+  {
+    icon: HeartHandshake,
+    title: "Direct Conversations",
+    text: "Reach out to vendors directly to discuss dates, customisation, and pricing with complete clarity.",
+  },
+  {
+    icon: Compass,
+    title: "Built for Every Scale",
+    text: "From intimate home ceremonies to multi-day destination weddings and corporate summits across India.",
+  },
+];
+
+const audienceModes = {
+  hosts: {
+    badge: "For Event Hosts & Families",
+    heading: "Plan every celebration with clarity, not chaos",
+    summary:
+      "Stop juggling scattered contacts and unverified referrals. HarEvent brings trusted event professionals into one calm, structured workspace.",
+    highlights: [
+      "Explore vendors tailored to your exact occasion and budget",
+      "Compare real portfolios, service areas, and offerings side by side",
+      "Send direct enquiries and track responses in one place",
+      "Book confidently after aligning on every detail",
+    ],
+    ctaLabel: "Explore Event Categories",
+    ctaTo: "/event-categories",
+    secondaryLabel: "Browse All Vendors",
+    secondaryTo: "/vendor-categories",
     image: "/Rohan and Eisha’s Floral Engagement.png",
-    aspect: "col-span-1",
+    imageAlt: "Floral engagement celebration",
+    statTitle: "All-in-One Planning",
+    statSub: "Venues, decor, catering & more",
+  },
+  vendors: {
+    badge: "For Event Professionals",
+    heading: "Showcase your craft to high-intent clients",
+    summary:
+      "Turn your portfolio into a steady stream of genuine enquiries from families, planners, and corporate teams actively looking to book.",
+    highlights: [
+      "Build a rich business profile with photos, packages, and service cities",
+      "Get discovered by customers searching for your exact specialty",
+      "Receive structured enquiries with event dates and requirements",
+      "Manage leads, bookings, and visibility from one dashboard",
+    ],
+    ctaLabel: "Join as a Vendor",
+    ctaTo: "/signup?form=vendor",
+    secondaryLabel: "Contact Partner Team",
+    secondaryTo: "/contact",
+    image: "/Elegant Banquet Table Inspection.png",
+    imageAlt: "Event vendor preparing banquet table",
+    statTitle: "Vendor Dashboard",
+    statSub: "Leads, portfolio & bookings",
+  },
+};
+
+const journeySteps = [
+  {
+    step: "01",
+    title: "Pick Your Occasion",
+    text: "Start with the celebration you are planning or the exact vendor service you need.",
+  },
+  {
+    step: "02",
+    title: "Shortlist Portfolios",
+    text: "Browse real work, check service locations, and save your favourite professionals.",
+  },
+  {
+    step: "03",
+    title: "Enquire Directly",
+    text: "Share your event date, guest count, and vision directly with shortlisted vendors.",
+  },
+  {
+    step: "04",
+    title: "Celebrate Stress-Free",
+    text: "Finalise the team that fits your style and budget, and enjoy your big day.",
+  },
+];
+
+const celebrationGallery = [
+  {
+    title: "Grand Weddings",
+    tag: "Mandaps, Decor & Venues",
+    image: "/Golden Mandap Wedding Ceremony.png",
+  },
+  {
+    title: "Sangeet & Mehendi",
+    tag: "Artists, Stages & Choreography",
+    image: "/Glittering Indian Wedding Dance Stage.png",
   },
   {
     title: "Birthdays & Milestones",
-    subtitle: "Themed decor, artisanal cakes & entertainers",
+    tag: "Themes, Cakes & Entertainment",
     image: "/Joyful Birthday Cake Celebration.png",
-    aspect: "col-span-1",
   },
   {
-    title: "Corporate Conclaves",
-    subtitle: "Summits, product launches & annual galas",
+    title: "Corporate Summits",
+    tag: "Conferences, AV & Hospitality",
     image: "/Corporate Summit Networking Reception.png",
-    aspect: "col-span-1 md:col-span-2",
   },
-  {
-    title: "Traditional Rituals",
-    subtitle: "Intricate Mehndi artistry, pujas & ceremonies",
-    image: "/Circle of Henna Hands.png",
-    aspect: "col-span-1",
-  },
-  {
-    title: "Milestone Anniversaries",
-    subtitle: "Intimate family dinners to grand jubilees",
-    image: "/Romantic Anniversary Cake Cutting Celebration.png",
-    aspect: "col-span-1",
-  },
-];
-
-// Additional celebrations (NO DUPLICATES with the 6 visual cards above)
-const additionalOccasions = [
-  "Baby Showers & Godh Bharai",
-  "Naming Ceremonies",
-  "Housewarmings (Griha Pravesh)",
-  "College & School Fests",
-  "Festival Celebrations & Diwali Soirées",
-  "Religious & Cultural Events",
-  "Concerts & Live Stage Shows",
-  "Private Cocktail Evenings",
 ];
 
 export default function About() {
-  const reduced = useMediaQuery("(prefers-reduced-motion: reduce)");
-  const [activeTab, setActiveTab] = useState("customers");
+  const [activeMode, setActiveMode] = useState("hosts");
+  const [formData, setFormData] = useState({
+    name: "",
+    contact: "",
+    eventCity: "",
+    message: "",
+  });
+  const [submitted, setSubmitted] = useState(false);
+
+  const currentAudience = audienceModes[activeMode];
 
   useEffect(() => {
-    document.title = "About HarEvent | Everything for Every Event";
-    const descMeta = document.querySelector('meta[name="description"]');
-    if (descMeta) {
-      descMeta.setAttribute(
+    document.title = "About HarEvent";
+
+    const description = document.querySelector('meta[name="description"]');
+    if (description) {
+      description.setAttribute(
         "content",
-        "HarEvent is an event vendor marketplace built to make event planning simple. We bring venues, decorators, caterers, photographers, DJs and more together in one place.",
+        "HarEvent connects customers with venues, decorators, caterers, photographers, planners and other event professionals across India.",
       );
     }
   }, []);
 
+  const handleInputChange = (event) => {
+    const { name, value } = event.target;
+    setFormData((prev) => ({ ...prev, [name]: value }));
+    if (submitted) setSubmitted(false);
+  };
+
+  const handleQuickConnect = (event) => {
+    event.preventDefault();
+    if (!formData.name.trim() || !formData.contact.trim()) {
+      toast.error("Please enter your name and email or phone number.");
+      return;
+    }
+    setSubmitted(true);
+    toast.success("Thanks for reaching out! Our team will connect with you shortly.");
+    setFormData({
+      name: "",
+      contact: "",
+      eventCity: "",
+      message: "",
+    });
+  };
+
   return (
-    <>
+    <div
+      className="min-h-screen overflow-x-hidden bg-[#FFF9F7] font-poppins text-[16px] text-[#24171F]"
+      style={{ fontFamily: "'Poppins', sans-serif" }}
+    >
       <Navbar />
 
-      <main className="min-h-screen bg-[#FFFDFE] font-poppins text-[#30232B] antialiased selection:bg-[#D4145A] selection:text-white">
-        {/* ============================================================ */}
-        {/* 1. EDITORIAL LUXURY HERO                                     */}
-        {/* ============================================================ */}
-        <section className="relative isolate overflow-hidden bg-gradient-to-b from-[#FFF5F8] via-[#FFF9F6] to-white px-4 pb-20 pt-12 sm:px-6 sm:pb-28 sm:pt-16 lg:px-10 lg:pb-32 lg:pt-20">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -left-48 top-0 -z-10 h-[520px] w-[520px] rounded-full bg-gradient-to-br from-[#D4145A]/15 via-[#FF7628]/10 to-transparent blur-[110px]"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -right-48 top-28 -z-10 h-[520px] w-[520px] rounded-full bg-gradient-to-bl from-[#FF7628]/15 via-[#D4145A]/10 to-transparent blur-[110px]"
-          />
+      <main className="text-[16px]">
+        {/* Clean White Editorial Hero */}
+        <section className="border-b border-[#F1DDE5] bg-white">
+          <div className="mx-auto grid w-full max-w-[1380px] items-center gap-10 px-4 pb-12 pt-8 sm:px-6 lg:grid-cols-[1.05fr_0.95fr] lg:gap-14 lg:px-10 lg:pb-14 lg:pt-10">
+            <div>
+              <span className="inline-flex items-center gap-2 rounded-full border border-[#F0D3DE] bg-[#FFF8FA] px-4 py-1.5 text-[14px] font-semibold text-[#D4145A]">
+                <Sparkles size={15} className="text-[#FF7628]" />
+                About HarEvent
+              </span>
 
-          <div className="mx-auto max-w-[1360px]">
-            <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12 lg:gap-16">
-              {/* Left Column: Headline & Intro */}
-              <div className="text-center lg:col-span-7 lg:text-left">
-                <motion.div
-                  initial={reduced ? false : { opacity: 0, y: -12 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.5, ease: EASE_OUT }}
-                  className="inline-flex items-center gap-2.5 rounded-full border border-[#F8D7E2] bg-white/90 px-4 py-1.5 shadow-[0_2px_10px_rgba(212,20,90,0.06)] backdrop-blur-md"
-                >
-                  <Sparkles size={13} className="text-[#D4145A]" />
-                  <span className="text-[12px] font-bold uppercase tracking-[2px] text-[#D4145A]">
-                    About HarEvent
-                  </span>
-                  <span className="h-1.5 w-1.5 rounded-full bg-[#FF7628]" />
-                  <span className="text-[11.5px] font-semibold text-[#78646E]">
-                    India's Event Marketplace
-                  </span>
-                </motion.div>
-
-                <motion.h1
-                  initial={reduced ? false : { opacity: 0, y: 16 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.6, delay: 0.08, ease: EASE_OUT }}
-                  className="mt-5 font-playfair text-[42px] font-bold leading-[1.12] tracking-[-0.5px] text-[#21151d] sm:text-[54px] lg:text-[64px]"
-                >
-                  Everything for{" "}
-                  <span className="relative inline-block">
-                    <span className="bg-gradient-to-r from-[#D4145A] via-[#E63946] to-[#FF7628] bg-clip-text text-transparent">
-                      Every Event.
-                    </span>
-                    <span className="absolute -bottom-1 left-0 h-[3px] w-full rounded-full bg-gradient-to-r from-[#D4145A] to-[#FF7628] opacity-30" />
-                  </span>
-                </motion.h1>
-
-                <motion.p
-                  initial={reduced ? false : { opacity: 0, y: 16 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.6, delay: 0.16, ease: EASE_OUT }}
-                  className="mt-4 max-w-2xl text-[16px] leading-relaxed text-[#6E5964] sm:text-[17.5px] sm:leading-8"
-                >
-                  HarEvent is an event vendor marketplace built to make event
-                  planning simple. We bring venues, decorators, caterers,
-                  photographers, DJs and many more services together in one
-                  place, so you can find the right people for every celebration.
-                </motion.p>
-
-                <motion.div
-                  initial={reduced ? false : { opacity: 0, y: 18 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.6, delay: 0.24, ease: EASE_OUT }}
-                  className="mt-8 flex flex-wrap items-center justify-center gap-4 lg:justify-start"
-                >
-                  <Link
-                    to="/event-categories"
-                    className="group inline-flex items-center justify-center gap-2.5 rounded-full bg-gradient-to-r from-[#D4145A] to-[#FF7628] px-8 py-3.5 text-[15px] font-semibold text-white shadow-[0_8px_22px_rgba(212,20,90,0.28)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_12px_28px_rgba(212,20,90,0.38)] hover:brightness-105"
-                  >
-                    <span>Explore Event Categories</span>
-                    <ArrowRight
-                      size={16}
-                      className="transition-transform duration-300 group-hover:translate-x-1"
-                    />
-                  </Link>
-
-                  <Link
-                    to="/vendor-categories"
-                    className="inline-flex items-center justify-center gap-2 rounded-full border border-[#EED5DF] bg-white px-7 py-3.5 text-[15px] font-semibold text-[#493640] shadow-[0_2px_10px_rgba(71,34,52,0.05)] transition-all duration-300 hover:-translate-y-0.5 hover:border-[#D4145A] hover:text-[#D4145A]"
-                  >
-                    <Search size={15} className="text-[#D4145A]" />
-                    <span>Find a Vendor</span>
-                  </Link>
-                </motion.div>
-              </div>
-
-              {/* Right Column: Layered Editorial Image Showcase */}
-              <div className="relative lg:col-span-5">
-                <motion.div
-                  initial={reduced ? false : { opacity: 0, scale: 0.94 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  transition={{ duration: 0.7, delay: 0.18, ease: EASE_OUT }}
-                  className="relative mx-auto max-w-[460px] lg:max-w-none"
-                >
-                  <div className="relative aspect-[4/5] overflow-hidden rounded-[30px] border-4 border-white shadow-[0_24px_50px_rgba(71,34,52,0.16)] ring-1 ring-black/5">
-                    <img
-                      src="/Golden Mandap Wedding Ceremony.png"
-                      alt="Opulent Indian wedding ceremony"
-                      className="h-full w-full object-cover transition-transform duration-[1200ms] hover:scale-105"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-transparent" />
-                    <div className="absolute bottom-5 left-5 right-5 text-white">
-                      <span className="inline-block rounded-full bg-white/20 px-3 py-1 text-[11.5px] font-bold uppercase tracking-wider backdrop-blur-md">
-                        Curated Excellence
-                      </span>
-                      <p className="mt-2 font-playfair text-[20px] font-bold leading-tight">
-                        Every detail, planned to perfection.
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Floating Badges (Trust & Quality without vanity numbers) */}
-                  <motion.div
-                    initial={reduced ? false : { opacity: 0, x: -20, y: 20 }}
-                    animate={{ opacity: 1, x: 0, y: 0 }}
-                    transition={{ duration: 0.6, delay: 0.35, ease: EASE_OUT }}
-                    className="absolute -bottom-8 -left-6 z-20 flex items-center gap-3.5 rounded-2xl border border-white/80 bg-white/95 p-4 shadow-[0_16px_36px_rgba(71,34,52,0.14)] backdrop-blur-md sm:-bottom-10 sm:-left-10"
-                  >
-                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#D4145A] to-[#FF7628] text-white shadow-md">
-                      <ShieldCheck size={22} strokeWidth={2.2} />
-                    </div>
-                    <div>
-                      <p className="font-playfair text-[18px] font-bold text-[#21151d]">
-                        Verified Portfolios
-                      </p>
-                      <p className="text-[12px] font-medium text-[#78646E]">
-                        Authentic Work &amp; Direct Quotes
-                      </p>
-                    </div>
-                  </motion.div>
-
-                  <motion.div
-                    initial={reduced ? false : { opacity: 0, x: 20, y: -20 }}
-                    animate={{ opacity: 1, x: 0, y: 0 }}
-                    transition={{ duration: 0.6, delay: 0.45, ease: EASE_OUT }}
-                    className="absolute -right-4 -top-6 z-20 flex items-center gap-2 rounded-2xl border border-white/80 bg-white/95 px-4 py-2.5 shadow-[0_12px_28px_rgba(71,34,52,0.12)] backdrop-blur-md"
-                  >
-                    <Sparkles size={15} className="text-[#D4145A]" />
-                    <span className="text-[12.5px] font-bold text-[#21151d]">
-                      100% Free Enquiries
-                    </span>
-                  </motion.div>
-                </motion.div>
-              </div>
-            </div>
-
-            {/* Core Value Pillars Ribbon (Zero Vanity Numbers) */}
-            <motion.div
-              initial={reduced ? false : { opacity: 0, y: 24 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6, delay: 0.36, ease: EASE_OUT }}
-              className="mt-16 grid grid-cols-1 gap-6 rounded-3xl border border-[#F1DDE5] bg-white/90 p-6 shadow-[0_10px_30px_rgba(71,34,52,0.04)] backdrop-blur-sm sm:grid-cols-2 lg:grid-cols-4 sm:p-8"
-            >
-              {[
-                {
-                  icon: ShieldCheck,
-                  title: "Verified Profiles",
-                  desc: "Curated vendors with genuine portfolios & real past work.",
-                },
-                {
-                  icon: Compass,
-                  title: "Direct Pricing",
-                  desc: "Connect directly with vendors without hidden platform fees.",
-                },
-                {
-                  icon: Sparkles,
-                  title: "100% Free",
-                  desc: "Browse categories, compare options, and request quotes at zero cost.",
-                },
-                {
-                  icon: Users,
-                  title: "Pan-India Vision",
-                  desc: "Connecting celebrations across cities with trusted local professionals.",
-                },
-              ].map((pillar, idx) => {
-                const Icon = pillar.icon;
-                return (
-                  <div
-                    key={idx}
-                    className="flex items-start gap-4 first:border-0 lg:border-l lg:border-[#F4E5EB] lg:pl-6 first:lg:border-l-0 first:lg:pl-0"
-                  >
-                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#FFF0F5] text-[#D4145A] shadow-xs">
-                      <Icon size={20} strokeWidth={2.2} />
-                    </div>
-                    <div>
-                      <h4 className="font-playfair text-[17px] font-bold text-[#21151d]">
-                        {pillar.title}
-                      </h4>
-                      <p className="mt-1 text-[13px] leading-relaxed text-[#78646E]">
-                        {pillar.desc}
-                      </p>
-                    </div>
-                  </div>
-                );
-              })}
-            </motion.div>
-          </div>
-        </section>
-
-        {/* ============================================================ */}
-        {/* 2. UNIFIED EDITORIAL STORY: WHO WE ARE & WHY WE EXIST        */}
-        {/* (Merged into one cohesive narrative with ZERO repetition)    */}
-        {/* ============================================================ */}
-        <section className="border-t border-[#F7E7ED] bg-white px-4 py-20 sm:px-6 sm:py-24 lg:px-10">
-          <div className="mx-auto max-w-[1300px]">
-            <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12 lg:gap-16">
-              <div className="lg:col-span-7">
-                <span className="text-[12px] font-bold tracking-[2px] uppercase text-[#D4145A]">
-                  OUR STORY &amp; ETHOS
+              <h1 className="mt-5 text-[36px] font-bold leading-[1.14] tracking-[-0.8px] text-[#24171F] sm:text-[46px] lg:text-[52px]">
+                Everything You Need for{" "}
+                <span className="bg-gradient-to-r from-[#D4145A] to-[#FF7628] bg-clip-text text-transparent">
+                  Every Celebration
                 </span>
-                <h2 className="mt-2 font-playfair text-[32px] font-bold leading-tight tracking-tight text-[#21151d] sm:text-[44px]">
-                  Event planning should feel exciting, not exhausting
-                </h2>
+              </h1>
 
-                <div className="mt-6 space-y-4 text-[15.5px] leading-relaxed text-[#6E5964]">
-                  <p>
-                    Planning an event usually means countless calls, scattered
-                    contacts and endless comparing. HarEvent was created to
-                    change that. We are a marketplace that connects people
-                    planning weddings, birthdays, corporate events, engagements,
-                    festivals and other special occasions with the vendors who
-                    bring those events to life.
-                  </p>
-                  <p>
-                    Good events begin with good choices. For customers, HarEvent
-                    is a place to discover clear options and receive transparent
-                    quotes. For event professionals, it provides a trusted
-                    platform to showcase their artistry and connect with
-                    customers across India.
-                  </p>
-                </div>
-
-                {/* Pull Quote */}
-                <div className="relative mt-7 rounded-2xl border-l-4 border-[#D4145A] bg-[#FFF8FA] p-5 shadow-xs">
-                  <p className="text-[14.5px] italic leading-relaxed text-[#493640]">
-                    "HarEvent was founded with a singular conviction: planning a
-                    cherished celebration in India should be as transparent,
-                    joyous, and reliable as the celebration itself."
-                  </p>
-                </div>
-              </div>
-
-              {/* Asymmetric Imagery */}
-              <div className="relative lg:col-span-5">
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="overflow-hidden rounded-2xl shadow-md">
-                    <img
-                      src="/Waterfront Romance Under a Floral Canopy.png"
-                      alt="Waterfront destination celebration"
-                      className="h-[260px] w-full object-cover transition-transform duration-700 hover:scale-105"
-                    />
-                  </div>
-                  <div className="pt-6">
-                    <div className="overflow-hidden rounded-2xl shadow-md">
-                      <img
-                        src="/Glittering Indian Wedding Dance Stage.png"
-                        alt="Grand Sangeet celebration"
-                        className="h-[260px] w-full object-cover transition-transform duration-700 hover:scale-105"
-                      />
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Core Pillars */}
-            <div className="mt-16 grid grid-cols-1 gap-6 md:grid-cols-3">
-              <div className="rounded-2xl border border-[#F1DDE5] bg-[#FFFDFC] p-7 shadow-xs">
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#FFF0F5] text-[#D4145A]">
-                  <Search size={20} strokeWidth={2.2} />
-                </div>
-                <h3 className="mt-4 font-playfair text-[18px] font-bold text-[#21151d]">
-                  One Unified Hub
-                </h3>
-                <p className="mt-2 text-[14px] leading-relaxed text-[#6E5964]">
-                  Browse verified portfolios, service scopes, and authentic
-                  reviews without jumping across scattered platforms.
-                </p>
-              </div>
-
-              <div className="rounded-2xl border border-[#F1DDE5] bg-[#FFFDFC] p-7 shadow-xs">
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#FFF2E8] text-[#FF7628]">
-                  <ShieldCheck size={20} strokeWidth={2.2} />
-                </div>
-                <h3 className="mt-4 font-playfair text-[18px] font-bold text-[#21151d]">
-                  Transparent Quotes
-                </h3>
-                <p className="mt-2 text-[14px] leading-relaxed text-[#6E5964]">
-                  Share your date and guest count once to receive tailored,
-                  all-inclusive quotes from trusted professionals.
-                </p>
-              </div>
-
-              <div className="rounded-2xl border border-[#F1DDE5] bg-[#FFFDFC] p-7 shadow-xs">
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#FFF0F5] text-[#D4145A]">
-                  <Store size={20} strokeWidth={2.2} />
-                </div>
-                <h3 className="mt-4 font-playfair text-[18px] font-bold text-[#21151d]">
-                  Pan-India Opportunity
-                </h3>
-                <p className="mt-2 text-[14px] leading-relaxed text-[#6E5964]">
-                  Giving event businesses and regional artisans the digital
-                  tools and audience to scale sustainably.
-                </p>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* ============================================================ */}
-        {/* 3. OUR VISION & MISSION                                      */}
-        {/* ============================================================ */}
-        <section className="bg-gradient-to-b from-[#FAF5F7] to-[#FFFDFE] px-4 py-20 sm:px-6 sm:py-24 lg:px-10">
-          <div className="mx-auto max-w-[1280px]">
-            <div className="mx-auto mb-14 max-w-2xl text-center">
-              <span className="text-[12px] font-bold tracking-[2px] uppercase text-[#D4145A]">
-                GUIDING LIGHTS
-              </span>
-              <h2 className="mt-1 font-playfair text-[32px] font-bold tracking-tight text-[#21151d] sm:text-[42px]">
-                Our Vision &amp; Mission
-              </h2>
-            </div>
-
-            <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
-              <div className="group relative flex flex-col justify-between overflow-hidden rounded-[28px] border border-[#F1DDE5] bg-white p-8 sm:p-10 shadow-[0_4px_24px_rgba(71,34,52,0.04)] transition-all duration-300 hover:-translate-y-1 hover:border-[#E9A0BA] hover:shadow-[0_16px_36px_rgba(71,34,52,0.08)]">
-                <span className="pointer-events-none absolute left-0 top-0 h-[4px] w-0 bg-gradient-to-r from-[#D4145A] to-[#FF7628] transition-[width] duration-500 group-hover:w-full" />
-                <div>
-                  <div className="flex items-center gap-4">
-                    <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#FFF0F5] text-[#D4145A] shadow-md">
-                      <Eye size={28} strokeWidth={2.2} />
-                    </div>
-                    <div>
-                      <span className="text-[11.5px] font-bold uppercase tracking-wider text-[#D4145A]">
-                        THE HORIZON
-                      </span>
-                      <h3 className="font-playfair text-[26px] font-bold text-[#21151d]">
-                        Our Vision
-                      </h3>
-                    </div>
-                  </div>
-                  <p className="mt-6 text-[16px] leading-relaxed text-[#51434B]">
-                    To become a trusted destination for event planning in India
-                    by making it easier for people to find the right vendors for
-                    every occasion.
-                  </p>
-                </div>
-                <div className="mt-8 flex items-center gap-2 text-[13px] font-semibold text-[#D4145A]">
-                  <span>Trusted Nationwide</span>
-                  <div className="h-1 w-1 rounded-full bg-[#D4145A]" />
-                  <span>Pan-India Presence</span>
-                </div>
-              </div>
-
-              <div className="group relative flex flex-col justify-between overflow-hidden rounded-[28px] border border-[#F1DDE5] bg-white p-8 sm:p-10 shadow-[0_4px_24px_rgba(71,34,52,0.04)] transition-all duration-300 hover:-translate-y-1 hover:border-[#E9A0BA] hover:shadow-[0_16px_36px_rgba(71,34,52,0.08)]">
-                <span className="pointer-events-none absolute left-0 top-0 h-[4px] w-0 bg-gradient-to-r from-[#FF7628] to-[#D4145A] transition-[width] duration-500 group-hover:w-full" />
-                <div>
-                  <div className="flex items-center gap-4">
-                    <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#FFF2E8] text-[#FF7628] shadow-md">
-                      <Target size={28} strokeWidth={2.2} />
-                    </div>
-                    <div>
-                      <span className="text-[11.5px] font-bold uppercase tracking-wider text-[#FF7628]">
-                        THE COMMITMENT
-                      </span>
-                      <h3 className="font-playfair text-[26px] font-bold text-[#21151d]">
-                        Our Mission
-                      </h3>
-                    </div>
-                  </div>
-                  <p className="mt-6 text-[16px] leading-relaxed text-[#51434B]">
-                    To simplify event planning, increase visibility for event
-                    vendors, and create a convenient platform where customers
-                    can discover suitable services for their events.
-                  </p>
-                </div>
-                <div className="mt-8 flex items-center gap-2 text-[13px] font-semibold text-[#FF7628]">
-                  <span>Frictionless Discovery</span>
-                  <div className="h-1 w-1 rounded-full bg-[#FF7628]" />
-                  <span>Fair Opportunity</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* ============================================================ */}
-        {/* 4. WHAT HAREVENT OFFERS (SEGMENTED BENEFITS)                 */}
-        {/* ============================================================ */}
-        <section className="bg-white px-4 py-20 sm:px-6 sm:py-24 lg:px-10">
-          <div className="mx-auto max-w-[1280px]">
-            <div className="mx-auto mb-12 max-w-3xl text-center">
-              <span className="text-[12px] font-bold tracking-[2px] uppercase text-[#D4145A]">
-                WHAT HAREVENT OFFERS
-              </span>
-              <h2 className="mt-1 font-playfair text-[32px] font-bold tracking-tight text-[#21151d] sm:text-[42px]">
-                Find event vendors for every occasion
-              </h2>
-              <p className="mt-3 text-[15.5px] text-[#78646E]">
-                Tailored solutions designed for celebratory hosts and passionate
-                event enterprises.
+              <p className="mt-4 max-w-[560px] text-[16px] leading-7 text-[#5E4E56]">
+                HarEvent connects families, hosts, and businesses across India
+                with verified venues, decorators, caterers, photographers, and
+                planners—making event planning simple and transparent.
               </p>
 
-              {/* Segmented Switcher */}
-              <div className="mt-8 inline-flex items-center rounded-full border border-[#F1DDE5] bg-[#FAF5F7] p-1.5 shadow-xs">
+              <div className="mt-7 flex flex-wrap gap-3.5">
+                <Link
+                  to="/event-categories"
+                  className="inline-flex h-11 items-center gap-2 rounded-full bg-gradient-to-r from-[#D4145A] to-[#FF7628] px-6 text-[14px] font-semibold text-white shadow-[0_8px_20px_rgba(212,20,90,0.22)] transition hover:-translate-y-0.5"
+                >
+                  Explore Events
+                  <ArrowRight size={16} />
+                </Link>
+                <Link
+                  to="/vendor-categories"
+                  className="inline-flex h-11 items-center gap-2 rounded-full border border-[#E5CED7] bg-white px-6 text-[14px] font-semibold text-[#3A2B33] transition hover:border-[#D4145A] hover:text-[#D4145A]"
+                >
+                  <Search size={15} />
+                  Find a Vendor
+                </Link>
+              </div>
+
+              <div className="mt-8 grid grid-cols-3 gap-4 border-t border-[#F3E4EA] pt-6">
+                <div>
+                  <p className="text-[16px] font-bold text-[#24171F]">Curated</p>
+                  <p className="mt-0.5 text-[14px] text-[#685760]">
+                    Vendor portfolios
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[16px] font-bold text-[#24171F]">Direct</p>
+                  <p className="mt-0.5 text-[14px] text-[#685760]">
+                    Zero middlemen
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[16px] font-bold text-[#24171F]">Pan-India</p>
+                  <p className="mt-0.5 text-[14px] text-[#685760]">
+                    Every celebration
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Single Clean Framed Visual */}
+            <div className="relative">
+              <div className="h-[340px] overflow-hidden rounded-[24px] border border-[#F1DDE5] bg-[#FFF8FA] shadow-[0_18px_40px_rgba(36,23,31,0.08)] sm:h-[400px] lg:h-[430px]">
+                <img
+                  src="/Lavish Red and Gold Wedding Stage.png"
+                  alt="Lavish Indian wedding stage decor"
+                  className="h-full w-full object-cover"
+                />
+              </div>
+
+              <div className="mt-4 flex items-center gap-3.5 rounded-2xl border border-[#F1DDE5] bg-white/95 p-4 shadow-[0_12px_30px_rgba(36,23,31,0.1)] backdrop-blur sm:absolute sm:bottom-5 sm:left-5 sm:mt-0 sm:w-[300px]">
+                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-[#D4145A] to-[#FF7628] text-white">
+                  <ShieldCheck size={20} />
+                </span>
+                <div>
+                  <p className="text-[14px] font-bold text-[#24171F]">
+                    Verified Event Pros
+                  </p>
+                  <p className="text-[14px] text-[#685760]">
+                    Real portfolios &amp; direct quotes
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Story & Bento Pillars */}
+        <section className="mx-auto w-full max-w-[1380px] px-4 py-12 sm:px-6 lg:px-10 lg:py-14">
+          <div className="grid gap-10 lg:grid-cols-[0.92fr_1.08fr] lg:items-center">
+            <div className="overflow-hidden rounded-2xl border border-[#EFE2E7] bg-white shadow-[0_14px_34px_rgba(36,23,31,0.05)]">
+              <div className="h-[250px] w-full overflow-hidden">
+                <img
+                  src="/Joyful Indian Family Celebration.png"
+                  alt="Indian family celebration"
+                  className="h-full w-full object-cover"
+                />
+              </div>
+              <div className="p-6 sm:p-7">
+                <span className="text-[14px] font-semibold uppercase tracking-[1px] text-[#D4145A]">
+                  Our Story
+                </span>
+                <h2 className="mt-2 text-[26px] font-bold leading-[1.25] text-[#24171F] sm:text-[30px]">
+                  Bringing order and joy to event planning
+                </h2>
+                <p className="mt-3 text-[16px] leading-7 text-[#5E4E56]">
+                  Planning a celebration in India often means endless phone
+                  calls, scattered screenshots, and guesswork. HarEvent replaces
+                  that friction with a transparent marketplace where quality
+                  speaks first.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              {pillars.map(({ icon: Icon, title, text }) => (
+                <article
+                  key={title}
+                  className="group rounded-2xl border border-[#EFE2E7] bg-white p-6 transition hover:-translate-y-0.5 hover:border-[#E5B8C8] hover:shadow-[0_12px_28px_rgba(212,20,90,0.07)]"
+                >
+                  <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-[#FFF0F5] to-[#FFF4EC] text-[#D4145A]">
+                    <Icon size={20} />
+                  </span>
+                  <h3 className="mt-4 text-[16px] font-bold text-[#24171F]">
+                    {title}
+                  </h3>
+                  <p className="mt-2 text-[14px] leading-6 text-[#685760]">
+                    {text}
+                  </p>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* Interactive Dual-Experience Switcher */}
+        <section className="border-y border-[#EFE2E7] bg-white py-12 lg:py-14">
+          <div className="mx-auto w-full max-w-[1380px] px-4 sm:px-6 lg:px-10">
+            <div className="flex flex-col justify-between gap-5 md:flex-row md:items-end">
+              <div>
+                <span className="text-[14px] font-semibold uppercase tracking-[1px] text-[#D4145A]">
+                  Two Sides, One Platform
+                </span>
+                <h2 className="mt-2 text-[28px] font-bold text-[#24171F] sm:text-[34px]">
+                  Designed for Hosts &amp; Vendors
+                </h2>
+                <p className="mt-2 max-w-[560px] text-[16px] leading-7 text-[#685760]">
+                  Switch between experiences to see how HarEvent supports both
+                  celebration planners and service professionals.
+                </p>
+              </div>
+
+              <div className="inline-flex w-fit rounded-xl border border-[#EBDCE2] bg-[#FFF9F7] p-1.5">
                 <button
                   type="button"
-                  onClick={() => setActiveTab("customers")}
-                  className={`rounded-full px-6 py-2.5 text-[14px] font-semibold transition-all duration-300 ${
-                    activeTab === "customers"
-                      ? "bg-gradient-to-r from-[#D4145A] to-[#FF7628] text-white shadow-md"
-                      : "text-[#51434B] hover:text-[#D4145A]"
+                  onClick={() => setActiveMode("hosts")}
+                  className={`inline-flex h-10 items-center gap-2 rounded-lg px-4 text-[14px] font-semibold transition ${
+                    activeMode === "hosts"
+                      ? "bg-gradient-to-r from-[#D4145A] to-[#FF7628] text-white shadow-sm"
+                      : "text-[#5E4E56] hover:text-[#24171F]"
                   }`}
                 >
-                  For Customers
+                  <Users size={15} />
+                  For Hosts
                 </button>
                 <button
                   type="button"
-                  onClick={() => setActiveTab("vendors")}
-                  className={`rounded-full px-6 py-2.5 text-[14px] font-semibold transition-all duration-300 ${
-                    activeTab === "vendors"
-                      ? "bg-gradient-to-r from-[#D4145A] to-[#FF7628] text-white shadow-md"
-                      : "text-[#51434B] hover:text-[#D4145A]"
+                  onClick={() => setActiveMode("vendors")}
+                  className={`inline-flex h-10 items-center gap-2 rounded-lg px-4 text-[14px] font-semibold transition ${
+                    activeMode === "vendors"
+                      ? "bg-gradient-to-r from-[#D4145A] to-[#FF7628] text-white shadow-sm"
+                      : "text-[#5E4E56] hover:text-[#24171F]"
                   }`}
                 >
+                  <Store size={15} />
                   For Vendors
                 </button>
               </div>
             </div>
 
-            <AnimatePresence mode="wait">
-              {activeTab === "customers" ? (
-                <motion.div
-                  key="customers"
-                  initial={{ opacity: 0, y: 16 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -16 }}
-                  transition={{ duration: 0.35 }}
-                  className="grid grid-cols-1 items-center gap-10 rounded-[30px] border border-[#F1DDE5] bg-[#FFFDFC] p-8 sm:p-12 lg:grid-cols-12 lg:gap-14 shadow-[0_8px_30px_rgba(71,34,52,0.04)]"
-                >
-                  <div className="lg:col-span-7">
-                    <span className="text-[12px] font-bold uppercase tracking-wider text-[#D4145A]">
-                      HOSTS &amp; CELEBRATORS
-                    </span>
-                    <h3 className="mt-2 font-playfair text-[28px] font-bold text-[#21151d] sm:text-[34px]">
-                      Everything you need to plan effortlessly
-                    </h3>
-                    <div className="mt-6 space-y-4">
-                      {[
-                        "Explore venues, decorators, caterers, photographers, makeup artists, DJs, planners and more.",
-                        "Browse by event, such as weddings, birthdays, corporate events and festivals, or by vendor category.",
-                        "See each vendor's services and portfolio, and send an enquiry to get a quote.",
-                        "Chat with vendors to ask questions before you decide.",
-                      ].map((item, idx) => (
-                        <div key={idx} className="flex items-start gap-3.5">
-                          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#FFF0F5] text-[#D4145A] shadow-xs">
-                            <Check size={16} strokeWidth={2.4} />
-                          </div>
-                          <p className="text-[15px] leading-relaxed text-[#51434B]">
-                            {item}
-                          </p>
-                        </div>
-                      ))}
-                    </div>
-
-                    <div className="mt-8 flex flex-wrap items-center gap-4 pt-6 border-t border-[#F7E7ED]">
-                      <Link
-                        to="/event-categories"
-                        className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#D4145A] to-[#FF7628] px-6 py-2.5 text-[14px] font-semibold text-white shadow-sm transition hover:brightness-105"
-                      >
-                        <span>Browse Occasions</span>
-                        <ArrowRight size={14} />
-                      </Link>
-                      <Link
-                        to="/vendor-categories"
-                        className="inline-flex items-center gap-2 rounded-full border border-[#EED5DF] bg-white px-6 py-2.5 text-[14px] font-semibold text-[#51434B] transition hover:border-[#D4145A] hover:text-[#D4145A]"
-                      >
-                        <span>View All Categories</span>
-                      </Link>
-                    </div>
-                  </div>
-
-                  <div className="overflow-hidden rounded-2xl shadow-xl lg:col-span-5">
-                    <img
-                      src="/Lavish Red and Gold Wedding Stage.png"
-                      alt="Celebration decor on HarEvent"
-                      className="h-[360px] w-full object-cover"
-                    />
-                  </div>
-                </motion.div>
-              ) : (
-                <motion.div
-                  key="vendors"
-                  initial={{ opacity: 0, y: 16 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -16 }}
-                  transition={{ duration: 0.35 }}
-                  className="grid grid-cols-1 items-center gap-10 rounded-[30px] border border-[#F1DDE5] bg-[#FFFDFC] p-8 sm:p-12 lg:grid-cols-12 lg:gap-14 shadow-[0_8px_30px_rgba(71,34,52,0.04)]"
-                >
-                  <div className="lg:col-span-7">
-                    <span className="text-[12px] font-bold uppercase tracking-wider text-[#FF7628]">
-                      EVENT PROFESSIONALS &amp; STUDIOS
-                    </span>
-                    <h3 className="mt-2 font-playfair text-[28px] font-bold text-[#21151d] sm:text-[34px]">
-                      A premier storefront to grow your brand
-                    </h3>
-                    <div className="mt-6 space-y-4">
-                      {[
-                        "Create a business profile with your services, cities and portfolio.",
-                        "Reach customers who are planning events in your area.",
-                        "Receive enquiries, send quotes and manage your calendar from one dashboard.",
-                        "Add team members, such as staff and an accountant, with limited access.",
-                      ].map((item, idx) => (
-                        <div key={idx} className="flex items-start gap-3.5">
-                          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#FFF2E8] text-[#FF7628] shadow-xs">
-                            <Check size={16} strokeWidth={2.4} />
-                          </div>
-                          <p className="text-[15px] leading-relaxed text-[#51434B]">
-                            {item}
-                          </p>
-                        </div>
-                      ))}
-                    </div>
-
-                    <div className="mt-8 flex flex-wrap items-center gap-4 pt-6 border-t border-[#F7E7ED]">
-                      <Link
-                        to="/signup?form=vendor"
-                        className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#D4145A] to-[#FF7628] px-6 py-2.5 text-[14px] font-semibold text-white shadow-sm transition hover:brightness-105"
-                      >
-                        <span>Join as a Vendor Partner</span>
-                        <ArrowRight size={14} />
-                      </Link>
-                    </div>
-                  </div>
-
-                  <div className="overflow-hidden rounded-2xl shadow-xl lg:col-span-5">
-                    <img
-                      src="/Corporate Summit Networking Reception.png"
-                      alt="Professional event showcase"
-                      className="h-[360px] w-full object-cover"
-                    />
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-        </section>
-
-        {/* ============================================================ */}
-        {/* 5. HOW IT WORKS (HORIZONTAL CONNECTED JOURNEY TIMELINE)      */}
-        {/* ============================================================ */}
-        <section className="bg-gradient-to-b from-[#FAF5F7] to-[#FFF9FB] px-4 py-20 sm:px-6 sm:py-24 lg:px-10">
-          <div className="mx-auto max-w-[1300px]">
-            <div className="mx-auto mb-16 max-w-2xl text-center">
-              <span className="text-[12px] font-bold tracking-[2px] uppercase text-[#D4145A]">
-                EFFORTLESS PATH
-              </span>
-              <h2 className="mt-1 font-playfair text-[32px] font-bold tracking-tight text-[#21151d] sm:text-[42px]">
-                How It Works
-              </h2>
-              <p className="mt-2 text-[15.5px] text-[#78646E]">
-                Four effortless stages from your first inspiration to
-                celebration day.
-              </p>
-            </div>
-
-            {/* Connected Journey Track */}
-            <div className="relative">
-              {/* Connecting Gradient Line (Desktop Only) */}
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute left-[12%] right-[12%] top-8 hidden h-[2px] bg-gradient-to-r from-[#D4145A]/20 via-[#FF7628]/40 to-[#D4145A]/20 lg:block"
-              />
-
-              <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4">
-                {[
-                  {
-                    step: "01",
-                    title: "Discover",
-                    desc: "Choose your event or the service you need, and your city.",
-                    icon: Search,
-                    tag: "Step 1",
-                  },
-                  {
-                    step: "02",
-                    title: "Compare",
-                    desc: "Look at services and portfolios on vendor profiles.",
-                    icon: Layers,
-                    tag: "Step 2",
-                  },
-                  {
-                    step: "03",
-                    title: "Connect",
-                    desc: "Send an enquiry and get a quote that fits your event.",
-                    icon: Compass,
-                    tag: "Step 3",
-                  },
-                  {
-                    step: "04",
-                    title: "Celebrate",
-                    desc: "Confirm your vendor and enjoy the day.",
-                    icon: PartyPopper,
-                    tag: "Step 4",
-                  },
-                ].map((item, idx) => {
-                  const Icon = item.icon;
-                  return (
-                    <div
-                      key={idx}
-                      className="group relative flex flex-col items-center text-center"
-                    >
-                      {/* Node Icon with Step Badge */}
-                      <div className="relative z-10 flex h-16 w-16 items-center justify-center rounded-2xl border-2 border-white bg-gradient-to-br from-[#FFF0F5] to-white text-[#D4145A] shadow-[0_6px_20px_rgba(212,20,90,0.1)] transition-all duration-300 group-hover:scale-110 group-hover:bg-gradient-to-br group-hover:from-[#D4145A] group-hover:to-[#FF7628] group-hover:text-white group-hover:shadow-[0_10px_28px_rgba(212,20,90,0.25)]">
-                        <Icon size={24} strokeWidth={2.2} />
-                        <span className="absolute -bottom-2 -right-2 flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-r from-[#D4145A] to-[#FF7628] text-[10.5px] font-bold text-white shadow-xs">
-                          {item.step}
-                        </span>
-                      </div>
-
-                      <div className="mt-5 w-full rounded-2xl border border-[#F1DDE5]/80 bg-white/90 p-6 shadow-[0_2px_12px_rgba(71,34,52,0.02)] backdrop-blur-xs transition-all duration-300 group-hover:border-[#E9A0BA] group-hover:bg-white group-hover:shadow-[0_12px_30px_rgba(71,34,52,0.06)]">
-                        <span className="inline-block rounded-full bg-[#FAF5F7] px-2.5 py-0.5 text-[10.5px] font-bold uppercase tracking-wider text-[#D4145A]">
-                          {item.tag}
-                        </span>
-                        <h3 className="mt-2 font-playfair text-[21px] font-bold text-[#21151d]">
-                          {item.title}
-                        </h3>
-                        <p className="mt-2.5 text-[14px] leading-relaxed text-[#6E5964]">
-                          {item.desc}
-                        </p>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* ============================================================ */}
-        {/* 6. WHAT WE BELIEVE (EDITORIAL MAGAZINE VALUES SPREAD)        */}
-        {/* ============================================================ */}
-        <section className="border-t border-[#F7E7ED] bg-white px-4 py-20 sm:px-6 sm:py-24 lg:px-10">
-          <div className="mx-auto max-w-[1300px]">
-            <div className="grid grid-cols-1 items-start gap-12 lg:grid-cols-12 lg:gap-16">
-              {/* Left Column: Manifesto & Brand Conviction */}
-              <div className="lg:sticky lg:top-28 lg:col-span-5">
-                <span className="text-[12px] font-bold tracking-[2px] uppercase text-[#D4145A]">
-                  THE CORNERSTONES
+            <div className="mt-8 grid overflow-hidden rounded-2xl border border-[#EFE2E7] bg-[#FFF9F7] lg:grid-cols-[1.08fr_0.92fr]">
+              <div className="p-6 sm:p-9 lg:p-10">
+                <span className="inline-block rounded-full bg-[#FFEBF1] px-3.5 py-1 text-[14px] font-semibold text-[#D4145A]">
+                  {currentAudience.badge}
                 </span>
-                <h2 className="mt-2 font-playfair text-[32px] font-bold leading-tight tracking-tight text-[#21151d] sm:text-[42px]">
-                  Our Values
-                </h2>
-                <p className="mt-4 text-[16px] leading-relaxed text-[#6E5964]">
-                  The convictions that guide how we build and operate HarEvent.
-                  We believe planning should be as heartwarming and honest as
-                  the celebration itself.
+
+                <h3 className="mt-4 text-[24px] font-bold leading-[1.3] text-[#24171F] sm:text-[28px]">
+                  {currentAudience.heading}
+                </h3>
+
+                <p className="mt-3 text-[16px] leading-7 text-[#5E4E56]">
+                  {currentAudience.summary}
                 </p>
 
-                {/* Editorial Pledge Card */}
-                <div className="mt-8 rounded-2xl border-l-4 border-[#D4145A] bg-gradient-to-r from-[#FFF5F8] to-[#FFF9F6] p-6 shadow-xs">
-                  <div className="flex items-center gap-2 text-[#D4145A]">
-                    <Sparkles size={18} />
-                    <span className="text-[12px] font-bold uppercase tracking-wider">
-                      Our Promise to You
-                    </span>
-                  </div>
-                  <p className="mt-2.5 font-playfair text-[17px] font-semibold italic leading-relaxed text-[#21151d]">
-                    "Every celebration in India tells a story of love, culture,
-                    and togetherness. We treat every event — big or small — with
-                    the same respect."
+                <ul className="mt-6 grid gap-3">
+                  {currentAudience.highlights.map((item) => (
+                    <li
+                      key={item}
+                      className="flex items-start gap-3 text-[14px] leading-6 text-[#43353C]"
+                    >
+                      <CheckCircle2
+                        size={18}
+                        className="mt-0.5 shrink-0 text-[#D4145A]"
+                      />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+
+                <div className="mt-7 flex flex-wrap gap-3">
+                  <Link
+                    to={currentAudience.ctaTo}
+                    className="inline-flex h-11 items-center gap-2 rounded-xl bg-gradient-to-r from-[#D4145A] to-[#FF7628] px-5 text-[14px] font-semibold text-white transition hover:-translate-y-0.5"
+                  >
+                    {currentAudience.ctaLabel}
+                    <ArrowRight size={15} />
+                  </Link>
+                  <Link
+                    to={currentAudience.secondaryTo}
+                    className="inline-flex h-11 items-center rounded-xl border border-[#DEC9D2] bg-white px-5 text-[14px] font-semibold text-[#43353C] transition hover:border-[#D4145A] hover:text-[#D4145A]"
+                  >
+                    {currentAudience.secondaryLabel}
+                  </Link>
+                </div>
+              </div>
+
+              <div className="relative min-h-[300px] lg:min-h-full">
+                <img
+                  src={currentAudience.image}
+                  alt={currentAudience.imageAlt}
+                  className="h-full w-full object-cover"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#1D1018]/75 via-transparent to-transparent" />
+                <div className="absolute bottom-5 left-5 right-5 rounded-xl border border-white/20 bg-white/95 p-4 backdrop-blur">
+                  <p className="text-[14px] font-bold text-[#24171F]">
+                    {currentAudience.statTitle}
+                  </p>
+                  <p className="mt-0.5 text-[14px] text-[#685760]">
+                    {currentAudience.statSub}
                   </p>
                 </div>
               </div>
-
-              {/* Right Column: 4 Distinct Stacked Value Slabs */}
-              <div className="space-y-4 lg:col-span-7">
-                {[
-                  {
-                    title: "Simplicity",
-                    desc: "Planning should be easy to start and easy to follow. No scattered WhatsApp chats, lost notes, or endless calling loops.",
-                    icon: Compass,
-                    accent: "from-[#D4145A] to-[#E63946]",
-                  },
-                  {
-                    title: "Clarity",
-                    desc: "Prices depend on your event, so quotes are shared after an enquiry. We want you to know exactly what you are paying for.",
-                    icon: ShieldCheck,
-                    accent: "from-[#E63946] to-[#FF7628]",
-                  },
-                  {
-                    title: "Fairness to vendors",
-                    desc: "Every vendor deserves a chance to be seen for the quality of their work. We empower artisans and businesses of every size.",
-                    icon: Users,
-                    accent: "from-[#FF7628] to-[#FF9E00]",
-                  },
-                  {
-                    title: "Respect for every celebration",
-                    desc: "Every occasion and tradition matters, from a small puja at home to a grand wedding or high-stakes corporate conference.",
-                    icon: HeartHandshake,
-                    accent: "from-[#D4145A] to-[#FF7628]",
-                  },
-                ].map((val, idx) => {
-                  const Icon = val.icon;
-                  return (
-                    <div
-                      key={idx}
-                      className="group flex flex-col sm:flex-row items-start gap-5 rounded-2xl border border-[#F1DDE5] bg-[#FFFDFC] p-6 shadow-[0_2px_12px_rgba(71,34,52,0.02)] transition-all duration-300 hover:-translate-y-1 hover:border-[#E9A0BA] hover:bg-white hover:shadow-[0_12px_28px_rgba(71,34,52,0.06)]"
-                    >
-                      <div
-                        className={`flex h-13 w-13 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br ${val.accent} text-white shadow-md transition-transform duration-300 group-hover:scale-105`}
-                      >
-                        <Icon size={22} strokeWidth={2.2} />
-                      </div>
-                      <div className="flex-1">
-                        <h3 className="font-playfair text-[20px] font-bold text-[#21151d]">
-                          {val.title}
-                        </h3>
-                        <p className="mt-2 text-[14.5px] leading-relaxed text-[#6E5964]">
-                          {val.desc}
-                        </p>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
             </div>
           </div>
         </section>
 
-        {/* ============================================================ */}
-        {/* 7. EVENTS WE COVER (VISUAL MOSAIC + COMPLEMENTARY TAGS)       */}
-        {/* (Tags strictly complement, ZERO duplicate names with cards)   */}
-        {/* ============================================================ */}
-        <section className="border-t border-[#F7E7ED] bg-[#FAF5F7] px-4 py-20 sm:px-6 sm:py-24 lg:px-10">
-          <div className="mx-auto max-w-[1300px]">
-            <div className="mx-auto mb-14 max-w-3xl text-center">
-              <span className="text-[12px] font-bold tracking-[2px] uppercase text-[#D4145A]">
-                CELEBRATIONS FOR LIFE
+        {/* Celebration Spectrum */}
+        <section className="mx-auto w-full max-w-[1380px] px-4 py-12 sm:px-6 lg:px-10 lg:py-14">
+          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+            <div>
+              <span className="text-[14px] font-semibold uppercase tracking-[1px] text-[#D4145A]">
+                Celebrations We Power
               </span>
-              <h2 className="mt-1 font-playfair text-[32px] font-bold tracking-tight text-[#21151d] sm:text-[42px]">
-                Events We Cover
+              <h2 className="mt-2 text-[28px] font-bold text-[#24171F] sm:text-[34px]">
+                Every Occasion, Handled
               </h2>
-              <p className="mt-3 text-[15.5px] leading-relaxed text-[#6E5964]">
-                From intimate family ceremonies at home to grand national
-                summits, HarEvent brings trusted event artisans to every
-                celebration.
+            </div>
+            <Link
+              to="/event-categories"
+              className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-[#D4145A] hover:underline"
+            >
+              View all event categories
+              <ArrowRight size={15} />
+            </Link>
+          </div>
+
+          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {celebrationGallery.map((item) => (
+              <Link
+                key={item.title}
+                to="/event-categories"
+                className="group relative h-[300px] overflow-hidden rounded-2xl bg-[#24171F]"
+              >
+                <img
+                  src={item.image}
+                  alt={item.title}
+                  className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#1D1018]/90 via-[#1D1018]/20 to-transparent" />
+                <div className="absolute bottom-4 left-4 right-4">
+                  <span className="inline-block rounded-full bg-white/15 px-3 py-0.5 text-[14px] text-[#FFD5C2] backdrop-blur-sm">
+                    {item.tag}
+                  </span>
+                  <h3 className="mt-2 text-[18px] font-bold text-white">
+                    {item.title}
+                  </h3>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+
+        {/* 4-Step Journey */}
+        <section className="border-y border-[#EFE2E7] bg-white py-12 lg:py-14">
+          <div className="mx-auto w-full max-w-[1380px] px-4 sm:px-6 lg:px-10">
+            <div className="mx-auto max-w-[620px] text-center">
+              <span className="text-[14px] font-semibold uppercase tracking-[1px] text-[#D4145A]">
+                How It Works
+              </span>
+              <h2 className="mt-2 text-[28px] font-bold text-[#24171F] sm:text-[34px]">
+                From Idea to Celebration in 4 Steps
+              </h2>
+              <p className="mt-2 text-[16px] leading-7 text-[#685760]">
+                A simple, guided flow built so you spend less time searching and
+                more time celebrating.
               </p>
             </div>
 
-            {/* Visual Photo Mosaic (6 Key Anchors) */}
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 md:grid-cols-4">
-              {eventVisuals.map((ev, idx) => (
+            <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              {journeySteps.map((item) => (
                 <div
-                  key={idx}
-                  className={`group relative overflow-hidden rounded-[24px] border border-[#F1DDE5] bg-[#21151d] shadow-sm transition-all duration-500 hover:shadow-xl ${ev.aspect}`}
+                  key={item.step}
+                  className="relative rounded-2xl border border-[#EFE2E7] bg-[#FFF9F7] p-6"
                 >
-                  <img
-                    src={ev.image}
-                    alt={ev.title}
-                    className="h-full w-full min-h-[220px] object-cover transition-transform duration-700 ease-out group-hover:scale-105"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent transition-opacity group-hover:opacity-90" />
-                  <div className="absolute bottom-5 left-5 right-5 text-white">
-                    <h3 className="font-playfair text-[20px] font-bold drop-shadow sm:text-[22px]">
-                      {ev.title}
-                    </h3>
-                    <p className="mt-1 text-[13px] text-white/85">
-                      {ev.subtitle}
-                    </p>
-                  </div>
+                  <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-r from-[#D4145A] to-[#FF7628] text-[14px] font-bold text-white">
+                    {item.step}
+                  </span>
+                  <h3 className="mt-4 text-[16px] font-bold text-[#24171F]">
+                    {item.title}
+                  </h3>
+                  <p className="mt-2 text-[14px] leading-6 text-[#685760]">
+                    {item.text}
+                  </p>
                 </div>
               ))}
             </div>
-
-            {/* Complementary Occasions Tag Cloud (NO DUPLICATES WITH CARDS ABOVE) */}
-            <div className="mt-10 flex flex-wrap items-center justify-center gap-2.5">
-              {additionalOccasions.map((ev, idx) => (
-                <span
-                  key={idx}
-                  className="rounded-full border border-[#F1DDE5] bg-white px-4 py-1.5 text-[13px] font-medium text-[#493640] shadow-2xs transition hover:border-[#D4145A] hover:text-[#D4145A]"
-                >
-                  {ev}
-                </span>
-              ))}
-            </div>
           </div>
         </section>
 
-        {/* ============================================================ */}
-        {/* 8. GRAND CALL TO ACTION                                      */}
-        {/* ============================================================ */}
-        <section className="bg-white px-4 py-20 sm:px-6 sm:py-24 lg:px-10">
-          <div className="mx-auto max-w-[1240px]">
-            <div className="relative isolate overflow-hidden rounded-[34px] bg-gradient-to-r from-[#21151f] via-[#351929] to-[#21151f] px-8 py-16 text-center shadow-2xl sm:px-14 sm:py-20">
-              <div
-                aria-hidden="true"
-                className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_top,rgba(212,20,90,0.4),transparent_70%)]"
-              />
-
-              <span className="text-[12px] font-bold tracking-[2px] uppercase text-[#FF7628]">
-                BEGIN YOUR JOURNEY
-              </span>
-
-              <h2 className="mt-2 font-playfair text-[32px] font-bold text-white sm:text-[46px]">
-                Ready to plan your next celebration?
-              </h2>
-              <p className="mx-auto mt-4 max-w-2xl text-[16px] leading-relaxed text-white/85 sm:text-[17px]">
-                Explore vendors for every occasion, or tell us what you need.
-              </p>
-
-              <div className="mt-9 flex flex-wrap items-center justify-center gap-4">
-                <Link
-                  to="/event-categories"
-                  className="inline-flex items-center gap-2.5 rounded-full bg-gradient-to-r from-[#D4145A] to-[#FF7628] px-9 py-4 text-[15px] font-semibold text-white shadow-xl transition-all duration-300 hover:scale-105 hover:brightness-105"
-                >
-                  <span>Explore Event Categories</span>
-                  <ArrowRight size={16} />
-                </Link>
-
-                <Link
-                  to="/vendor-categories"
-                  className="inline-flex items-center gap-2 rounded-full border border-white/30 bg-white/10 px-8 py-4 text-[15px] font-semibold text-white backdrop-blur-md transition-all duration-300 hover:bg-white/20"
-                >
-                  <span>Find a Vendor</span>
-                </Link>
+        {/* Interactive Quick Connect Section */}
+        <section className="mx-auto w-full max-w-[1380px] px-4 py-12 sm:px-6 lg:px-10 lg:py-14">
+          <div className="grid overflow-hidden rounded-3xl border border-[#EFE2E7] bg-white shadow-[0_18px_40px_rgba(36,23,31,0.06)] lg:grid-cols-[0.95fr_1.05fr]">
+            <div className="flex flex-col justify-between bg-gradient-to-br from-[#FFF4F7] via-[#FFF6F0] to-[#FEF0E1] p-7 text-[#24171F] sm:p-10">
+              <div>
+                <span className="inline-flex items-center gap-2 rounded-full border border-[#F0D3DE] bg-white px-3.5 py-1 text-[14px] font-medium text-[#D4145A]">
+                  <CalendarHeart size={15} />
+                  Quick Connect
+                </span>
+                <h2 className="mt-4 text-[28px] font-bold leading-[1.25] sm:text-[32px]">
+                  Have an upcoming event or want to partner with us?
+                </h2>
+                <p className="mt-3 text-[16px] leading-7 text-[#5E4E56]">
+                  Drop a quick note with your city and event type. Whether you
+                  are planning a wedding or listing your services, we are happy
+                  to help.
+                </p>
               </div>
 
-              {/* Vendor Partner Promotion */}
-              <div className="mx-auto mt-14 max-w-2xl rounded-2xl border border-white/15 bg-white/5 p-6 backdrop-blur-md sm:p-8">
-                <p className="text-[15px] text-white/90">
-                  <strong className="text-white">Run an event business?</strong>{" "}
-                  Join HarEvent and reach more customers across your region.
-                </p>
-                <Link
-                  to="/signup?form=vendor"
-                  className="mt-4 inline-flex items-center gap-2 rounded-full bg-white px-7 py-3 text-[14px] font-semibold text-[#D4145A] shadow-md transition hover:bg-[#FFF5F8] hover:scale-105"
-                >
-                  <span>List Your Business</span>
-                  <ArrowRight size={15} />
-                </Link>
+              <div className="mt-8 space-y-3 border-t border-[#EEDCE3] pt-6 text-[14px] text-[#43353C]">
+                <div className="flex items-center gap-3">
+                  <MapPin size={16} className="shrink-0 text-[#D4145A]" />
+                  <span>Serving celebrations across major Indian cities</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <ShieldCheck size={16} className="shrink-0 text-[#D4145A]" />
+                  <span>Dedicated support for hosts and registered vendors</span>
+                </div>
               </div>
             </div>
+
+            <form
+              onSubmit={handleQuickConnect}
+              className="p-7 sm:p-10"
+              noValidate
+            >
+              <h3 className="text-[20px] font-bold text-[#24171F]">
+                Send Us a Quick Note
+              </h3>
+              <p className="mt-1 text-[14px] text-[#685760]">
+                Tell us briefly what you are looking for.
+              </p>
+
+              <div className="mt-6 grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="about-name"
+                    className="mb-1.5 block text-[14px] font-medium text-[#3A2B33]"
+                  >
+                    Your Name
+                  </label>
+                  <input
+                    id="about-name"
+                    name="name"
+                    type="text"
+                    value={formData.name}
+                    onChange={handleInputChange}
+                    placeholder="Enter your full name"
+                    className="h-11 w-full rounded-xl border border-[#E5D5DC] bg-[#FFFDFC] px-3.5 text-[14px] text-[#24171F] outline-none transition placeholder:text-[13px] placeholder:text-[#9C8B93] focus:border-[#D4145A] focus:ring-2 focus:ring-[#D4145A]/15"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="about-contact"
+                    className="mb-1.5 block text-[14px] font-medium text-[#3A2B33]"
+                  >
+                    Email or Phone
+                  </label>
+                  <input
+                    id="about-contact"
+                    name="contact"
+                    type="text"
+                    value={formData.contact}
+                    onChange={handleInputChange}
+                    placeholder="you@example.com or +91 98..."
+                    className="h-11 w-full rounded-xl border border-[#E5D5DC] bg-[#FFFDFC] px-3.5 text-[14px] text-[#24171F] outline-none transition placeholder:text-[13px] placeholder:text-[#9C8B93] focus:border-[#D4145A] focus:ring-2 focus:ring-[#D4145A]/15"
+                  />
+                </div>
+              </div>
+
+              <div className="mt-4">
+                <label
+                  htmlFor="about-event-city"
+                  className="mb-1.5 block text-[14px] font-medium text-[#3A2B33]"
+                >
+                  Event Type &amp; City
+                </label>
+                <input
+                  id="about-event-city"
+                  name="eventCity"
+                  type="text"
+                  value={formData.eventCity}
+                  onChange={handleInputChange}
+                  placeholder="e.g. Wedding in Jaipur, Birthday in Pune"
+                  className="h-11 w-full rounded-xl border border-[#E5D5DC] bg-[#FFFDFC] px-3.5 text-[14px] text-[#24171F] outline-none transition placeholder:text-[13px] placeholder:text-[#9C8B93] focus:border-[#D4145A] focus:ring-2 focus:ring-[#D4145A]/15"
+                />
+              </div>
+
+              <div className="mt-4">
+                <label
+                  htmlFor="about-message"
+                  className="mb-1.5 block text-[14px] font-medium text-[#3A2B33]"
+                >
+                  Message
+                </label>
+                <textarea
+                  id="about-message"
+                  name="message"
+                  rows={3}
+                  value={formData.message}
+                  onChange={handleInputChange}
+                  placeholder="Share your event requirements or vendor enquiry..."
+                  className="w-full resize-none rounded-xl border border-[#E5D5DC] bg-[#FFFDFC] px-3.5 py-2.5 text-[14px] text-[#24171F] outline-none transition placeholder:text-[13px] placeholder:text-[#9C8B93] focus:border-[#D4145A] focus:ring-2 focus:ring-[#D4145A]/15"
+                />
+              </div>
+
+              <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+                <button
+                  type="submit"
+                  className="inline-flex h-11 items-center gap-2 rounded-xl bg-gradient-to-r from-[#D4145A] to-[#FF7628] px-6 text-[14px] font-semibold text-white shadow-[0_8px_20px_rgba(212,20,90,0.2)] transition hover:-translate-y-0.5"
+                >
+                  Send Message
+                  <Send size={15} />
+                </button>
+
+                {submitted && (
+                  <span className="text-[14px] font-medium text-[#1C7C54]">
+                    Message received! We&apos;ll get back to you soon.
+                  </span>
+                )}
+              </div>
+            </form>
           </div>
         </section>
       </main>
 
       <Footer />
-    </>
+    </div>
   );
 }

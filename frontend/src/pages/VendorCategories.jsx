@@ -114,6 +114,7 @@ function VendorDirectory({
   const returnTo = `${location.pathname}${location.search}${location.hash}`;
 
   const categoryMenuRef = useRef(null);
+  const sortMenuRef = useRef(null);
   const serviceNavRef = useRef(null);
 
   const activeCategory =
@@ -334,12 +335,17 @@ function VendorDirectory({
     };
   }, [selectedDistrictCode]);
 
-  // Close category dropdown when clicking outside.
+  // Close category and sort dropdowns when clicking outside.
   useEffect(() => {
     const closeMenus = (event) => {
       if (!categoryMenuRef.current?.contains(event.target)) {
         if (categoryMenuRef.current) {
           categoryMenuRef.current.open = false;
+        }
+      }
+      if (!sortMenuRef.current?.contains(event.target)) {
+        if (sortMenuRef.current) {
+          sortMenuRef.current.open = false;
         }
       }
     };
@@ -713,7 +719,7 @@ function VendorDirectory({
                                 setSubDistricts([]);
                                 setStateDropdownOpen(false);
                               }}
-                              className={`w-full rounded-lg px-3 py-2.5 text-left text-sm font-medium transition ${
+                              className={`w-full rounded-none px-3.5 py-2.5 text-left text-sm font-medium transition ${
                                 selectedStateCode === item.code
                                   ? "bg-gradient-to-r from-[#D4145A] to-[#FF7628] text-white"
                                   : "text-[#493740] hover:bg-gradient-to-r hover:from-[#D4145A] hover:to-[#FF7628] hover:text-white"
@@ -1084,21 +1090,73 @@ function VendorDirectory({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-                  <label className="flex h-10 items-center gap-2 rounded-lg border border-[#E8DDE2] bg-white px-3 text-sm text-[#61515A]">
-                    <ArrowDownWideNarrow size={16} className="text-[#81717A]" />
-
-                    <span className="sr-only">Sort vendor results</span>
-
-                    <select
-                      value={sortOrder}
-                      onChange={(event) => setSortOrder(event.target.value)}
-                      className="bg-transparent outline-none accent-[#D4145A]"
+                  <details
+                    ref={sortMenuRef}
+                    onKeyDown={(keyboardEvent) => {
+                      if (
+                        keyboardEvent.key === "Escape" &&
+                        sortMenuRef.current?.open
+                      ) {
+                        sortMenuRef.current.open = false;
+                        keyboardEvent.preventDefault();
+                        sortMenuRef.current.querySelector("summary")?.focus();
+                      }
+                    }}
+                    className="group relative"
+                  >
+                    <summary
+                      aria-label="Sort vendor results"
+                      className="flex h-10 cursor-pointer list-none items-center gap-2 rounded-lg border border-[#E8DDE2] bg-white px-3 text-sm font-medium text-[#61515A] shadow-sm transition hover:border-[#D4145A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D4145A] [&::-webkit-details-marker]:hidden"
                     >
-                      <option value="recommended">Recommended</option>
-                      <option value="price-low">Price: low to high</option>
-                      <option value="price-high">Price: high to low</option>
-                    </select>
-                  </label>
+                      <ArrowDownWideNarrow size={16} className="shrink-0 text-[#D4145A]" />
+                      <span>
+                        {sortOrder === "price-low"
+                          ? "Price: low to high"
+                          : sortOrder === "price-high"
+                            ? "Price: high to low"
+                            : "Recommended"}
+                      </span>
+                      <ChevronDown
+                        size={16}
+                        className="shrink-0 text-[#81717A] transition-transform group-open:rotate-180"
+                      />
+                    </summary>
+
+                    <div
+                      role="listbox"
+                      aria-label="Sort options"
+                      className="absolute right-0 top-full z-40 mt-2 w-[210px] overflow-hidden rounded-xl border border-[#F1DDE5] bg-white py-1 shadow-[0_12px_30px_rgba(48,35,43,0.16)]"
+                    >
+                      {[
+                        { value: "recommended", label: "Recommended" },
+                        { value: "price-low", label: "Price: low to high" },
+                        { value: "price-high", label: "Price: high to low" },
+                      ].map((option) => {
+                        const isSelected = sortOrder === option.value;
+                        return (
+                          <button
+                            key={option.value}
+                            type="button"
+                            role="option"
+                            aria-selected={isSelected}
+                            onClick={() => {
+                              setSortOrder(option.value);
+                              if (sortMenuRef.current) {
+                                sortMenuRef.current.open = false;
+                              }
+                            }}
+                            className={`flex w-full items-center rounded-none px-3.5 py-2 text-left text-sm transition ${
+                              isSelected
+                                ? "bg-gradient-to-r from-[#D4145A] to-[#FF7628] font-semibold text-white"
+                                : "font-medium text-[#493740] hover:bg-gradient-to-r hover:from-[#D4145A]/10 hover:to-[#FF7628]/10 hover:text-[#D4145A]"
+                            }`}
+                          >
+                            {option.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </details>
 
                   {subcategories.length > 0 && (
                     <details
@@ -1132,7 +1190,7 @@ function VendorDirectory({
                       <div
                         role="group"
                         aria-label={`${activeCategory} categories`}
-                        className="absolute right-0 top-full z-40 mt-2 max-h-[min(60vh,360px)] w-[min(280px,calc(100vw-2rem))] overflow-y-auto rounded-xl border border-[#F1DDE5] bg-white p-1.5 shadow-[0_12px_30px_rgba(48,35,43,0.16)]"
+                        className="hide-scrollbar absolute right-0 top-full z-40 mt-2 max-h-[min(60vh,360px)] w-[min(280px,calc(100vw-2rem))] overflow-y-auto rounded-xl border border-[#F1DDE5] bg-white p-1.5 shadow-[0_12px_30px_rgba(48,35,43,0.16)] [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
                       >
                         <label className="flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium text-[#493740] transition hover:bg-[#FFF4F7]">
                           <input
