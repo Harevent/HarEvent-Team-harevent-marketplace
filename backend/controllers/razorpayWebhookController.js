@@ -1,3 +1,4 @@
+const { sendTemplate } = require("../services/emailService");
 
 const crypto = require("crypto");
 
@@ -169,6 +170,10 @@ if (
       },
     );
 
+  const paymentEntity = webhookData.payload?.payment?.entity;
+  if (eventName === "payment.captured" && paymentEntity?.email) sendTemplate(paymentEntity.email, "paymentReceipt", paymentEntity.email, `Amount: ${paymentEntity.amount ? paymentEntity.amount / 100 : ""} ${paymentEntity.currency || "INR"}; Payment ID: ${paymentEntity.id || ""}`).catch(() => {});
+  if (eventName === "payment.captured" && paymentEntity?.email) sendTemplate(paymentEntity.email, "paymentReceived", paymentEntity.email, `Amount: ${paymentEntity.amount ? paymentEntity.amount / 100 : ""} ${paymentEntity.currency || "INR"}; Payment ID: ${paymentEntity.id || ""}`).catch(() => {});
+  if (eventName === "payment.captured" && process.env.ADMIN_EMAIL) sendTemplate(process.env.ADMIN_EMAIL, "adminAlert", "Payment received", `${paymentEntity?.email || "no email"}; Amount: ${paymentEntity?.amount ? paymentEntity.amount / 100 : ""} ${paymentEntity?.currency || "INR"}; Payment ID: ${paymentEntity?.id || ""}`).catch(() => {});
     return res.status(200).json({
       success: true,
       message: "Webhook processed successfully",

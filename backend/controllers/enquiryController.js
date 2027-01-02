@@ -8,6 +8,7 @@ const Counter = require("../models/Counter");
 const VendorBooking = require("../models/VendorBooking");
 
 const { enquiryCreateSchema } = require("../validators/enquiryValidator");
+const { sendTemplate } = require("../services/emailService");
 
 // CREATE ENQUIRY
 // POST /api/enquiries
@@ -186,6 +187,9 @@ async function createEnquiry(req, res, next) {
       status: "pending",
     });
 
+    sendTemplate(user.email, "enquirySent", user.fullName, vendor.businessName || "vendor");
+    sendTemplate(vendor.contactEmail || vendor.email, "newEnquiry", vendor.businessName || "Vendor", user.fullName);
+    if (process.env.ADMIN_EMAIL) { sendTemplate(process.env.ADMIN_EMAIL, "adminAlert", "New enquiry", `New enquiry ${enquiryNumber} from ${user.fullName}`); }
     return res.status(201).json({
       success: true,
       message: "Enquiry created successfully",

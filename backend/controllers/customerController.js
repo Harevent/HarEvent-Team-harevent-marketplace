@@ -4,6 +4,7 @@ const bcrypt = require("bcryptjs");
 const User = require("../models/User");
 const Customer = require("../models/Customer");
 const generatePublicId = require("../utils/generatePublicId");
+const { sendTemplate } = require("../services/emailService");
 
 const {
   customerRegistrationSchema,
@@ -126,7 +127,9 @@ async function registerCustomer(req, res, next) {
       registeredUser = user;
       registeredCustomer = customer;
     });
-
+    sendTemplate(email, "welcome", name);
+    if (process.env.ADMIN_EMAIL) sendTemplate(process.env.ADMIN_EMAIL, "adminAlert", "New customer registered", name + " (" + email + ") just registered as a customer.");
+    
     return res.status(201).json({
       success: true,
       message: "Customer registered successfully.",

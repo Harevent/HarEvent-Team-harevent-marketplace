@@ -27,17 +27,36 @@ let recaptchaContainerId = "firebase-recaptcha-container";
 export const registerWithEmail = async ({ email, password }) => {
   const normalizedEmail = email.trim().toLowerCase();
 
-  const result = await createUserWithEmailAndPassword(
+  try {
+    const result = await createUserWithEmailAndPassword(
     auth,
     normalizedEmail,
     password,
   );
-
-  await sendEmailVerification(result.user);
-
   return result.user;
-};
+  } catch (error) {
+    if (error.code !== "auth/email-already-in-use") throw error;
+    const existing = await signInWithEmailAndPassword(auth, normalizedEmail, password);
+    return existing.user;
+  }
+  };
 
+/** Email OTP fallback (purpose: verify-email) when Firebase phone OTP billing is not enabled. */
+const emailOtpApiBase = () => (import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_BACKEND_URL || "http://localhost:5000/api").replace(/\/$/, "");
+export const isPhoneOtpBillingError = (error) => {
+const text = `${error?.code || ""} ${error?.message || error || ""}`.toLowerCase();
+return text.includes("billing-not-enabled") || text.includes("billing_not_enabled") || text.includes("billing not enabled");
+};
+const emailOtpRequest = async (path, payload) => {
+const response = await fetch(`${emailOtpApiBase()}${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+const data = await response.json().catch(() => ({}));
+if (!response.ok) throw new Error(data.message || "Email OTP request failed. Please try again.");
+return data;
+};
+export const sendEmailOtp = ({ email, purpose = "verify-email" }) => emailOtpRequest("/auth/email/send-otp", { email: email.trim().toLowerCase(), purpose });
+export const verifyEmailOtp = ({ email, otp, purpose = "verify-email" }) => emailOtpRequest("/auth/email/verify-otp", { email: email.trim().toLowerCase(), otp, purpose });
+
+  
 /**
  * Create invisible reCAPTCHA verifier.
  * The container is created dynamically.

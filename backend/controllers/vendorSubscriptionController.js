@@ -1,3 +1,4 @@
+const { sendTemplate } = require("../services/emailService");
 
 const crypto = require("crypto");
 const Razorpay = require("razorpay");
@@ -556,6 +557,9 @@ if (
 
     const updatedSubscription = result.subscription;
 
+    if (req.user?.email) sendTemplate(req.user.email, "paymentReceipt", req.user.fullName || req.user.name || "Vendor", `Amount: ${payment?.amount ? payment.amount / 100 : 0} ${payment?.currency || "INR"}; Plan: ${updatedSubscription?.planName || ""}; Payment ID: ${paymentId}`).catch(() => {});
+    if (req.user?.email) sendTemplate(req.user.email, "paymentReceived", req.user.fullName || req.user.name || "Vendor", `Amount: ${payment?.amount ? payment.amount / 100 : 0} ${payment?.currency || "INR"}; Payment ID: ${paymentId}`).catch(() => {});
+    if (process.env.ADMIN_EMAIL) sendTemplate(process.env.ADMIN_EMAIL, "adminAlert", "Payment received", `${req.user?.fullName || req.user?.name || "Vendor"} (${req.user?.email || "no email"}); Amount: ${payment?.amount ? payment.amount / 100 : 0} ${payment?.currency || "INR"}; Payment ID: ${paymentId}`).catch(() => {});
     return res.status(200).json({
       success: true,
       message:

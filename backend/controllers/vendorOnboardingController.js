@@ -1,3 +1,4 @@
+const { sendTemplate } = require("../services/emailService");
 const mongoose = require("mongoose");
 const bcrypt = require("bcryptjs");
 
@@ -241,6 +242,8 @@ async function registerVendorOnboarding(req, res, next) {
       onboarding = vendorOnboarding;
     });
 
+    if (registeredUser.email) sendTemplate(registeredUser.email, "welcome", registeredUser.fullName || "Vendor", onboarding.businessName ? `Business: ${onboarding.businessName}` : "").catch(() => {});
+    if (process.env.ADMIN_EMAIL) sendTemplate(process.env.ADMIN_EMAIL, "adminAlert", "New vendor", `${registeredUser.fullName || "Vendor"} (${registeredUser.email || "no email"})${onboarding.businessName ? ` - ${onboarding.businessName}` : ""}`).catch(() => {});
     return res.status(201).json({
       success: true,
       message: "Vendor account created. Login to your profile to continue.",
@@ -436,6 +439,7 @@ async function submitVendorOnboarding(req, res, next) {
 
     await onboarding.save();
 
+    if (process.env.ADMIN_EMAIL) sendTemplate(process.env.ADMIN_EMAIL, "adminAlert", "Vendor application submitted", `${onboarding.fullName || onboarding.businessName || "Vendor"}${onboarding.businessName ? ` - ${onboarding.businessName}` : ""}`).catch(() => {});
     return res.status(200).json({
       success: true,
       message: isResubmission
