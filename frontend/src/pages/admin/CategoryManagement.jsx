@@ -871,9 +871,9 @@ const items =
         aria-label="Category types"
       >
         {[
-          ["event", "Event categories"],
-          ["vendor", "Vendor categories"],
-          ["sub", "Subcategories"],
+          ["event", "Event category"],
+          ["vendor", "Vendor category"],
+          ["sub", "Subcategory"],
         ].map(([id, label]) => (
           <button
             key={id}
