@@ -226,30 +226,38 @@ window.location.reload();
         {MEMBERSHIP_PLANS.map((plan) => {
           const backendPlan = getBackendPlan(plan.id);
 
-          const isCurrent =
-            !subscriptionLoading &&
-            !subscriptionError &&
-            (
-              currentSubscription?.status === "active"
-                ? activePlan?.id?.toUpperCase() ===
-                  plan.id.toUpperCase()
-                : !currentSubscription &&
-                  plan.id.toUpperCase() === "BASIC"
-            );
+         
+const hasActiveSubscription =
+  currentSubscription?.status?.toLowerCase() === "active";
 
-          const isSelected = selectedPlanId === plan.id;
-          const isCheckingOut = checkoutLoadingPlan === plan.id;
-          const priceLabel = getPlanPrice(plan.id);
+const activePlanName = activePlan?.id?.toUpperCase();
 
-          const isPaidPlan =
-            plan.id.toUpperCase() === "GOLD" ||
-            plan.id.toUpperCase() === "PLATINUM";
+const hasActivePaidPlan =
+  hasActiveSubscription &&
+  ["GOLD", "PLATINUM"].includes(activePlanName);
 
-          const isDisabled =
-            isCurrent ||
-            subscriptionLoading ||
-            checkoutLoadingPlan !== "" ||
-            (isPaidPlan && (pricingLoading || !!pricingError || !backendPlan?._id));
+const isCurrent = hasActiveSubscription
+  ? activePlanName === plan.id.toUpperCase()
+  : plan.id.toUpperCase() === "BASIC";
+
+const isCheckingOut = checkoutLoadingPlan === plan.id;
+const priceLabel = getPlanPrice(plan.id);
+
+const isPaidPlan =
+  ["GOLD", "PLATINUM"].includes(plan.id.toUpperCase());
+
+const isBasicLocked =
+  plan.id.toUpperCase() === "BASIC" &&
+  hasActivePaidPlan;
+
+const isDisabled =
+  isCurrent ||
+  isBasicLocked ||
+  subscriptionLoading ||
+  checkoutLoadingPlan !== "" ||
+  (isPaidPlan &&
+    (pricingLoading || !!pricingError || !backendPlan?._id));
+
 
           return (
             <div
@@ -264,13 +272,9 @@ window.location.reload();
                 className="right-5"
               />
 
-              <span className="vd-plan-badge self-start">
-                {isCurrent
-                  ? "Current Plan"
-                  : isSelected
-                    ? "Selected"
-                    : plan.badge}
-              </span>
+           <span className="vd-plan-badge self-start">
+  {isCurrent ? "Current Plan" : plan.badge}
+</span>
 
               <h3 className="vd-plan-name mt-3 text-[20px] font-bold">
                 {plan.name}
@@ -302,40 +306,40 @@ window.location.reload();
                 ))}
               </ul>
 
-              <div className="mt-auto pt-6">
-                <button
-                  type="button"
-                  disabled={isDisabled}
-                  onClick={() => {
-                    if (isCurrent || checkoutLoadingPlan) return;
+           
+<div className="mt-auto pt-6">
+ 
 
-                    if (plan.id.toUpperCase() === "BASIC") {
-                      setSelectedPlanId(plan.id);
-                      setToast(
-                        "Basic is your free membership plan.",
-                      );
-                      return;
-                    }
+  <button
+    type="button"
+    disabled={isDisabled}
+    onClick={() => {
+      if (isCurrent || checkoutLoadingPlan || isBasicLocked) return;
 
-                    handleCheckout(plan);
-                  }}
-                  className={`h-10 w-full ${
-                    isCurrent || isSelected
-                      ? "vd-plan-current"
-                      : "vd-btn-primary"
-                  }`}
-                >
-                  {isCurrent
-                    ? "Current Plan"
-                    : isCheckingOut
-                      ? "Processing..."
-                      : isSelected
-                        ? "Selected"
-                        : plan.id.toUpperCase() === "BASIC"
-                          ? "Choose Basic"
-                          : `Choose ${plan.name}`}
-                </button>
-              </div>
+      if (plan.id.toUpperCase() === "BASIC") {
+        setSelectedPlanId(plan.id);
+        setToast("Basic is your free membership plan.");
+        return;
+      }
+
+      handleCheckout(plan);
+    }}
+    className={`h-10 w-full ${
+      isCurrent
+        ? "vd-plan-current"
+        : "vd-btn-primary"
+    }`}
+  >
+    {isCurrent
+      ? "Current Plan"
+      : isCheckingOut
+        ? "Processing..."
+        : plan.id.toUpperCase() === "BASIC"
+          ? "Choose Basic Plan"
+          : `Choose ${plan.name} Plan`}
+  </button>
+</div>
+
             </div>
           );
         })}

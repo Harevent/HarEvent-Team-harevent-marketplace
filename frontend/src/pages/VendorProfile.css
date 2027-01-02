@@ -38,7 +38,7 @@
   width: min(1320px, calc(100% - 40px));
 
   margin: 0 auto;
-  padding: 18px 0 48px;
+  padding: 24px 0 60px;
 }
 
 @media (min-width: 640px) {
@@ -60,8 +60,8 @@
 .he-hero {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1.6fr) minmax(340px, 1fr);
-  gap: 18px;
+  grid-template-columns: minmax(0, 1.55fr) minmax(350px, 1fr);
+  gap: 24px;
   align-items: stretch;
 }
 
@@ -70,10 +70,10 @@
 .he-ecom-gallery-col {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 10px;
+  gap: 14px;
+  padding: 14px;
   border: 1px solid var(--he-line);
-  border-radius: 18px;
+  border-radius: 22px;
   background: #ffffff;
   box-shadow: 0 10px 28px rgba(65, 22, 40, 0.05);
 }
@@ -529,13 +529,13 @@
   display: grid;
 
   grid-template-columns:
-    minmax(0, 1fr) 420px;
+    minmax(0, 1fr) 440px;
 
-  gap: 20px;
+  gap: 24px;
 
-  margin-top: 20px;
+  margin-top: 28px;
 
-  align-items: stretch;
+  align-items: start;
 }
 
 .he-main-content {
@@ -550,14 +550,14 @@
   display: flex;
   align-items: center;
 
-  gap: 6px;
+  gap: 8px;
 
-  padding: 8px;
+  padding: 10px;
 
   overflow-x: auto;
 
   border: 1px solid var(--he-line);
-  border-radius: 20px 20px 0 0;
+  border-radius: 22px 22px 0 0;
 
   background: linear-gradient(180deg, #fff8fa 0%, #ffffff 100%);
 
@@ -1779,17 +1779,6 @@
   overflow: visible;
 }
 
-.he-quote-card::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 3px;
-  border-radius: 22px 22px 0 0;
-  background: linear-gradient(90deg, var(--he-pink) 0%, var(--he-orange) 100%);
-}
-
 .he-sidebar-card,
 .he-contact-card {
   border: 1px solid #eadce1;
@@ -1808,9 +1797,28 @@
 ========================================================= */
 
 .he-quote-head {
-  padding: 20px 22px 10px;
-  border-radius: 22px 22px 0 0;
+  position: relative;
+  overflow: hidden;
+  padding: 22px 26px 14px;
+  border-bottom: 1px solid #f4e6ec;
+  border-radius: 21px 21px 0 0;
   background: linear-gradient(180deg, #fff7fa 0%, #ffffff 100%);
+}
+
+.he-quote-head::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--he-pink) 0%, var(--he-orange) 100%);
+}
+
+.he-quote-subtitle {
+  margin: 2px 0 0;
+  color: #7d6772;
+  font: 400 13px/1.5 "Poppins", sans-serif;
 }
 
 .he-quote-title {
@@ -1840,16 +1848,16 @@
   display: flex;
   flex-direction: column;
 
-  gap: 14px;
+  gap: 18px;
 
-  padding: 4px 20px 20px;
+  padding: 20px 26px 26px;
 }
 
 .he-quote-step {
   display: flex;
   flex-direction: column;
 
-  gap: 14px;
+  gap: 16px;
 }
 
 .he-quote-step+.he-quote-step {
@@ -1935,7 +1943,7 @@
   width: 100%;
 
   border: 1px solid #e9d9e1;
-  border-radius: 10px;
+  border-radius: 12px;
 
   background: #fffdfc;
 
@@ -1973,13 +1981,20 @@
 }
 
 .he-quote-body textarea {
-  min-height: 64px;
+  min-height: 92px;
 
-  padding: 9px 11px;
+  padding: 11px 13px;
 
-  line-height: 1.5;
+  line-height: 1.55;
 
   resize: vertical;
+}
+
+.he-quote-body input:disabled {
+  cursor: not-allowed;
+  border-color: #ece4e8;
+  background: #f5f2f4;
+  color: #7d6772;
 }
 
 .he-quote-body input:hover,
@@ -2002,6 +2017,7 @@
 .he-quote-body input::placeholder,
 .he-quote-body textarea::placeholder {
   color: #b6a2aa;
+  font-size: 13px;
 }
 
 .he-input-icon {

@@ -381,74 +381,66 @@ const eventPlanners = [
   },
 ];
 
-function PlannerCard({ planner, index }) {
+function PlannerCard({ planner }) {
+  const visibleServices = planner.services.slice(0, 3);
+  const extraCount = planner.services.length - visibleServices.length;
+
   return (
-    <motion.article
-      initial={{ opacity: 0, y: 20 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "-40px" }}
-      transition={{
-        duration: 0.4,
-        delay: (index % PAGE_SIZE) * 0.03,
-        ease: [0.22, 1, 0.36, 1],
-      }}
-      className="group relative flex h-full flex-col overflow-hidden rounded-[16px] border border-[#F1DDE5] bg-white shadow-[0_3px_14px_rgba(71,34,52,0.05)] transition-all duration-300 hover:-translate-y-0.5 hover:border-[#E69CB8] hover:shadow-[0_14px_30px_rgba(212,20,90,0.12)] sm:h-[224px] sm:flex-row"
-    >
+    <article className="group relative flex h-full flex-col overflow-hidden rounded-[22px] border border-[#F0DCE4] bg-white shadow-[0_6px_22px_rgba(48,35,43,0.05)] transition-all duration-300 hover:-translate-y-1 hover:border-[#E59CB7] hover:shadow-[0_20px_42px_rgba(212,20,90,0.14)] sm:min-h-[238px] sm:flex-row">
       <span className="pointer-events-none absolute left-0 top-0 z-30 h-[3px] w-0 bg-gradient-to-r from-[#D4145A] to-[#FF7628] transition-[width] duration-500 group-hover:w-full" />
 
       {/* Left Image */}
-      <div className="relative h-[165px] w-full shrink-0 overflow-hidden bg-[#FFF4F8] sm:h-full sm:w-[210px] xl:w-[225px]">
+      <div className="relative h-[185px] w-full shrink-0 overflow-hidden bg-[#FFF4F8] sm:h-auto sm:w-[225px] xl:w-[240px]">
         <img
           src={planner.portfolioImage}
           alt={planner.imageAlt}
-          loading="lazy"
           className="h-full w-full object-cover transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.06]"
         />
       </div>
 
       {/* Right Content */}
-      <div className="flex min-w-0 flex-1 flex-col justify-between p-3.5 pb-2">
+      <div className="flex min-w-0 flex-1 flex-col justify-between p-4 sm:p-5">
         <div>
-          <div className="flex items-start justify-between gap-2.5">
-            <h3 className="min-w-0 truncate font-poppins text-[16.5px] font-bold leading-[1.25] text-[#261A22] transition-colors duration-300 group-hover:text-[#B41049]">
+          <div className="flex items-start justify-between gap-3">
+            <h3 className="min-w-0 truncate font-poppins text-[17px] font-bold leading-[1.3] text-[#24171F] transition-colors duration-300 group-hover:text-[#D4145A]">
               {planner.businessName}
             </h3>
-            <span className="shrink-0 rounded-full bg-[#FFF3F7] px-2.5 py-0.5 text-[13px] font-bold text-[#B41049]">
+            <span className="shrink-0 rounded-full border border-[#F3D4DF] bg-gradient-to-r from-[#FFF1F5] to-[#FFF6EE] px-3 py-1 text-[13px] font-bold leading-none text-[#B41049]">
               {planner.priceFrom}
             </span>
           </div>
 
-          <p className="mt-0.5 flex items-center gap-1 truncate text-[13px] font-medium text-[#7D6772]">
-            <MapPin size={12} className="shrink-0 text-[#D4145A]" />
+          <p className="mt-1 flex items-center gap-1.5 truncate text-[13px] font-medium text-[#7D6772]">
+            <MapPin size={13} className="shrink-0 text-[#D4145A]" />
             <span className="truncate">{planner.location}</span>
           </p>
 
-          <p className="mt-1.5 line-clamp-2 min-h-[34px] text-[13px] leading-[1.42] text-[#6F5E67]">
+          <p className="mt-2 line-clamp-2 min-h-[38px] text-[13.5px] leading-[1.48] text-[#685760]">
             {planner.description}
           </p>
 
-          <div className="relative mt-2 flex h-[48px] flex-wrap content-start gap-1.5 overflow-hidden pr-5">
-            {planner.services.slice(0, 5).map((service) => (
+          <div className="mt-2.5 flex max-h-[56px] flex-wrap items-center gap-1.5 overflow-hidden">
+            {visibleServices.map((service) => (
               <span
                 key={service}
-                className="inline-flex h-[21px] items-center rounded-full border border-[#F2DFE6] bg-[#FFF9FB] px-2 text-[12px] font-medium whitespace-nowrap text-[#5A3948]"
+                className="inline-flex h-[25px] items-center rounded-full border border-[#F2DFE6] bg-[#FFF9FB] px-2.5 text-[12px] font-medium whitespace-nowrap text-[#5A3948]"
               >
                 {service}
               </span>
             ))}
-            {planner.services.length > 5 && (
-              <span className="absolute bottom-0 right-0 bg-white pl-1 text-[13px] font-bold leading-[21px] text-[#5A3948]">
-                ...
+            {extraCount > 0 && (
+              <span className="inline-flex h-[25px] items-center rounded-full bg-[#FFF0F5] px-2.5 text-[11.5px] font-semibold whitespace-nowrap text-[#D4145A]">
+                +{extraCount} more
               </span>
             )}
           </div>
         </div>
 
-        <div className="-mx-3.5 mt-2 grid grid-cols-2 gap-2 border-t border-[#F5EAEF] px-3.5 py-2">
+        <div className="mt-3.5 grid grid-cols-2 gap-2.5 border-t border-[#F4E6EC] pt-3.5">
           <Link
             to={`/enquiry?vendor=${encodeURIComponent(planner.businessName)}&category=Event+Planner`}
             state={{ returnTo: "/event-planners" }}
-            className="inline-flex h-8 min-w-0 w-full items-center justify-center rounded-full bg-gradient-to-r from-[#D4145A] to-[#FF7628] px-2 text-[12px] font-semibold text-white transition hover:-translate-y-0.5 hover:brightness-105 active:scale-[0.97]"
+            className="inline-flex h-9 min-w-0 w-full items-center justify-center rounded-xl bg-gradient-to-r from-[#D4145A] to-[#FF7628] px-3 text-[13px] font-semibold text-white shadow-[0_6px_16px_rgba(212,20,90,0.2)] transition hover:-translate-y-0.5 hover:brightness-105 active:scale-[0.97]"
           >
             Send Inquiry
           </Link>
@@ -464,13 +456,13 @@ function PlannerCard({ planner, index }) {
               },
               returnTo: "/event-planners",
             }}
-            className="inline-flex h-8 min-w-0 w-full items-center justify-center rounded-full border border-[#EED8C0] bg-[#FFF7EC] px-2 text-[12px] font-semibold text-[#3A2B33] transition hover:border-[#D4145A]/40 hover:bg-[#FFF0F5] hover:text-[#B41049] active:scale-[0.97]"
+            className="inline-flex h-9 min-w-0 w-full items-center justify-center rounded-xl border border-[#EAD4DD] bg-[#FFFDFD] px-3 text-[13px] font-semibold text-[#30232B] transition hover:border-[#D4145A] hover:bg-[#FFF5F8] hover:text-[#D4145A] active:scale-[0.97]"
           >
             View Profile
           </Link>
         </div>
       </div>
-    </motion.article>
+    </article>
   );
 }
 
@@ -629,152 +621,165 @@ export default function EventPlanners() {
       <Navbar />
 
       <main className="min-h-screen overflow-x-hidden bg-gradient-to-b from-[#FFFDFD] via-[#FFF9FB] to-white font-poppins text-[#30232B]">
-        <Banner title="India's Most Trusted Online Event Planner Marketplace" />
+        <Banner
+          title="India's Most Trusted Online Event Planner Marketplace"
+          image="/Golden-Hour Garden Wedding Ceremony.png"
+        />
 
         <section className="mx-auto max-w-[1440px] overflow-x-hidden px-4 pb-14 pt-8 sm:px-6 sm:pb-16 sm:pt-9 lg:px-8">
-          {/* Header & Search */}
-          <div className="flex flex-col gap-6 border-b border-[#F3E4EA] pb-5 lg:flex-row lg:items-end lg:justify-between">
-            <div>
-              <h1 className="font-poppins text-[26px] font-bold text-[#261A22] sm:text-[30px]">
-                Top Event Planners
-              </h1>
-              <p className="mt-1 whitespace-normal text-[16px] leading-[1.55] text-[#756871] xl:whitespace-nowrap">
-                Browse planners who manage your whole event in one package and
-                send an enquiry to the ones you like.
-              </p>
-            </div>
-
-            <div className="flex w-full flex-col gap-2 sm:flex-row lg:ml-auto lg:w-[520px] lg:justify-end">
-              <div className="relative w-full sm:w-[280px]">
-                <Search
-                  size={15}
-                  className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#9A8590]"
-                />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => handleSearchChange(e.target.value)}
-                  placeholder="Search name or service"
-                  className="h-10 w-full rounded-full border border-[#EAD4DD] bg-white pl-10 pr-3 text-[13px] text-[#30232B] placeholder-[#9E8B94] outline-none transition focus:border-[#D4145A] focus:ring-2 focus:ring-[#D4145A]/15"
-                />
-                {searchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => handleSearchChange("")}
-                    aria-label="Clear search"
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#9A8590] hover:text-[#D4145A]"
-                  >
-                    <X size={14} />
-                  </button>
-                )}
+          {/* Elevated Filter & Header Toolbar */}
+          <div className="rounded-[22px] border border-[#F1DDE5] bg-white p-5 shadow-[0_10px_30px_rgba(48,35,43,0.05)] sm:p-6">
+            <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+              <div>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <span className="inline-flex items-center rounded-full bg-[#FFF0F5] px-3 py-1 text-[12px] font-semibold text-[#D4145A]">
+                    Full-Service Packages
+                  </span>
+                  <span className="inline-flex items-center rounded-full bg-[#FFF6EE] px-3 py-1 text-[12px] font-semibold text-[#D96523]">
+                    {filteredPlanners.length} Planners Available
+                  </span>
+                </div>
+                <h1 className="mt-2.5 font-poppins text-[26px] font-bold text-[#24171F] sm:text-[32px]">
+                  Top Event Planners
+                </h1>
+                <p className="mt-1 max-w-[680px] text-[15px] leading-[1.55] text-[#685760]">
+                  Browse planners who manage your whole event in one package and
+                  send an enquiry to the ones you like.
+                </p>
               </div>
 
-              <div ref={cityRef} className="relative w-full sm:w-[190px]">
-                <MapPin
-                  size={15}
-                  className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#D4145A]"
-                />
-                <input
-                  type="text"
-                  value={cityQuery}
-                  onChange={(e) => {
-                    setCityQuery(e.target.value);
-                    setSelectedCity(null);
-                    setCityDropdownOpen(true);
-                    setCurrentPage(1);
-                  }}
-                  onFocus={() => {
-                    if (cityQuery.trim().length >= 2) {
-                      setCityDropdownOpen(true);
-                    }
-                  }}
-                  placeholder="Filter by city..."
-                  className="h-10 w-full rounded-full border border-[#EAD4DD] bg-white pl-9 pr-5 text-[13px] text-[#30232B] placeholder-[#9E8B94] outline-none transition focus:border-[#D4145A] focus:ring-2 focus:ring-[#D4145A]/15"
-                />
-                {cityQuery && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCityQuery("");
+              <div className="flex w-full flex-col gap-2.5 sm:flex-row lg:ml-auto lg:w-[520px] lg:justify-end">
+                <div className="relative w-full sm:w-[280px]">
+                  <Search
+                    size={15}
+                    className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#9A8590]"
+                  />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => handleSearchChange(e.target.value)}
+                    placeholder="Search name or service"
+                    className="h-11 w-full rounded-xl border border-[#EAD4DD] bg-[#FFFDFD] pl-10 pr-8 text-[13px] text-[#30232B] placeholder-[#9E8B94] outline-none transition focus:border-[#D4145A] focus:bg-white focus:ring-2 focus:ring-[#D4145A]/15"
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => handleSearchChange("")}
+                      aria-label="Clear search"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-[#9A8590] hover:text-[#D4145A]"
+                    >
+                      <X size={14} />
+                    </button>
+                  )}
+                </div>
+
+                <div ref={cityRef} className="relative w-full sm:w-[210px]">
+                  <MapPin
+                    size={15}
+                    className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#D4145A]"
+                  />
+                  <input
+                    type="text"
+                    value={cityQuery}
+                    onChange={(e) => {
+                      setCityQuery(e.target.value);
                       setSelectedCity(null);
-                      setCitySuggestions([]);
-                      setCityDropdownOpen(false);
+                      setCityDropdownOpen(true);
                       setCurrentPage(1);
                     }}
-                    aria-label="Clear city filter"
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#9A8590] hover:text-[#D4145A]"
-                  >
-                    <X size={14} />
-                  </button>
-                )}
+                    onFocus={() => {
+                      if (cityQuery.trim().length >= 2) {
+                        setCityDropdownOpen(true);
+                      }
+                    }}
+                    placeholder="Filter by city..."
+                    className="h-11 w-full rounded-xl border border-[#EAD4DD] bg-[#FFFDFD] pl-10 pr-8 text-[13px] text-[#30232B] placeholder-[#9E8B94] outline-none transition focus:border-[#D4145A] focus:bg-white focus:ring-2 focus:ring-[#D4145A]/15"
+                  />
+                  {cityQuery && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCityQuery("");
+                        setSelectedCity(null);
+                        setCitySuggestions([]);
+                        setCityDropdownOpen(false);
+                        setCurrentPage(1);
+                      }}
+                      aria-label="Clear city filter"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-[#9A8590] hover:text-[#D4145A]"
+                    >
+                      <X size={14} />
+                    </button>
+                  )}
 
-                {cityDropdownOpen && cityQuery.trim().length >= 2 && (
-                  <div className="absolute left-0 right-0 top-full z-30 mt-1.5 max-h-56 overflow-y-auto rounded-2xl border border-[#EAD4DD] bg-white py-1.5 shadow-[0_14px_32px_rgba(48,35,43,0.12)]">
-                    {cityLoading ? (
-                      <p className="px-3.5 py-2 text-[16px] text-[#8A7580]">
-                        Searching cities...
-                      </p>
-                    ) : citySuggestions.length > 0 ? (
-                      citySuggestions.map((item) => {
-                        const cityName = item.city || item.name;
-                        return (
-                          <button
-                            key={item.code || `${cityName}-${item.state}`}
-                            type="button"
-                            onClick={() => {
-                              setSelectedCity(item);
-                              setCityQuery(cityName);
-                              setCityDropdownOpen(false);
-                              setCitySuggestions([]);
-                              setCurrentPage(1);
-                            }}
-                            className="flex w-full items-center justify-between gap-2 px-3.5 py-2 text-left text-[16px] text-[#30232B] transition hover:bg-[#FFF5F8] hover:text-[#B41049]"
-                          >
-                            <span className="truncate font-medium">{cityName}</span>
-                            {item.state && (
-                              <span className="shrink-0 text-[16px] text-[#8A7580]">
-                                {item.state}
-                              </span>
-                            )}
-                          </button>
-                        );
-                      })
-                    ) : (
-                      <p className="px-3.5 py-2 text-[16px] text-[#8A7580]">
-                        No matching cities found
-                      </p>
-                    )}
-                  </div>
-                )}
+                  {cityDropdownOpen && cityQuery.trim().length >= 2 && (
+                    <div className="hide-scrollbar absolute left-0 right-0 top-full z-30 mt-1.5 max-h-56 overflow-y-auto overflow-hidden rounded-2xl border border-[#EAD4DD] bg-white py-1 shadow-[0_14px_32px_rgba(48,35,43,0.12)]">
+                      {cityLoading ? (
+                        <p className="px-3.5 py-2 text-[14px] text-[#8A7580]">
+                          Searching cities...
+                        </p>
+                      ) : citySuggestions.length > 0 ? (
+                        citySuggestions.map((item) => {
+                          const cityName = item.city || item.name;
+                          return (
+                            <button
+                              key={item.code || `${cityName}-${item.state}`}
+                              type="button"
+                              onClick={() => {
+                                setSelectedCity(item);
+                                setCityQuery(cityName);
+                                setCityDropdownOpen(false);
+                                setCitySuggestions([]);
+                                setCurrentPage(1);
+                              }}
+                              className="group flex w-full items-center justify-between gap-2 rounded-none px-4 py-2.5 text-left text-[14px] text-[#30232B] transition hover:bg-gradient-to-r hover:from-[#D4145A] hover:to-[#FF7628] hover:text-white"
+                            >
+                              <span className="truncate font-medium">{cityName}</span>
+                              {item.state && (
+                                <span className="shrink-0 text-[13px] text-[#8A7580] group-hover:text-white/90">
+                                  {item.state}
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })
+                      ) : (
+                        <p className="px-3.5 py-2 text-[14px] text-[#8A7580]">
+                          No matching cities found
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
-          </div>
 
-          {/* Subcategory Filter Pills */}
-          <div className="mt-4 flex flex-wrap items-center gap-2">
-            {SUBCATEGORIES.map((sub) => {
-              const active = selectedSubcategory === sub;
-              return (
-                <button
-                  key={sub}
-                  type="button"
-                  onClick={() => handleSubcategoryChange(sub)}
-                  className={`rounded-full px-3.5 py-1.5 text-[12px] font-semibold transition ${
-                    active
-                      ? "bg-gradient-to-r from-[#D4145A] to-[#FF7628] text-white shadow-[0_4px_12px_rgba(212,20,90,0.22)]"
-                      : "border border-[#EEDCE3] bg-white text-[#5B4752] hover:border-[#D4145A]/45 hover:bg-[#FFF5F8] hover:text-[#B41049]"
-                  }`}
-                >
-                  {sub}
-                </button>
-              );
-            })}
+            {/* Subcategory Filter Pills */}
+            <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-[#F4E6EC] pt-4">
+              {SUBCATEGORIES.map((sub) => {
+                const active = selectedSubcategory === sub;
+                return (
+                  <button
+                    key={sub}
+                    type="button"
+                    onClick={() => handleSubcategoryChange(sub)}
+                    className={`rounded-full px-4 py-1.5 text-[12.5px] font-semibold transition ${
+                      active
+                        ? "bg-gradient-to-r from-[#D4145A] to-[#FF7628] text-white shadow-[0_6px_14px_rgba(212,20,90,0.22)]"
+                        : "border border-[#EEDCE3] bg-[#FFFDFD] text-[#5B4752] hover:border-[#D4145A]/45 hover:bg-[#FFF5F8] hover:text-[#B41049]"
+                    }`}
+                  >
+                    {sub}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {/* Cards Grid */}
           {paginatedPlanners.length > 0 ? (
             <>
-              <div className="mt-5 grid gap-5 lg:grid-cols-2">
+              <div className="mt-6 grid gap-6 lg:grid-cols-2">
                 {paginatedPlanners.map((planner, index) => (
                   <PlannerCard key={planner.id} planner={planner} index={index} />
                 ))}

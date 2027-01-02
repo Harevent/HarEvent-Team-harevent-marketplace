@@ -191,6 +191,9 @@ function QuoteForm({ vendor, onSubmit, initialDate }) {
     <form className="he-quote-card" onSubmit={submit} noValidate>
       <div className="he-quote-head">
         <h2 className="he-quote-title">Enquiry Form</h2>
+        <p className="he-quote-subtitle">
+          Share your event details to get a direct response
+        </p>
       </div>
 
       <div className="he-quote-body">
@@ -203,7 +206,7 @@ function QuoteForm({ vendor, onSubmit, initialDate }) {
                 value={
                   customerLoading ? "Loading..." : customerDetails.fullName
                 }
-                readOnly
+                disabled
                 placeholder="Customer name"
               />
             </label>
@@ -215,7 +218,7 @@ function QuoteForm({ vendor, onSubmit, initialDate }) {
                 value={
                   customerLoading ? "Loading..." : customerDetails.phoneNumber
                 }
-                readOnly
+                disabled
                 placeholder="Customer mobile"
               />
             </label>
@@ -226,7 +229,7 @@ function QuoteForm({ vendor, onSubmit, initialDate }) {
             <input
               type="email"
               value={customerLoading ? "Loading..." : customerDetails.email}
-              readOnly
+              disabled
               placeholder="Customer email"
             />
           </label>

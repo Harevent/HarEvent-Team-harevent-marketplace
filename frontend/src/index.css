@@ -42,12 +42,21 @@ body {
   scrollbar-color: #D4145A #fff5f8;
 }
 
-.hide-scrollbar {
-  scrollbar-width: none;
+.hide-scrollbar,
+.dropdown-menu,
+[role="listbox"],
+[role="menu"] {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
 }
 
-.hide-scrollbar::-webkit-scrollbar {
-  display: none;
+.hide-scrollbar::-webkit-scrollbar,
+.dropdown-menu::-webkit-scrollbar,
+[role="listbox"]::-webkit-scrollbar,
+[role="menu"]::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
 }
 
 .signup-mode-toggle__fill {
@@ -88,17 +97,6 @@ body {
   }
 }
 
-
-.dropdown-menu {
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-}
-
-.dropdown-menu::-webkit-scrollbar {
-  display: none;
-  width: 0;
-  height: 0;
-}
 
 .dropdown-menu button {
   border: none;
@@ -372,5 +370,4 @@ button[disabled],
   width: 0;
   height: 0;
 }
-
 

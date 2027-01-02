@@ -377,8 +377,8 @@ useEffect(() => {
   }
 
   return (
-    <main className="flex min-h-screen w-full items-center justify-center bg-[#FFFAFC] p-3 font-poppins sm:p-4">
-      <div className="flex w-full max-w-[830px] rounded-[22px] bg-white shadow-[0_24px_60px_rgba(55,25,40,0.16)]">
+    <main className="flex min-h-screen w-full items-center justify-center overflow-x-hidden bg-[#FFFAFC] p-4 font-poppins sm:p-6">
+      <div className="flex w-full max-w-[980px] rounded-[24px] border border-[#F3E2E9] bg-white shadow-[0_24px_60px_rgba(55,25,40,0.12)]">
         <div
           className={`relative hidden overflow-hidden transition-colors duration-500 lg:block lg:w-[34%] lg:rounded-l-[22px] ${
             vendorMode
@@ -420,13 +420,9 @@ useEffect(() => {
           </div>
         </div>
 
-        <div
-          className={`flex w-full flex-col justify-center px-6 sm:px-9 lg:w-[66%] lg:px-11 ${
-            vendorMode ? "py-4" : "py-6"
-          }`}
-        >
-          <div className="mx-auto w-full max-w-[500px]">
-            <div className="mb-2 flex items-center lg:hidden">
+       <div className="flex w-full flex-col justify-center px-6 py-7 sm:px-10 sm:py-8 lg:w-[66%] lg:px-12 lg:py-9">
+          <div className="mx-auto w-full max-w-[560px]">
+            <div className="mb-3 flex items-center lg:hidden">
               <button
                 type="button"
                 onClick={handleBack}
@@ -437,21 +433,17 @@ useEffect(() => {
               </button>
             </div>
 
-            <div className={vendorMode ? "mb-1.5" : "mb-2"}>
-              <p className="text-[9px] font-bold uppercase tracking-[1.5px] text-[#D4145A]">
+            <div className="mb-3.5">
+              <p className="text-[10px] font-bold uppercase tracking-[1.6px] text-[#D4145A]">
                 {vendorMode ? "Vendor Portal" : "Customer Portal"}
               </p>
 
-              <h1 className="mt-0.5 font-playfair text-lg font-bold tracking-tight text-[#30232B] sm:text-xl">
+               <h1 className="mt-1 font-playfair text-xl font-bold tracking-tight text-[#30232B] sm:text-2xl">
                 {vendorMode ? "Join as a Vendor" : "Create an account"}
               </h1>
             </div>
 
-            <div
-              className={`grid grid-cols-2 rounded-xl bg-[#F3F5F9] p-1 ${
-                vendorMode ? "mb-1.5" : "mb-2"
-              }`}
-            >
+          <div className="mb-3.5 grid grid-cols-2 rounded-xl bg-[#F3F5F9] p-1">
               {[
                 { value: "customer", label: "Customer", icon: UserRound },
                 { value: "vendor", label: "Vendor", icon: Store },
@@ -461,8 +453,7 @@ useEffect(() => {
                   type="button"
                   aria-pressed={(value === "vendor") === vendorMode}
                   onClick={() => switchMode(value)}
-                  className={`flex items-center justify-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                    (value === "vendor") === vendorMode
+                  className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition ${(value === "vendor") === vendorMode
                       ? "bg-white text-[#D4145A] shadow-sm"
                       : "text-[#718096] hover:text-[#493640]"
                   }`}
@@ -472,11 +463,7 @@ useEffect(() => {
               ))}
             </div>
 
-            <p
-              className={`text-xs leading-4 text-[#8A7580] ${
-                vendorMode ? "mb-1.5" : "mb-2.5"
-              }`}
-            >
+               <p className="mb-4 text-xs leading-5 text-[#8A7580]">
               {vendorMode
                 ? "Enter your business details to start receiving client leads."
                 : "It only takes a moment to get started with your planning."}
@@ -485,9 +472,7 @@ useEffect(() => {
             <form
               onSubmit={handleSubmit}
               noValidate
-              className={`grid w-full grid-cols-1 gap-x-4 ${
-                vendorMode ? "gap-y-2" : "gap-y-3.5"
-              } ${vendorMode ? "sm:grid-cols-2" : "sm:grid-cols-2"}`}
+              className="grid w-full grid-cols-1 gap-x-5 gap-y-3.5 sm:grid-cols-2"
             >
               <div className={!vendorMode ? "sm:col-span-2" : ""}>
                 <label className="mb-1 block text-[11px] font-semibold text-[#493640]">
@@ -924,13 +909,7 @@ useEffect(() => {
                     </label>
 
                     <div
-                      className={`flex ${
-                        vendorMode ? "h-9" : "h-10"
-                      } w-full items-center justify-between gap-2 rounded-lg border-2 bg-[#FFFAFC] px-3.5 transition ${
-                        errors.eventCategory
-                          ? "border-red-500"
-                          : "border-[#D4145A] focus-within:ring-2 focus-within:ring-[#D4145A]/20"
-                      }`}
+                      className={`${fieldClass} justify-between ${fieldBorder(errors.eventCategory)}`}
                     >
                       <input
                         type="text"
@@ -1112,10 +1091,10 @@ useEffect(() => {
         role="option"
         aria-selected={selected}
         onClick={() => toggleVendorCategory(option.name)}
-        className={`flex w-full items-center justify-between gap-2.5 px-3 py-1.5 text-left text-xs transition-colors ${
+        className={`flex w-full items-center justify-between gap-2.5 rounded-none px-3.5 py-2 text-left text-xs transition-colors ${
           selected
-            ? "bg-[#FFF1F5] text-[#D4145A] font-semibold"
-            : "text-[#493640] hover:bg-[#FFF1F5]"
+             ? "bg-gradient-to-r from-[#D4145A] to-[#FF7628] font-semibold text-white"
+            : "text-[#493640] hover:bg-gradient-to-r hover:from-[#D4145A] hover:to-[#FF7628] hover:text-white"
         }`}
       >
         <span className="truncate">{option.name}</span>
@@ -1165,7 +1144,7 @@ useEffect(() => {
   Terms
 </Link>
                     <label htmlFor="acceptTerms" className="cursor-pointer">
-                      &amp;{" "}
+                       {" "}&amp;{" "}
                     </label>
                     <Link
                       to="/privacy-policy"
@@ -1188,9 +1167,7 @@ useEffect(() => {
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className={`flex ${
-                  vendorMode ? "h-9" : "h-10"
-                } w-full items-center justify-center rounded-full bg-gradient-to-r from-[#D4145A] to-[#FF7628] text-xs font-semibold text-white transition hover:-translate-y-0.5 hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-60 sm:col-span-2`}
+               className="mt-1 flex h-11 w-full items-center justify-center rounded-full bg-gradient-to-r from-[#D4145A] to-[#FF7628] text-[13px] font-semibold text-white shadow-[0_8px_20px_rgba(212,20,90,0.22)] transition hover:-translate-y-0.5 hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-60 sm:col-span-2"
               >
                 {isSubmitting
                   ? "Sending OTP..."
@@ -1200,11 +1177,7 @@ useEffect(() => {
               </button>
             </form>
 
-            <p
-              className={`text-center text-xs text-[#78646E] ${
-                vendorMode ? "mt-2" : "mt-3"
-              }`}
-            >
+            <p className="mt-4 text-center text-xs text-[#78646E]">
               Already have an account?{" "}
               <Link
                 to={vendorMode ? "/?form=vendor" : "/?form=customer"}

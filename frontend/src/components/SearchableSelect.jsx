@@ -205,7 +205,7 @@ export default function SearchableSelect({
           id={listboxId}
           role="listbox"
           aria-label={ariaLabel ? `${ariaLabel} options` : "Options"}
-          className="absolute left-0 right-0 top-[calc(100%+5px)] z-50 max-h-60 overflow-y-auto rounded-xl border border-[#EED7E0] bg-white p-1.5 shadow-[0_14px_32px_rgba(69,27,42,0.18)]"
+          className="hide-scrollbar absolute left-0 right-0 top-[calc(100%+5px)] z-50 max-h-60 overflow-y-auto overflow-hidden rounded-xl border border-[#EED7E0] bg-white py-1 shadow-[0_14px_32px_rgba(69,27,42,0.18)]"
         >
           {filteredOptions.length ? (
             filteredOptions.map((option, index) => {
@@ -222,7 +222,7 @@ export default function SearchableSelect({
                   onMouseMove={() => setActiveIndex(index)}
                   onClick={() => selectOption(option)}
                   className={cx(
-                    "flex min-h-9 w-full items-center rounded-lg px-3 py-2 text-left text-[13px] transition-colors",
+                    "flex min-h-9 w-full items-center rounded-none px-3.5 py-2 text-left text-[13px] transition-colors",
                     isSelected || isActive
                       ? "bg-gradient-to-r from-[#D4145A] to-[#FF7628] font-semibold text-white"
                       : "text-[#604B56] hover:bg-gradient-to-r hover:from-[#D4145A] hover:to-[#FF7628] hover:text-white",
