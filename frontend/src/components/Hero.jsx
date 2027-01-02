@@ -538,7 +538,7 @@ function Hero() {
                 eventType,
                 setEventType,
                 setIsTypingEvent,
-                "Event Type",
+                "Event Category",
                 filteredEventOptions,
                 CalendarDays,
               )}

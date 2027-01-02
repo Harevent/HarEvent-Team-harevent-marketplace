@@ -845,10 +845,10 @@ const items =
       : sortedSubcategories;
   const title =
     type === "event"
-      ? "Event categories"
+      ? "Event Category"
       : type === "vendor"
-        ? "Vendor categories"
-        : "Subcategories";
+        ? "Vendor Category"
+        : "Subcategory";
   const singular =
     type === "event"
       ? "Event category"
