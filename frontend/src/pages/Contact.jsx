@@ -23,7 +23,7 @@ import Footer from "../components/Footer";
 import SearchableSelect from "../components/SearchableSelect";
 import "./Contact.css";
 
-const SUPPORT_EMAIL = "harevent2020@gmail.com";
+const SUPPORT_EMAIL = "harevent.support@gmail.com";
 const SUPPORT_PHONE = "+91 74481 81396";
 const WHATSAPP_URL = "https://wa.me/917448181396";
 const INSTAGRAM_URL = "https://www.instagram.com/harevent_20/?hl=en";
@@ -104,7 +104,7 @@ const faqs = [
   {
     question: "How do I list my business on HarEvent?",
     answer:
-      "Visit the List Your Business page to get started. You can also contact our team at harevent2020@gmail.com if you need help with the process.",
+      "Visit the List Your Business page to get started. You can also contact our team at harevent.support@gmail.com if you need help with the process.",
   },
   {
     question: "How do I report a problem with a vendor or a listing?",

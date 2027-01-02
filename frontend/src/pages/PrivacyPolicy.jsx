@@ -186,7 +186,7 @@ const policySections = [
       },
       {
         type: "p",
-        text: "To make a request, write to harevent2020@gmail.com. We will review and respond to your request within the timelines prescribed by applicable law.",
+        text: "To make a request, write to harevent.support@gmail.com. We will review and respond to your request within the timelines prescribed by applicable law.",
       },
     ],
   },
@@ -256,7 +256,7 @@ const policySections = [
         type: "lead",
         items: [
           { lead: "Grievance Officer:", text: "Gaytri Jaybhaye" },
-          { lead: "Email:", text: "harevent2020@gmail.com" },
+          { lead: "Email:", text: "harevent.support@gmail.com" },
           { lead: "Phone:", text: "+91 7448181396" },
           { lead: "Registered Office:", text: "Flat No. 101, Plot No. 10, S. No. 57/2, Spandan Apartment, Konark Colony, Walgaon Road TSO, Amravati, Maharashtra – 444601, India" },
         ],

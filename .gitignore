@@ -47,6 +47,8 @@ backend/.seed-recovery/
 backend/dev-backup/
 backend/test-backup/
 backend/verify-backup/
+/database-backup/
+gitignore.txt
 
 # ==============================
 # Editor files

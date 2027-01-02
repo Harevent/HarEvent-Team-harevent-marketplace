@@ -330,11 +330,11 @@ const termsSections = [
         type: "lead",
         items: [
           { lead: "Company:", text: "HAREVENT LLP (LLPIN: ADC-5723)" },
-          { lead: "Email:", text: "harevent2020@gmail.com" },
+          { lead: "Email:", text: "harevent.support@gmail.com" },
           { lead: "Registered Office:", text: "Flat No. 101, Plot No. 10, S. No. 57/2, Spandan Apartment, Konark Colony, Walgaon Road TSO, Amravati, Maharashtra – 444601, India" },
           {
             lead: "Grievance Officer:",
-            text: "Gaytri Jaybhaye, Email: harevent2020@gmail.com, Phone: +91 7448181396",
+            text: "Gaytri Jaybhaye, Email: harevent.support@gmail.com, Phone: +91 7448181396",
           },
         ],
       },

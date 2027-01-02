@@ -126,7 +126,7 @@ export const BOOKING_HISTORY_BADGE = {
 export const SUPPORT_INFO = {
   mobile: "+91 74481 81396",
   whatsapp: "917448181396",
-  email: "harevent2020@gmail.com",
+  email: "harevent.support@gmail.com",
 };
 
 export const INITIAL_ENQUIRIES = [

@@ -38,18 +38,18 @@ const vendorLinks = [
 const socialLinks = [
   {
     label: "Instagram",
-    href: "https://www.instagram.com/harevent_20/?hl=en",
+    href: "https://www.instagram.com/harevent_official/?hl=en",
     Icon: FaInstagram,
   },
-  { label: "YouTube", href: "https://www.youtube.com/", Icon: FaYoutube },
+  { label: "YouTube", href: "https://www.youtube.com/@HarEvent", Icon: FaYoutube },
   {
     label: "LinkedIn",
-    href: "https://www.linkedin.com/in/harevent-company-20772a428/",
+    href: "https://www.linkedin.com/company/harevent-llp/posts/?viewAsMember=true",
     Icon: FaLinkedinIn,
   },
   {
     label: "Facebook",
-    href: "https://www.facebook.com/profile.php?id=61593053192328",
+    href: "https://www.facebook.com/profile.php?id=61596215395760",
     Icon: FaFacebookF,
   },
 ];
@@ -138,17 +138,7 @@ export default function Footer() {
               ))}
             </div>
 
-            <div className="mt-[20px] flex flex-wrap items-center gap-[10px]">
-              <span className="inline-flex min-h-[30px] items-center justify-center gap-[7px] rounded-[30px] border border-[#e3c98b] bg-[#fdf6e9] px-[14px] py-[6px] font-poppins text-[11.5px] font-semibold leading-[1.2] whitespace-nowrap text-[#D4145A]">
-                <FaShieldAlt className="h-[12px] w-[12px] shrink-0" />
-                100% VERIFIED
-              </span>
-
-              <span className="inline-flex min-h-[30px] items-center justify-center gap-[7px] rounded-[30px] bg-[#fce3ea] px-[14px] py-[6px] font-poppins text-[11.5px] font-semibold leading-[1.2] whitespace-nowrap text-[#D4145A]">
-                <FaMapMarkerAlt className="h-[12px] w-[12px] shrink-0" />
-                PAN INDIA
-              </span>
-            </div>
+       
           </div>
 
           {/* Link columns */}
@@ -179,7 +169,7 @@ export default function Footer() {
 
 {/* Copyright bar */}
 <div className="bg-[#ffffff] px-[16px] py-[16px] text-center font-poppins text-[13.5px] font-medium leading-[1.5] text-black max-[540px]:text-[11.5px]">
-  © {new Date().getFullYear()} HarEvent India Private Limited. All rights reserved.
+  © {new Date().getFullYear()} HarEvent LLP. All rights reserved.
 </div>
 </div>
 </footer>
