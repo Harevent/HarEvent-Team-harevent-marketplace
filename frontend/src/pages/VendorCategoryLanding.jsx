@@ -65,8 +65,6 @@ const categoryCards = [
 ];
 
 function VendorCategoryCard({ category, onSelect }) {
-  const Icon = category.icon;
-
   return (
     <button
       type="button"
@@ -90,9 +88,6 @@ function VendorCategoryCard({ category, onSelect }) {
         }}
       />
       <div className="mt-auto flex w-full items-center gap-2 px-3 py-3">
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#FFF2E8] text-[#D4145A] shadow-[0_3px_12px_rgba(0,0,0,0.18)] ring-1 ring-white/60">
-          <Icon className="h-4 w-4" strokeWidth={1.9} />
-        </span>
         <h2
           title={category.name}
           className="min-w-0 flex-1 truncate font-playfair text-[15px] font-bold leading-tight text-white drop-shadow-sm sm:text-base"
